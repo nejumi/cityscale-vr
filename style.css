@@ -1374,3 +1374,32 @@ aside .paper {
     padding: 8px 12px;
   }
 }
+
+.portHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+  color: #ffdc99;
+  font-size: 14px;
+}
+.portHead span {
+  color: #bfdeeb;
+  font-size: 12px;
+}
+.manifest {
+  margin: 11px 0;
+  padding: 5px 11px;
+  border-radius: 10px;
+  border: 1px solid #8dd2d633;
+  background: #133841;
+}
+aside .portPermit .wide {
+  background: var(--mint);
+  color: #103341;
+  font-weight: 700;
+  justify-content: center;
+}
+aside .portPermit .wide:hover {
+  background: #b1ffe6;
+}

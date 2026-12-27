@@ -17,10 +17,12 @@ export function stationNames(s) {
   prefix = s
 }
 export const station = (a) =>
-  a.z === 0
-    ? { 0: prefix + tr('中央'), 6: tr('みなと公園'), '-6': tr('西工業団地') }[a.x] ||
-      tr('汐風 ') + (a.x + 40) + tr(' 番')
-    : prefix + ' ' + (a.x + 40) + '−' + (a.z + 26)
+  a.x === 6 && a.z === 8
+    ? tr('南ふ頭')
+    : a.z === 0
+      ? { 0: prefix + tr('中央'), 6: tr('みなと公園'), '-6': tr('西工業団地') }[a.x] ||
+        tr('汐風 ') + (a.x + 40) + tr(' 番')
+      : prefix + ' ' + (a.x + 40) + '−' + (a.z + 26)
 export const segment = (a, b) => station(a) + ' 〜 ' + station(b)
 const dist = (p, q) => Math.hypot(p.x - q.x * L, p.z - q.z * L)
 export function connections(s, p) {

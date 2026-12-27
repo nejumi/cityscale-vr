@@ -1,3 +1,5 @@
+import { portQuote, commitPort, portYear, settings, editSettings } from './port-project.js'
+import { cargoPanel, cargoLayer, title as portTitle } from './port-display.js'
 import { civicBoards, hallTouch, ringBell } from './civic-art.js'
 import { officeFurniture } from './city-hall.js'
 import { makeCursor, makeRelief, insideLobby, neighborhoodKey, scaleTracks } from './diorama.js'
@@ -132,7 +134,8 @@ const layerLabels = () => [
   tr('鉄道圏'),
   tr('接続'),
   tr('鉄道の混雑'),
-  tr('バス路線')
+  tr('バス路線'),
+  portTitle()
 ]
 // Keep existing slots readable across the move to Cityscale VR.
 let layerNames = layerLabels()
@@ -466,7 +469,8 @@ function layers() {
       )
     }
   }
-  if (layer === 8) busOverlay(b, c, s)
+  if (layer === 9) cargoLayer(b, c, s, freightFile().q)
+  else if (layer === 8) busOverlay(b, c, s)
   else if (layer === 7) {
     for (const t of s.tracks) {
       const length = t.len * L
@@ -1327,7 +1331,8 @@ function ui() {
       tr('青 圏外　黄 駅に近い'),
       tr('緑 接続　赤 未接続'),
       tr('緑 空席　黄 65%以上　赤 満員'),
-      tr('白 停留所　緑 空席　黄 65%以上　赤 満員・運休')
+      tr('白 停留所　緑 空席　黄 65%以上　赤 満員・運休'),
+      tr('金 貨物　緑 集荷駅　青 路線')
     ][layer] +
     ('</div>' + '<button data-do="layer0">' + tr('表示を戻す') + '</button>')
   $('#tools').innerHTML = tools
@@ -1577,6 +1582,10 @@ function panel(k, steady = false) {
           (offsetStop + entries.length < total ? '<button data-do="nextStop">→</button>' : '')
       )
     html += pill(origin ? 'planTrip' : 'ride', origin ? tr('出発駅を選び直す') : tr('ひと駅だけ乗る'))
+  } else if (k === 'freight') {
+    title = portTitle()
+    ic = 'Ship'
+    html = cargoPanel(c, s, freightFile(), { row, pill, meter, badge })
   } else if (k === 'lines') {
     title = tr('汐風線　乗車案内')
     ic = 'TrainFront'
@@ -1627,6 +1636,12 @@ function panel(k, steady = false) {
       ['money', tr('資金'), '', 1],
       ['rail', tr('鉄道月収支'), '', 1],
       ['riders', tr('鉄道通勤'), tr('人'), 1],
+      ...(c.freight
+        ? [
+            ['shipped', tr('貨物輸出・年計'), '', 1],
+            ['freightNet', tr('港と貨物鉄道の収支'), '', 1]
+          ]
+        : []),
       ['bus', tr('バス月収支'), '', 1],
       ['byBus', tr('バス通勤'), tr('人'), 1],
       ['peak', tr('期間最大混雑度'), '%', -1],
@@ -1635,10 +1650,10 @@ function panel(k, steady = false) {
       let m = v === 'peak' ? 100 : 1
       html += row(
         name,
-        (['money', 'rail', 'bus'].includes(v) ? cash(probable[v]) : num(probable[v] * m)) +
+        (['money', 'rail', 'bus', 'freightNet'].includes(v) ? cash(probable[v]) : num(probable[v] * m)) +
           ' / ' +
           badge(
-            ['money', 'rail', 'bus'].includes(v) ? cash(next[v]) : num(next[v] * m) + unit,
+            ['money', 'rail', 'bus', 'freightNet'].includes(v) ? cash(next[v]) : num(next[v] * m) + unit,
             sgn * (next[v] - probable[v]) >= 0
           )
       )
@@ -1710,6 +1725,9 @@ function panel(k, steady = false) {
         row(tr('インフラ・施設維持費'), format(-s.expenses + s.railCost + s.busCost + s.cargo.cost)) +
         row(tr('バス停・バス運行費'), format(-s.busCost)) +
         row(tr('駅・列車の運行費'), format(-s.railCost)) +
+        (c.freight
+          ? row(tr('輸出収入'), cash(s.cargo.sales)) + row(tr('港と貨物列車の費用'), format(-s.cargo.cost))
+          : '') +
         row(tr('起債返済'), format(-s.debt)) +
         row(tr('差引'), badge(format(s.netCash), s.netCash >= 0)) +
         chart(1) +
@@ -1729,9 +1747,11 @@ function panel(k, steady = false) {
         (c.loan
           ? row(tr('返済残り'), c.loan + tr('カ月 × 180万'))
           : pill('debt', tr('4,000万円を調達　') + '<small>' + tr('24カ月 × 180万返済') + '</small>'))
+      html += pill('freight', icon('Ship') + portTitle() + '<small>O</small>')
     } else if (k === 'buses') {
       html += busDashboard(c, s, { stepper, row, meter, badge, pill })
     } else if (k === 'rail') {
+      html += pill('freight', icon('Ship') + portTitle() + '<small>O</small>')
       html +=
         '<h3>' +
         tr('高架鉄道　') +
@@ -1778,6 +1798,7 @@ function panel(k, steady = false) {
         row(tr('季節需要　電力 / 水道'), pct(s.climate.power) + ' / ' + pct(s.climate.water)) +
         row(tr('建設資材 / 月間供給'), c.stock + ' / +' + s.materials) +
         ('<p>' + tr('基礎輸入は毎月2、工業生産で追加。新築に2、建て替えに5・8・11消費します。') + '</p>') +
+        pill('freight', icon('Ship') + portTitle() + '<small>O</small>') +
         pill('letters', icon('Mail') + tr('街の手紙を開く')) +
         pill('layers', icon('Layers') + tr('都市データを地図に表示')) +
         ('<h3>' + tr('都市目標　各1,000万円') + '</h3>') +
@@ -2059,9 +2080,75 @@ function handleLetter(k) {
     else panel('thanks')
   }
 }
+// The desk keeps its own draft. It never changes a policy while previewing.
+let harborDraft
+function freightFile(reset = false) {
+  if (reset || !harborDraft || harborDraft.city !== c)
+    harborDraft = { city: c, choice: settings(c), repair: false }
+  const a = harborDraft
+  if (a.base !== s) {
+    a.q = portQuote(c, s, a.choice, a.repair)
+    a.changed =
+      !c.freight || a.repair || a.choice.trains !== c.freight.trains || a.choice.reserve !== c.freight.reserve
+    a.base = s
+    a.year = null
+  }
+  return a
+}
+function freightAction(cmd) {
+  const a = freightFile()
+  if (cmd === 'map') {
+    if (walk) leave()
+    pick('look')
+    layer = 9
+    if (xr) vr.portOverview()
+    else {
+      const narrow = innerWidth < 1060
+      Object.assign(view, {
+        x: narrow ? 0 : 90,
+        z: 90,
+        dist: Math.max(449, (420 * innerHeight) / innerWidth),
+        pitch: 0.84,
+        yaw: 0.19
+      })
+      panel(narrow ? '' : 'freight')
+    }
+    layers()
+    ui()
+    return
+  }
+  if (cmd === 'confirm') {
+    const old = JSON.stringify(c)
+    if (!a.changed || !commitPort(c, a.q))
+      return notify(tr('工事内容か資金が変わりました。見積もりを確認してください。'))
+    remember(old)
+    harborDraft = null
+    refresh()
+    notify(tr('貨物の計画を更新しました'))
+    return
+  }
+  if (cmd === 'repair' || cmd === 'reset') {
+    a.repair = cmd === 'repair'
+    a.base = null
+  } else if (cmd === 'compare') {
+    a.year = portYear(c, a.q)
+  } else {
+    const [k, delta] = cmd.split('-')
+    editSettings(a.choice, k, delta === 'more' ? 1 : -1)
+    a.base = null
+  }
+  if (layer === 9) layers()
+  if (xr) vr.refresh()
+  else panel('freight', true)
+}
 function action(k) {
   if (k.startsWith('bid-')) return handleBid(k.slice(4))
   if (!['language', 'light'].includes(k)) cancelBid()
+  if (k === 'freight') {
+    if (tab !== 'freight') freightFile(true)
+    return panel(tab === k ? '' : k)
+  }
+  if (k.startsWith('port-')) return freightAction(k.slice(5))
   if (k === 'traffic') {
     if (tab !== 'roadquote') {
       roadsFilter = false
@@ -2493,6 +2580,7 @@ function controls() {
     }
     if (k === 'KeyV') walk ? leave() : enter('hall')
     if (k === 'KeyE' && walk) action(desk ? 'plan' : 'budget')
+    if (k === 'KeyO' && !vehicle) action('freight')
     if (k === 'KeyJ' && !vehicle) action('traffic')
     if (k === 'KeyB') action('budget')
     if (k === 'KeyT') toggleLight()
@@ -2576,6 +2664,8 @@ async function start() {
     shadowX = Infinity
   }
   vr = xrControls({
+    freightAction,
+    freightFile,
     pickModel,
     visitModel,
     hideTarget,
@@ -2760,6 +2850,7 @@ async function start() {
   if (location.hash === '#review')
     window.qa = {
       bid: () => bid,
+      freightFile,
       proposeLots,
       modelTarget: () => modelTarget,
       hallPoint: (x, y, z) => {

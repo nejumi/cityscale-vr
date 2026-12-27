@@ -1,3 +1,4 @@
+import { cargoXR, title as portTitle } from './port-display.js'
 import { drives, routeTitle } from './guidance.js'
 import { roadPage } from './roadworks.js'
 import { percent, roadLabel, roadName, roadHint, delayLabel, spillLine, roadRows } from './street-desk.js'
@@ -481,6 +482,24 @@ export function xrControls(app) {
         true
       )
       btn(640, 612, 585, 93, tr('変更せず戻る'), () => finish())
+      if (c.freight)
+        text(
+          36,
+          757,
+          tr('貨物輸出・年計') +
+            '　' +
+            base.shipped +
+            ' / ' +
+            projection.shipped +
+            '　　 ' +
+            tr('港と貨物鉄道の収支') +
+            '　' +
+            money(base.freightNet) +
+            ' / ' +
+            money(projection.freightNet),
+          32,
+          '#ffdf9f'
+        )
     } else if (page === 1) {
       ;[tr('住宅税'), tr('商業税'), tr('工業税'), tr('運賃'), tr('毎時')].forEach((v, i) => {
         let k = [0, 1, 2, 'F', 'N'][i],
@@ -810,9 +829,20 @@ export function xrControls(app) {
         app.action('layer7')
         show = false
       })
-      btn(849, 640, 388, 91, tr('市政・鉄道'), () => {
-        page = 1
+      btn(849, 640, 388, 91, portTitle(), () => {
+        app.freightFile(true)
+        page = 18
         refresh()
+      })
+    } else if (page === 18) {
+      cargoXR(c, s, app.freightFile(), {
+        btn,
+        text,
+        doPort: app.freightAction,
+        back: () => {
+          page = 11
+          refresh()
+        }
       })
     } else if (page === 9) {
       text(38, 292, tr('街の記録') + '    ' + tr('このブラウザーに自動保存'), 36, '#8ff2e4')
@@ -1543,6 +1573,15 @@ export function xrControls(app) {
     show = true
     refresh()
   }
+  function portOverview() {
+    focus.set(59, 0, 82)
+    angle = 0.11
+    scale = 0.0045
+    page = 18
+    show = false
+    target = null
+    app.mark(null)
+  }
   function focusRoad(x, z) {
     if (!active) return
     focus.set(x, 0, z)
@@ -1586,6 +1625,7 @@ export function xrControls(app) {
     stamp,
     openRoad,
     focusRoad,
+    portOverview,
     openLetters,
     civicPage,
     focusSite,
