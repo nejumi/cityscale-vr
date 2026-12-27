@@ -154,7 +154,7 @@ function fittings(mat, platforms) {
   for (let q of [-1, 1]) {
     box(0, 0.62, 1.72 * q, 23.9, 0.023, 0.1, cream)
     box(0, 4.168, 2.03 * q, 22, 0.34, 0.107, teal)
-    box(0, 4.34, 3.813 * q, 20, 0.12, 0.19, 0xfffbd8)
+    box(0, 4.34, 3.813 * q, 20, 0.12, 0.19, 0xfffbd8, 5, 1, 1, cream, 5)
     box(-1.56, 1.47, 5.58 * q, 19.48, 0.074, 0.076, iron)
     box(-1.56, 1.08, 5.58 * q, 19.48, 0.041, 0.063, iron)
     for (let x of [-10.85, -4.83, 0.32, 4.26, 10.85]) {
@@ -585,12 +585,12 @@ function makeChunk(minX, minZ, c, mat, s, compact) {
           for (let j = 1; j <= Math.floor(rand(x, z) * 4); j++)
             tree(b, rand(x, z, j) * 18 - 9, rand(x, z, -j) * 18 - 9, 3 + rand(z, x, j) * 7, rand(x + j, z))
         } else if (a.t === 'road') {
-          road(b, c, a, tree, rand)
-          far.floor(0, 0, 0, 24, 24, 0xe7e3d7, 2, 4)
-          far.floor(0, 0.05, 0, 10, 10, a.arterial ? 0x386989 : slate)
+          const axis = road(b, c, a, tree, rand)
+          far.floor(0, 0, 0, 24, 24, 0xe7e3d7, 76 + axis, 4)
+          far.floor(0, 0.05, 0, 10, 10, a.arterial ? 0x386989 : slate, 79 + axis)
           for (let [i, j] of dirs)
             if (at(c, x + i, z + j)?.t === 'road')
-              far.floor(i * 8, 0.06, j * 8, i ? 8 : 10, i ? 10 : 8, slate)
+              far.floor(i * 8, 0.06, j * 8, i ? 8 : 10, i ? 10 : 8, slate, 79 + axis)
         } else {
           const isTower =
             (a.t === 'r' && a.l > 1) || (a.t === 'c' && a.l > 0) || a.t === 'hospital' || a.t === 'school'

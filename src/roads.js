@@ -24,8 +24,10 @@ export function road(b, c, a, tree, rnd) {
   const ends = approaches(c, a)
   const turn = ends.some((v, i) => v && ends[(i + 1) % 4])
   const lights = ends.filter(Boolean).length >= 3
-  b.floor(0, 0, 0, 24, 24, paving, 2, 3.4)
-  b.floor(0, 0.036, 0, 10, 10, asphalt, 1, 7)
+  // Keep one orientation for both the surface and its distant replacement.
+  const axis = turn ? 2 : ends[0] || ends[2] ? 0 : 1
+  b.floor(0, 0, 0, 24, 24, paving, 76 + axis, 3.4)
+  b.floor(0, 0.036, 0, 10, 10, asphalt, 73 + axis, 7)
   for (const [i, [dx, dz]] of dirs.entries()) {
     if (!ends[i]) continue
     const s = (u, v, w, d, col, y = 0.066, k = 0, scale = 7) =>
@@ -34,7 +36,7 @@ export function road(b, c, a, tree, rnd) {
       b.box(u * dx - v * dz, y, u * dz + v * dx, dx ? w : d, h, dx ? d : w, col, k)
     const sign = (u, v, y, w, h, k) =>
       b.wall(u * dx - v * dz, y, u * dz + v * dx, w, h, Math.atan2(dx, dz), 0xffffff, k)
-    s(8.5, 0, 7, 10, asphalt, 0.036, 1)
+    s(8.5, 0, 7, 10, asphalt, 0.036, 73 + axis)
     for (const side of [-1, 1]) {
       s(8.5, 4.54 * side, 7, 0.13, 0xdedfd8)
       s(8.5, 5.12 * side, 7, 0.23, 0xd7d4cf, 0.075)
@@ -45,7 +47,7 @@ export function road(b, c, a, tree, rnd) {
       // Painted guidance on the incoming lane. Leave crossings and stop bars clear.
       const run = turn ? 2.85 : 6.91,
         x = 12 - run / 2
-      s(x, 2.32, run, 3.69, 0x518fa9, 0.053, 1, 4)
+      s(x, 2.32, run, 3.69, 0x518fa9, 0.053, 73 + axis, 4)
       s(x + 0.19, 2.32, 1.6, 0.18, white, 0.076)
       const p = (u, v) => [dx * u - dz * v, 0.077, dz * u + dx * v]
       b.quad(p(x - 0.85, 2.32), p(x - 0.14, 2.79), p(x - 0.31, 2.32), p(x - 0.14, 1.85), white)
@@ -82,8 +84,8 @@ export function road(b, c, a, tree, rnd) {
       if (!a.station && i === 1) sign(-5.755, 5.02, 3.63, 2.86, 0.71, 52)
     }
   }
-  if (!turn && (ends[0] || ends[1])) {
-    const horiz = ends[0]
+  if (!turn && ends.some(Boolean)) {
+    const horiz = axis === 0
     for (const q of [-1, 1]) {
       const x = (horiz ? 7.15 : 9.65) * q,
         z = (horiz ? 9.65 : 7.15) * q
@@ -102,9 +104,14 @@ export function road(b, c, a, tree, rnd) {
       0.18,
       horiz ? 1.45 : 0.28,
       0xffedd1,
+      5,
+      1,
+      1,
+      iron,
       5
     )
   }
+  return axis
 }
 
 // Orient the platform, waiting seats, timetable and curb markings toward

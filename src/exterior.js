@@ -250,10 +250,16 @@ export function exterior(type, distant = false) {
 export function bodyPaint(atlas, U) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { atlas: { value: atlas }, sunset: U.sunset, eye: U.eye, fog: U.fog },
+    uniforms: {
+      atlas: { value: atlas },
+      sunset: U.sunset,
+      night: U.night ?? { value: 0 },
+      eye: U.eye,
+      fog: U.fog
+    },
     vertexShader: `
  attribute vec4 tint;attribute vec3 motion; varying float braking;varying vec3 coat;
- uniform vec3 eye;uniform float sunset,fog;
+ uniform vec3 eye;uniform float sunset,fog,night;
  varying vec2 coord; varying vec4 color; varying vec3 varnish;
  void main(){
   vec4 p=instanceMatrix*vec4(position,1.);
@@ -266,6 +272,12 @@ export function bodyPaint(atlas, U) {
   coat=instanceColor;
   color=vec4(tint.rgb*shade*mix(vec3(1.),vec3(1.,.81,.69),sunset),tint.a);
   if(tint.a<.5&&tint.r>.81)color.rgb*=coat;
+  if (night>.001){
+    vec2 st=p.xz-24.*floor(p.xz/24.+.5);
+    float spread=min(length(st-vec2(-5.,4.5)),length(st+vec2(4.5,5.)));
+    float lamp=1.-smoothstep(1.,11.,spread);
+    color.rgb*=mix(vec3(1.),vec3(.305,.397,.586)+vec3(.31,.273,.166)*lamp,night);
+  }
   varnish=vec3(.095*edge*edge*smoothstep(.3,1.,position.y)*(1.-.66*sunset),1.-exp(-dist*dist*fog*fog),sunset);
   braking=tint.a==12.?motion.z:motion.y;
   coord=uv;
@@ -280,6 +292,7 @@ export function bodyPaint(atlas, U) {
  }`,
     fragmentShader: `
  varying vec2 coord;varying vec4 color;varying vec3 varnish;
+ uniform float night;
  uniform sampler2D atlas; varying float braking;varying vec3 coat;
  float lamp(vec2 p,vec2 center,vec2 extent){
     return 1.-smoothstep(.72,1.14,length((p-center)/extent));
@@ -324,6 +337,27 @@ export function bodyPaint(atlas, U) {
       skin=skin*mix(vec3(1.),coat,paint)+reflections;
     }
     base*=skin;
+    // Warm carriage and bus interiors. Leave pillars, sliding doors,
+    // handrails and colored seats visible through the original windows.
+    if(night>.001&&color.a==9.&&px.y<751.){
+      float x=px.x,y=px.y;
+      bool glass=false;
+      if(y<371.){
+        glass=x<791.&&y>186.&&y<269.;
+        if(x>822.)glass=y>180.&&y<(x<1040.?281.:228.);
+        if(((x>51.&&x<143.)||(x>382.&&x<478.))&&y>189.&&y<321.)glass=true;
+      }else if(x<823.){
+        bool door=(x>136.&&x<207.)||(x>658.&&x<734.);
+        bool bay=(x>245.&&x<625.)||(x>42.&&x<70.);
+        glass=(door||bay)&&y>605.&&y<(door?666.:671.);
+      }else if(x<1022.)glass=x>857.&&y>564.&&y<664.;
+      if(glass){
+         float window=smoothstep(.053,.277,skin.g);
+         float light=(.177+.539*window)*smoothstep(.055,.148,skin.g);
+         vec3 lit=vec3(1.,.926,.676)*light+skin*vec3(.323,.355,.493);
+         base=mix(base,lit,night);
+      }
+    }
     // Brake lights, dusk headlights and the tail cab use the original UVs.
     if(px.x>730.){
       float red=0.,beam=0.;
@@ -343,6 +377,7 @@ export function bodyPaint(atlas, U) {
     }
   }
   vec3 haze=mix(vec3(.77,.865,.925),vec3(.96,.65,.5),varnish.z);
+  haze=mix(haze,vec3(.146,.156,.255),night);
   gl_FragColor=vec4(mix(base+varnish.x*vec3(.69,.84,1.),haze,varnish.y),1.);
  }`
   })

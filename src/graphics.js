@@ -1,3 +1,4 @@
+import { moonlight, poolLighting } from './after-dark.js'
 import { busBoard } from './bus-art.js'
 import { signalHalf, green, amber } from './roads.js'
 import { stationBoard } from './rail-art.js'
@@ -131,6 +132,7 @@ export async function graphics(renderer) {
   set('wash', 0)
   set('sunset', 0)
   set('night', 0)
+  set('headlamps', new T.Vector4(0, 0, 0, 0))
   set('afterglow', new V())
   set('eye', new V())
   set('fog', 0.00125)
@@ -171,6 +173,7 @@ export async function graphics(renderer) {
  uniform float sunset,time,fog,night;
  uniform vec3 eye,afterglow;
  vec3 haze(){return mix(mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset),vec3(.146,.156,.255)+afterglow*.025,night);}
+ ${moonlight}
  vec3 sky(vec3 d){
    vec2 uv=vec2(atan(d.x,d.z)*.159155+.47,clamp(asin(clamp(d.y,0.,1.))*.63662,.001,.999));
    // Avoid a bright vertical stripe along the wrap of atan at -Z.
@@ -180,6 +183,7 @@ export async function graphics(renderer) {
    if(night>.001){
       vec3 nightSky=s*vec3(.041,.083,.146)+vec3(.009,.019,.055);
       nightSky+=vec3(.096,.039,.093)*exp(-7.*max(.0,d.y));
+      nightSky+=moon(d);
       nightSky+=afterglow*.023*max(0.,d.x);
       s=mix(s,nightSky,night);
    }
@@ -198,6 +202,7 @@ export async function graphics(renderer) {
  uniform vec3 sun;uniform vec2 civic;
  uniform mat4 lightVP;
  uniform float px,trafficTime;
+ uniform vec4 headlamps;
  varying vec4 hue;varying vec3 p,n; varying vec2 v;
  vec4 atlas(sampler2D tex,float k,vec2 dim,vec2 uv){
    vec2 cell=vec2(mod(k,dim.x),dim.y-1.-floor(k/dim.x));
@@ -213,6 +218,8 @@ export async function graphics(renderer) {
  }
  void main(){
   float k=floor(hue.a+.5);
+  float roadType=k-73.;
+  if(k>=73.&&k<=81.)k=k<76.?1.:k<79.?2.:0.;
   vec3 d=p-eye;float dist=length(d);d/=max(.0001,dist);
   vec3 base=hue.rgb;
   if(k==6.)base*=texture2D(oak,v).rgb*1.3;
@@ -401,6 +408,7 @@ export async function graphics(renderer) {
   vec3 beam=mix(vec3(.653,.577,.44),vec3(.68,.39,.2),sunset);
   vec3 color=base*(ambient+beam*lit*vis);
   if(night>.001)color*=mix(vec3(1.),vec3(.251,.3,.453)+.066*afterglow,night);
+  ${poolLighting}
   // Window reflections only cost a sky lookup for reflective materials.
   if(k==10.||k==15.||k==16.){
     float glass=(k==16.?.42:1.)*smoothstep(.02,.18,base.b-base.r+.082);
@@ -538,7 +546,8 @@ export async function graphics(renderer) {
         `varying vec3 dir;void main(){gl_FragColor=vec4(sky(normalize(dir)),1.);
        if(night>.1&&dir.y>0.){
          vec3 u=normalize(dir);
-         vec2 st=u.yz*265.;
+         // Stable cells in the upper hemisphere, even when facing north or south.
+         vec2 st=u.xz*(223./(1.+u.y));
          float seed=fract(sin(dot(floor(st),vec2(17.13,81.2)))*137.21);
          float stars=step(.978,seed)*(1.-smoothstep(.017,.24,length(fract(st)-.5)));
          gl_FragColor.rgb+=vec3(.57,.567,.426)*stars*night*smoothstep(.0,.31,u.y);
@@ -593,6 +602,8 @@ export async function graphics(renderer) {
     float lamps=pow(max(0.,cos(44.*r.z+3.*a.y)),4.);
     water+=vec3(.148,.254,.477)*shimmer*ripples*lamps;
     float band=pow(max(0.,r.x+.15*a.x),11.);
+    float glint=max(0.,dot(ref,luna));
+    water+=vec3(.64,.776,.927)*pow(glint,79.)*(.11+.88*ripples);
     water+=afterglow*vec3(.58,.63,.766)*shimmer*band*(.11+.89*ripples);
     c=mix(c,water,night);
  }

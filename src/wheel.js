@@ -71,11 +71,11 @@ export function gondolas(world, U, rotor) {
   const phaseUniform = { value: 0 }
   rotor.material = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { sunset: U.sunset, phase: phaseUniform },
+    uniforms: { sunset: U.sunset, night: U.night, time: U.time, phase: phaseUniform },
     vertexShader: `
       attribute vec4 tint;
       varying vec3 color;
-      uniform float sunset,phase;
+      uniform float sunset,phase,night,time;
       void main(){
         vec3 n=normal;
         float c=cos(phase),s=sin(phase);
@@ -83,7 +83,15 @@ export function gondolas(world, U, rotor) {
         vec3 lighting=vec3(.58,.64,.72)+vec3(.5,.46,.41)*max(dot(n,vec3(.46,.81,.35)),0.);
         lighting*=mix(vec3(1.),vec3(.91,.73,.62),sunset);
         color=tint.rgb*lighting;
-        color+=step(29.,length(position.yz))*sunset*vec3(.4,.22,.09);
+        float radius=length(position.yz);
+        color+=step(29.,radius)*sunset*vec3(.4,.22,.09);
+        if(night>.001){
+          float t=dot(position.yz,vec2(.094,-.058))-.218*time;
+          vec3 ink=.55+.45*cos(t+vec3(.0,2.4,4.4));
+          vec3 glow=mix(vec3(.29,.58,.85),ink,.84);
+          vec3 band=mix(glow*.573,glow*1.28+.176,smoothstep(27.,30.,radius));
+          color=mix(color,band+vec3(.15,.13,.075),night);
+        }
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: 'varying vec3 color;void main(){gl_FragColor=vec4(color,1.);}'
@@ -100,7 +108,7 @@ export function gondolas(world, U, rotor) {
   b.box(0, 1.86, 0, 3.18, 0.055, 2.2, 0x889fa4)
   for (const k of [-1, 1]) b.box(k * 1.49, 0.68, 0, 0.11, 1.29, 2.21, 0xfff8dd)
   const material = new T.ShaderMaterial({
-    uniforms: { sunset: U.sunset },
+    uniforms: { sunset: U.sunset, night: U.night },
     side: T.DoubleSide,
     vertexShader: `
       attribute vec4 tint;
@@ -112,8 +120,13 @@ export function gondolas(world, U, rotor) {
       }`,
     fragmentShader: `
       varying vec3 ink;
-      uniform float sunset;
-      void main(){ gl_FragColor=vec4(mix(ink,ink*vec3(.92,.68,.56),sunset),1.); }
+      uniform float sunset,night;
+      void main(){
+        vec3 c=mix(ink,ink*vec3(.92,.68,.56),sunset);
+        float glass=1.-smoothstep(.33,.47,max(ink.r,max(ink.g,ink.b)));
+        vec3 interior=mix(ink*vec3(.77,.74,.79),vec3(.91,.628,.397),glass*.72);
+        gl_FragColor=vec4(mix(c,interior,night),1.);
+      }
     `
   })
   const seats = new T.InstancedMesh(b.geo(), material, count)

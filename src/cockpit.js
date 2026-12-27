@@ -18,15 +18,15 @@ const satin = 1,
   cloth = 4,
   seam = 5,
   glass = 6
-export function cabinMaterial(tile, sunset) {
+export function cabinMaterial(tile, sunset, night) {
   return new T.ShaderMaterial({
-    uniforms: { tile: { value: tile }, sunset },
+    uniforms: { tile: { value: tile }, sunset, night: night ?? { value: 0 } },
     side: T.DoubleSide,
     vertexShader: `
  attribute vec4 tint;
  varying vec3 rgb;
  varying vec3 surface;
- uniform float sunset;
+ uniform float sunset,night;
  void main(){
    vec3 p=position,n=normal;
    float m=tint.a;
@@ -47,6 +47,7 @@ export function cabinMaterial(tile, sunset) {
    if(m==3.)rgb=tint.rgb*(.89+.21*sunset);
    if(m==6.)rgb=tint.rgb+cool*(.09*stripe+.09*rim);
    if(m==0.)rgb+=cool*(.038*rim+.032*stripe)*sky;
+   if(m!=3.)rgb*=mix(vec3(1.),vec3(.52,.612,.795),night);
    surface=vec3(tex,m);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  }`,

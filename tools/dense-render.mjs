@@ -49,6 +49,11 @@ try {
     console.log(name, JSON.stringify(results[name]))
     await p.screenshot({ path: 'review/' + label + '-' + name + '.jpg', quality: 92 })
   }
+  if (process.argv.includes('--night')) {
+    await p.keyboard.press('t')
+    await p.keyboard.press('t')
+    await p.waitForFunction(() => qa.lights().night > 0.994)
+  }
   await snap('map')
   await p.click('#xr')
   await p.waitForFunction(() => qa.state().xr)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Batch } from './graphics.js'
-import { towers } from './harbor.js'
+import { towers, beacon } from './harbor.js'
 
 // Times and positions are in seconds and city metres. The promenade faces
 // east, so a spectator can see a broad fan of launches over the open water.
@@ -206,54 +206,58 @@ function lanterns(glows) {
   const b = new Batch()
   const iron = 0x272437
   const brass = 0x8a5141
-  for (const z of [-35.22, -26.97, -17.05, -4.55, 3.7, 13.5, 21.71, 29.9, 38.3]) {
-    b.move(221.956, z)
-    b.box(0, 1.141, 0, 0.135, 2.609, 0.135, iron)
-    b.box(0, 3.567, 0, 0.195, 0.132, 2.05, iron)
-    b.box(0, 3.71, 0, 0.164, 0.062, 0.164, brass)
-    for (const s of [-1, 1]) {
-      const D = s * 0.513
-      b.box(0, 3.485, D, 0.029, 0.093, 0.029, iron)
-      b.box(0, 3.393, D, 0.274, 0.1, 0.274, iron)
-      b.box(0, 2.473, D, 0.269, 0.131, 0.269, iron)
-      b.box(0, 2.497, D, 0.29, 0.026, 0.29, brass)
-      b.beam([0, 3.08, 0], [0, 3.55, s * 0.507], 0.041, brass, 4)
-      const tint = s > 0 ? 0xff5733 : 0xffdd91
-      const v = (i, y, h, r) => [r * Math.cos((tau * i) / 12), y + h, D + r * Math.sin((tau * i) / 12)]
-      const rings = [
-        [0, 0.15],
-        [0.13, 0.278],
-        [0.34, 0.332],
-        [0.68, 0.332],
-        [0.87, 0.278],
-        [1, 0.15]
-      ]
-      for (let j = 1; j < rings.length; j++) {
-        const [ca, ra] = rings[j - 1],
-          [cb, rb] = rings[j]
-        for (let k = 0; k < 12; k++) {
-          b.quad(
-            v(k, 2.594, ca * 0.804, ra),
-            v(k + 1, 2.594, ca * 0.804, ra),
-            v(k + 1, 2.594, cb * 0.804, rb),
-            v(k, 2.594, cb * 0.804, rb),
-            tint,
-            1
-          )
-        }
+  const row = [-35.22, -26.97, -17.05, -4.55, 3.7, 13.5, 21.71, 29.9, 38.3]
+
+  b.box(0, 1.141, 0, 0.135, 2.609, 0.135, iron)
+  b.box(0, 3.567, 0, 0.195, 0.132, 2.05, iron)
+  b.box(0, 3.71, 0, 0.164, 0.062, 0.164, brass)
+  for (const s of [-1, 1]) {
+    const D = s * 0.513
+    b.box(0, 3.485, D, 0.029, 0.093, 0.029, iron)
+    b.box(0, 3.393, D, 0.274, 0.1, 0.274, iron)
+    b.box(0, 2.473, D, 0.269, 0.131, 0.269, iron)
+    b.box(0, 2.497, D, 0.29, 0.026, 0.29, brass)
+    b.beam([0, 3.08, 0], [0, 3.55, s * 0.507], 0.041, brass, 4)
+    const tint = s > 0 ? 0xff5733 : 0xffdd91
+    const v = (i, y, h, r) => [r * Math.cos((tau * i) / 12), y + h, D + r * Math.sin((tau * i) / 12)]
+    const rings = [
+      [0, 0.15],
+      [0.13, 0.278],
+      [0.34, 0.332],
+      [0.68, 0.332],
+      [0.87, 0.278],
+      [1, 0.15]
+    ]
+    for (let j = 1; j < rings.length; j++) {
+      const [ca, ra] = rings[j - 1],
+        [cb, rb] = rings[j]
+      for (let k = 0; k < 12; k++) {
+        b.quad(
+          v(k, 2.594, ca * 0.804, ra),
+          v(k + 1, 2.594, ca * 0.804, ra),
+          v(k + 1, 2.594, cb * 0.804, rb),
+          v(k, 2.594, cb * 0.804, rb),
+          tint,
+          1
+        )
       }
-      glows.wall(221.54, 2.016, z + D, 1.96, 1.96, -Math.PI / 2, s > 0 ? 0x772012 : 0x57421d, 3)
     }
-    glows.floor(221.33, 0.176, z, 3.14, 4.3, 0x643519, 3)
+    for (const z of row)
+      glows.wall(221.54, 2.016, z + D, 1.96, 1.96, -Math.PI / 2, s > 0 ? 0x772012 : 0x57421d, 3)
   }
-  const mesh = b.mesh(
+  for (const z of row) glows.floor(221.33, 0.176, z, 3.14, 4.3, 0x643519, 3)
+  const shape = b.geo()
+  shape.deleteAttribute('normal')
+  shape.deleteAttribute('uv')
+  const mesh = new T.InstancedMesh(
+    shape,
     new T.ShaderMaterial({
       side: T.DoubleSide,
       vertexShader: `attribute vec4 tint;
       varying vec4 paint;varying vec3 p;
       void main(){
         p=position;paint=tint;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
       }`,
       fragmentShader: `varying vec4 paint;varying vec3 p;
       void main(){
@@ -268,14 +272,17 @@ function lanterns(glows) {
         }
         gl_FragColor=vec4(c,1.);
       }`
-    })
+    }),
+    row.length
   )
+  const matrix = new T.Matrix4()
+  for (const [i, z] of row.entries()) mesh.setMatrixAt(i, matrix.makeTranslation(221.956, 0, z))
   return mesh
 }
 
 // One draw for cables and halos. A thin skirt on the cables stands in
 // for a bloom post-process.
-function bridgeLights() {
+function bridgeLights(time, eye) {
   const b = new Batch()
   const dot = (x, y, z, c, d) => b.wall(x, y - d / 2, z, d, d, -Math.PI / 2, c, 1)
   const thread = (x, y, z, X, Y, Z, w, c) => {
@@ -299,19 +306,47 @@ function bridgeLights() {
       }
   }
   const posts = lanterns(b)
+  // Two quads share the bridge pass. Turn the beam around the lens and
+  // keep its width facing the camera. No secondary view or volume texture.
+  b.move(...beacon)
+  b.wall(0, 29.5, 0, 0.01, 0.01, 0, 0xffdb94, 4)
+  b.wall(0, 29.5, 0, 0.01, 0.01, 0, 0xfff4ca, 5)
   const trim = b.mesh(
     new T.ShaderMaterial({
+      uniforms: { time, eye },
       vertexShader: `attribute vec4 tint;
+      uniform float time;
+      uniform vec3 eye;
       varying vec4 paint;varying vec2 face;
       void main(){
         face=2.*uv-1.;paint=tint;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        vec3 p=position;
+        if(tint.w>3.5){
+          float angle=.395*time+1.773;
+          vec3 axis=vec3(cos(angle),-.029,sin(angle));
+          vec3 view=normalize(eye-p);
+          float focus=max(0.,dot(view,axis));
+          if(tint.w<4.5){
+            vec3 right=normalize(cross(vec3(0.,1.,0.),view));
+            p+=view*2.01+(right*face.x+cross(view,right)*face.y)*13.6;
+            paint.rgb*=.638+.7*focus*focus;
+          }else{
+            vec3 perp=cross(axis,view);
+            p+=axis*(2.1+uv.x*145.)+face.y*(1.02+uv.x*9.9)*perp/max(.04,length(perp));
+          }
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
       fragmentShader: `varying vec4 paint;varying vec2 face;
       void main(){
-        float r=paint.w>1.5?abs(face.y):length(face);
+        float r=paint.w>1.5&&paint.w<2.5?abs(face.y):length(face);
         float light=.58*exp(-5.*r*r)+1.5*exp(-96.*r*r);
         if(paint.w>2.5)light=.715*exp(-4.25*dot(face,face));
+        if(paint.w>3.5)light=(.206*exp(-4.8*r*r)+1.37*exp(-51.*r*r))*(1.-smoothstep(.8,1.,r));
+        if(paint.w>4.5){
+          float dist=face.x*.5+.5;
+          light=.275*exp(-3.46*face.y*face.y)*(1.-smoothstep(.0,1.,dist));
+        }
         gl_FragColor=vec4(paint.rgb,light);
       }`,
       transparent: true,
@@ -320,6 +355,8 @@ function bridgeLights() {
       side: T.DoubleSide
     })
   )
+  trim.geometry.computeBoundingSphere()
+  trim.geometry.boundingSphere.radius += 158
   trim.renderOrder = 15
   trim.material.forceSinglePass = true
   trim.visible = false
@@ -327,8 +364,8 @@ function bridgeLights() {
   return trim
 }
 
-export function fireworks(root, glow) {
-  const lights = bridgeLights()
+export function fireworks(root, glow, time, eye) {
+  const lights = bridgeLights(time, eye)
   root.add(lights)
   const clock = { value: 0 }
   const geometry = ribbons()
@@ -379,8 +416,8 @@ export function fireworks(root, glow) {
     return true
   }
   let heardTo = -1
-  function update(t, light, boom) {
-    lights.visible = t !== null
+  function update(t, light, boom, nightView = false) {
+    lights.visible = t !== null || nightView
     glow.value.set(0, 0, 0)
     if (t === null) {
       mesh.visible = false
@@ -437,5 +474,12 @@ export function fireworks(root, glow) {
     }
     mesh.visible = geometry.instanceCount > 0
   }
-  return { reset, bonus, update }
+  function focus(position) {
+    if (!lights.visible) return
+    // The distant promenade keeps its glows. Narrow fittings are only needed nearby.
+    const dx = position.x - 221.956
+    const dz = Math.max(0, Math.abs(position.z) - 40)
+    lights.children[0].visible = dx * dx + dz * dz + position.y * position.y < 128 * 128
+  }
+  return { reset, bonus, update, focus, lightsOn: () => lights.visible }
 }

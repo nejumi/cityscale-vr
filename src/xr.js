@@ -1263,7 +1263,7 @@ export function xrControls(app) {
         btn(35 + (i % 3) * 407, 255 + Math.floor(i / 3) * 113, i === 5 ? 221 : 391, 99, n, () => app.enter(k))
       )
       btn(1085, 368, 155, 99, tr('上空'), app.leave)
-      btn(35, 492, 389, 94, tr('昼・夕景'), app.toggleLight)
+      btn(35, 492, 389, 94, tr('昼・夕景・夜景'), app.toggleLight)
       if (app.vehicle()?.hold !== undefined)
         btn(443, 492, 389, 94, app.vehicle().hold ? tr('動かす') : tr('眺める'), () => app.action('hold'))
       else

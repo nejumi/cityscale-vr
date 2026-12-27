@@ -77,6 +77,7 @@ import {
   vehiclePose,
   caption
 } from './vehicles.js'
+import { updateHeadlights } from './after-dark.js'
 import * as T from 'three'
 import { graphics, Batch } from './graphics.js'
 import { cityVisibility } from './visibility.js'
@@ -187,7 +188,7 @@ let c = get('auto') || create(),
   month = 0,
   walk = false,
   ride = -1,
-  sunset = false,
+  lightMode = 0,
   mute = false,
   xr = false,
   ptr = null,
@@ -1453,7 +1454,7 @@ function ui() {
     otherLanguage() +
     '</button>' +
     button('finance', 'ChartColumnIncreasing', tr('市政・予算 (B)')) +
-    button('light', sunset ? 'Sun' : 'Sunset', tr('昼・夕景 (T)')) +
+    button('light', ['Sunset', 'Moon', 'Sun'][lightMode], tr('昼・夕景・夜景 (T)')) +
     button('audio', mute ? 'VolumeX' : 'Volume2', tr('環境音')) +
     button('save', 'Save', tr('セーブ・新規開発')) +
     button('help', 'CircleHelp', tr('操作ガイド (?)')) +
@@ -1581,7 +1582,7 @@ function ui() {
           ? [
               ['off', 'Footprints', tr('降りる')],
               ['hold', 'Pause', vehicle.hold ? tr('動かす') : tr('眺める')],
-              ['light', 'Sunset', tr('昼・夕景')],
+              ['light', ['Sunset', 'Moon', 'Sun'][lightMode], tr('昼・夕景・夜景')],
               ['forward', 'Eye', tr('視線を戻す')],
               ['leave', 'Map', tr('上空へ')]
             ]
@@ -2141,7 +2142,7 @@ function panel(k, steady = false) {
       '</p>' +
       '<p>' +
       tr(
-        'Space で一時停止、B で予算、L で地図、T で夕景、H で表示切替、V で街歩き、Esc で戻る。工事の取り消しは同じ月の間だけです。'
+        'Space で一時停止、B で予算、L で地図、T で昼・夕景・夜景、H で表示切替、V で街歩き、Esc で戻る。工事の取り消しは同じ月の間だけです。'
       ) +
       '</p>' +
       '<h3>' +
@@ -2481,15 +2482,19 @@ function viewService(type, point) {
 }
 let spectacle,
   showClock = null
+function setHarborLights() {
+  if (lightMode === 2 && !spectacle) spectacle = fireworks(world, U.afterglow, U.time, U.eye)
+  spectacle?.update(null, false, null, lightMode === 2)
+}
 function finishShow() {
   if (showClock) hush()
   showClock = null
-  spectacle?.update(null, false)
+  setHarborLights()
 }
 function startDisplay(type) {
   speed = 0
   if (!mute) primeSalute()
-  if (!spectacle) spectacle = fireworks(world, U.afterglow)
+  if (!spectacle) spectacle = fireworks(world, U.afterglow, U.time, U.eye)
   spectacle.reset(type)
   showClock = { type, clock: 0, extra: 0, over: false, end: duration(type) + 2 }
   ui()
@@ -2878,7 +2883,8 @@ function pause(n = speed ? 0 : 1) {
   vr?.refresh()
 }
 function toggleLight() {
-  sunset = !sunset
+  lightMode = (lightMode + 1) % 3
+  if (!showClock) setHarborLights()
   ui()
   vr?.refresh()
 }
@@ -3146,7 +3152,7 @@ async function start() {
   updateSeats = gondolas(world, U, wheel)
   fleet = life(world, U)
   cargoHandling = loadingBay(world, mat)
-  showInterior = interiors(scene, renderer, world, U.sunset)
+  showInterior = interiors(scene, renderer, world, U.sunset, U.night)
   grid = new T.GridHelper(1320, 55, 0xffffff, 0xffffff)
   grid.material.opacity = 0.32
   grid.material.transparent = true
@@ -3351,6 +3357,7 @@ async function start() {
     )
     detail(eye, xr || mobile)
     dome.position.copy(eye)
+    spectacle?.focus(eye)
     U.time.value = t
     const cruising = vehicle?.kind === 'boat' && !vehicle.hold
     if (cruising) U.wake.value.set(vehicle.x, vehicle.z, Math.sin(vehicle.yaw), Math.cos(vehicle.yaw))
@@ -3365,8 +3372,9 @@ async function start() {
       }
       spectacle.update(showClock.clock, xr && eco, mute ? null : salute)
     }
-    U.night.value += (Number(!!showClock) - U.night.value) * Math.min(1, dt * 3.5)
-    U.sunset.value += (Number(sunset || !!showClock) - U.sunset.value) * Math.min(1, dt * 4)
+    U.night.value += (Number(lightMode === 2 || !!showClock) - U.night.value) * Math.min(1, dt * 3.5)
+    U.sunset.value += (Number(lightMode > 0 || !!showClock) - U.sunset.value) * Math.min(1, dt * 4)
+    updateHeadlights(U.headlamps.value, vehicle, U.night.value)
     U.fog.value = walk ? 0.00164 : 0.00103
     audio.volume = vehicle ? 0.17 : walk ? (desk ? 0.17 : 0.7) : 0.19
     if (walk && !xr && t - stamp > (vehicle ? 0.105 : 0.31)) {
@@ -3393,6 +3401,13 @@ async function start() {
       modelTarget: () => modelTarget,
       nearbyPark,
       sceneTime: () => t,
+      lights: () => ({
+        mode: lightMode,
+        night: U.night.value,
+        dusk: U.sunset.value,
+        bridge: spectacle?.lightsOn() ?? false,
+        car: U.headlamps.value.toArray()
+      }),
       showClock: () => showClock,
       campus: () => serviceFile(c, s, campus),
       hallPoint: (x, y, z) => {

@@ -49,11 +49,11 @@ export function pedestrian(distant = false) {
 export function clothing(U) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { eye: U.eye, sunset: U.sunset, fog: U.fog },
+    uniforms: { eye: U.eye, sunset: U.sunset, night: U.night, fog: U.fog },
     vertexShader: `
       attribute vec4 tint;
       attribute vec2 motion;
-      uniform vec3 eye;uniform float sunset,fog;
+      uniform vec3 eye;uniform float sunset,fog,night;
       varying vec3 shade;
       varying vec3 foot;
       void main(){
@@ -74,7 +74,9 @@ export function clothing(U) {
         if(k==1.||k==3.)base*=sqrt(instanceColor);
         shade=base*lum*mix(vec3(1.),vec3(.88,.74,.68),sunset);
         float dist=length(p.xyz-eye);
-        shade=mix(shade,mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset),1.-exp(-dist*dist*fog*fog));
+        shade*=mix(vec3(1.),vec3(.537,.64,.79),night);
+        vec3 haze=mix(mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset),vec3(.146,.156,.255),night);
+        shade=mix(shade,haze,1.-exp(-dist*dist*fog*fog));
         foot=vec3(position.xz*vec2(4.,3.8),k);
         gl_Position=projectionMatrix*modelViewMatrix*p;
       }`,

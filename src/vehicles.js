@@ -298,17 +298,18 @@ function cabinTile() {
   weave.needsUpdate = true
   return weave
 }
-function mesh(b, art = null) {
+function mesh(b, art = null, night = null) {
   const geo = b.geo()
   return new T.Mesh(
     geo,
     new T.ShaderMaterial({
       side: T.DoubleSide,
       defines: art ? { CARRIAGE: 1 } : {},
-      uniforms: { tile: { value: cabinTile() }, decals: { value: art?.tex } },
+      uniforms: { tile: { value: cabinTile() }, decals: { value: art?.tex }, night: night ?? { value: 0 } },
       vertexShader: `
  attribute vec4 tint;
  varying vec3 color; varying vec3 mat;
+ uniform float night;
  #ifdef CARRIAGE
  varying vec3 localSeat;
  #endif
@@ -323,6 +324,10 @@ function mesh(b, art = null) {
    if(tint.a==5.)k=1.12;
    if(fabric>.5)k*=.86+.14*smoothstep(.38,.73,p.y);
    color=tint.rgb*k*room;
+   if(tint.a!=5.){
+     vec3 deckLight=mix(vec3(.355,.486,.727),vec3(.739,.692,.614),1.-smoothstep(.33,2.25,abs(p.z)));
+     color*=mix(vec3(1.),deckLight,night);
+   }
    #ifdef CARRIAGE
    localSeat=p;
    if(tint.a==2.)mat=vec3(uv,-1.);
@@ -647,8 +652,8 @@ function rearView(parent, renderer, world) {
     }
   }
 }
-function sedan(parent, sunset) {
-  const finish = cabinMaterial(cabinTile(), sunset)
+function sedan(parent, sunset, night) {
+  const finish = cabinMaterial(cabinTile(), sunset, night)
   const wheel = handwheel().mesh(finish)
   wheel.position.set(0.37, 0.711, -0.335)
   wheel.rotation.x = -0.328
@@ -677,7 +682,7 @@ function sedan(parent, sunset) {
     map.tex.needsUpdate = true
   }
 }
-export function interiors(scene, renderer, world, sunset) {
+export function interiors(scene, renderer, world, sunset, night) {
   const train = new T.Group(),
     auto = new T.Group()
   let show, dashboard, mirrors, cabin, deck
@@ -692,7 +697,7 @@ export function interiors(scene, renderer, world, sunset) {
     auto.visible = v?.kind === 'car'
     if (train.visible && !show) show = coach(train)
     if (auto.visible && !dashboard) {
-      dashboard = sedan(auto, sunset)
+      dashboard = sedan(auto, sunset, night)
       mirrors = rearView(auto, renderer, world)
     }
     mirrors?.(auto.visible ? v : null, ms, lite)
@@ -702,12 +707,12 @@ export function interiors(scene, renderer, world, sunset) {
       previous = v
     }
     if (v?.kind === 'wheel' && !cabin) {
-      cabin = mesh(gondolaInterior())
+      cabin = mesh(gondolaInterior(), null, night)
       scene.add(cabin)
     }
     if (cabin) cabin.visible = v?.kind === 'wheel'
     if (v?.kind === 'boat' && !deck) {
-      deck = mesh(excursionBoat(true))
+      deck = mesh(excursionBoat(true), null, night)
       scene.add(deck)
     }
     if (deck) deck.visible = v?.kind === 'boat'
