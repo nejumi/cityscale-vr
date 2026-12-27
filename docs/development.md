@@ -44,6 +44,11 @@ TEST_LOCALE=en-US node tools/xrplan.mjs
 node tools/language.mjs
 TEST_LOCALE=en-US node tools/xrbuild.mjs
 node tools/transport.mjs
+node tools/traffic.mjs
+node tools/roads.mjs
+TEST_LOCALE=en-US node tools/xrroads.mjs
+node tools/buses.mjs
+TEST_LOCALE=en-US node tools/xrbus.mjs
 node tools/journey.mjs
 TEST_LOCALE=en-US node tools/xrjourney.mjs
 node tools/save.mjs
@@ -65,6 +70,8 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 ![Comparing policy outcomes at the mayor’s desk](images/en-policy-ui.jpg)
 
 - [District planning](../src/planning.js) tests street alignments on a temporary road network. Approval checks the quote again and uses a single undo record.
+- [Road assignment](../src/commute.js) makes one deterministic pass over the initial paths. Once employment and transport mode are known, A* searches for a quicker route between the same two curb blocks. A binary search splits a group if only some drivers could save more than a second. The monthly calculation is an approximation and makes no assumption that the network has reached equilibrium.
+- [A road project](../src/roadworks.js) reassesses the city with one altered road. It identifies the largest increase in congestion on any other street. Normal streets can carry 45 commuters before queuing starts. An improved block carries 81, takes three seconds under free flow and costs six budget units per month on top of ordinary maintenance. Traffic reports measure lost time across all drivers in a representative morning. One busy road and the network as a whole can change in opposite directions.
 - [Rail networks](../src/transit.js) find a path that accounts for platform changes. Each commuter group needs space on every segment of its journey. The same station graph powers the in-game journey planner. The moving two-car trains show a representative service, with one train on each of up to 60 straight lines.
 - [Bus services](../src/bus.js) join adjacent stops over the road graph using a multi-source breadth-first search followed by a minimum spanning tree. Each line has its own capacity. A transfer uses a seat on every line but generates one fare. The budget includes stop upkeep and distance-dependent running expenses. [Bus tests](../tests/bus.test.js) cover the empty, disconnected and shared-curb cases, rerouting, transfers, costs, policy changes, save compatibility and signs.
 - [Street traffic](../src/traffic.js) samples up to 56 cars and six buses. The busiest bus routes appear first. Each vehicle turns along an arc, brakes behind traffic, and checks the same intersection clock used for the visible signals. [Walkers](../src/sidewalk.js) wait for a crossing interval long enough to clear the road. This is a visual simulation and does not enforce collisions or driving rules on the player. [Chrome traffic test](../tools/traffic.mjs) follows a real stop, pause and restart and verifies a bus arrival. [Desktop](../tools/buses.mjs) and [emulated WebXR](../tools/xrbus.mjs) cover the dispatch desk in both languages.
@@ -86,6 +93,8 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 [The tour rules](../src/tour.js) keep the stamp dates inside a city save. A tour begins only when the player selects a picture. Ordinary trips do not change the album. A player can earn a ticket in a town without any parks or rail infrastructure. [Seal artwork](../src/stamp-art.js) is drawn once and reused on the map marker, the desktop album and the VR panel.
 
 [The observation wheel](../src/wheel.js) uses one instanced draw for the suspended cabins. Their centers follow the rim, while the rotation of the frame stays independent of each cabin floor. Boarding hides one instance and loads a detailed cabin. The ride clock runs independently of the simulation.
+
+[The harbor cruise](../src/cruise.js) uses a level open deck, linear acceleration ramps and a continuous tangent heading. A second boat represents the docked hull when the passenger model is absent. [Clearance tests](../tests/cruise.test.js) sample the full 160-second trip against the coast, moorings, island and bridge piers.
 
 ## Languages and type
 

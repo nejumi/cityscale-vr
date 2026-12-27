@@ -22,7 +22,7 @@ for (const locale of ['en-US', 'ja-JP']) {
   }
   shots.push('bus')
   for (const shot of shots) {
-    let single = ['day', 'streets', 'gold', 'gondola'].includes(shot)
+    let single = ['day', 'streets', 'gold', 'gondola', 'glow', 'moorings'].includes(shot)
     const width = shot === 'day' ? 1600 : shot.includes('-ui') ? 1280 : 960
     const path = 'docs/images/' + (single ? '' : lang + '-') + shot + '.jpg'
     await sharp('review/' + lang + '-' + shot + '.jpg')

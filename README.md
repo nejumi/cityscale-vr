@@ -100,7 +100,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.6.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.6.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.7.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.7.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.

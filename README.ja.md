@@ -100,7 +100,7 @@ Chrome で **`dist/Cityscale-VR.html`** を開きます。建物の素材や音�
 
 ## Meta Quest に送る
 
-公開中の受け取りページに対応するのは [v0.6.0](https://github.com/nejumi/cityscale-vr/tree/v0.6.0) です。main ブランチは更新により、別の受け取りページが必要になる場合があります。
+公開中の受け取りページに対応するのは [v0.7.0](https://github.com/nejumi/cityscale-vr/tree/v0.7.0) です。main ブランチは更新により、別の受け取りページが必要になる場合があります。
 
 1. `npm run quest` で本体と送信用ファイル、受け取りページを作ります。
 2. パソコンと Quest を同じ Wi-Fi につなぎ、Quest のブラウザーで[受け取りページ](https://minato.nejumi-dqx.chatgpt.site/)を開きます。
