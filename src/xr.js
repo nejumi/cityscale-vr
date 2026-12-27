@@ -1,3 +1,4 @@
+import { drives, routeTitle } from './guidance.js'
 import { roadPage } from './roadworks.js'
 import { percent, roadLabel, roadName, roadHint, delayLabel, spillLine, roadRows } from './street-desk.js'
 import { busTitle, busHint } from './bus-display.js'
@@ -564,6 +565,22 @@ export function xrControls(app) {
         refresh()
       })
       btn(876, 697, 362, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 17 && app.vehicle()?.kind === 'car') {
+      const v = app.vehicle(),
+        list = drives(c, v)
+      text(36, 279, tr('カーナビ') + '　' + tr('行き先を選ぶ'), 36, '#90f5cf')
+      text(36, 324, tr('ハンドルは自動。右トリガーで前進、離すと減速、左トリガーでブレーキ。'), 30)
+      list.forEach((a, i) => {
+        const x = 35 + (i % 3) * 405,
+          y = 350 + Math.floor(i / 3) * 81
+        btn(x, y, 389, 73, routeTitle(a), () => app.startGuide(a))
+      })
+      if (!list.length) text(36, 421, tr('目的地への道路を確認してください。'))
+      btn(35, 678, 580, 74, tr('視察へ戻る'), () => {
+        page = 2
+        refresh()
+      })
+      if (v.guide) btn(642, 678, 580, 74, tr('自分で運転する'), app.cancelGuide, true)
     } else if (page === 15) {
       text(
         40,
@@ -1120,7 +1137,20 @@ export function xrControls(app) {
           page = 5
           refresh()
         })
-      btn(443, 602, 389, 94, tr('車を運転'), app.drive)
+      if (riding?.kind === 'car')
+        btn(
+          443,
+          602,
+          389,
+          94,
+          tr('カーナビ'),
+          () => {
+            page = 17
+            refresh()
+          },
+          true
+        )
+      else btn(443, 602, 389, 94, tr('車を運転'), app.drive)
       btn(
         850,
         602,

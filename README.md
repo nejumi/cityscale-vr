@@ -22,6 +22,16 @@ A **viewpoint** remembers what the neighborhood was like. Save one near a busy r
 
 Drag an area with **Housing**, **Retail** or **Industry**. Compare the cost, road access and initial capacity before you build. In VR, choose **Plan an area** and point at two opposite corners with the right trigger. **Z** or **Undo** reverses the whole project within the same month.
 
+## A first drive to the waterfront
+
+| Pick a destination | Follow the route |
+| --- | --- |
+| ![The navigation menu lists destinations along the current road network](docs/images/en-guide-ui.jpg) | ![The route to the bay on the center screen, with a speedometer and compass behind the wheel](docs/images/en-steering.jpg) |
+
+Press **C**, then **I** and choose **Bay**. In VR, choose **Explore → Drive a car**, then **Explore → Car navigation**. Hold **W** or the right trigger to move. The car steers, slows for bends and waits at red lights. Release to slow down. Press **F** or **A** in VR to step onto the sidewalk.
+
+Want to drive to the school you just built? Select it with **Inspect** on the city map and choose **Drive here from City Hall**. You can also open the navigator mid-trip and choose **Take the wheel**.
+
 ## Run the morning service
 
 | Find a bottleneck | Follow the morning rush |
@@ -94,6 +104,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 | Walk | V or **Explore** | A for City Hall or left trigger over a lot |
 | Ride or drive | R for rail, C for car, F to exit | **Explore** tab, A to exit |
 | Drive | W / S, A / D, Space to brake | Triggers for pedals, left stick to steer |
+| Car navigation | I, then hold W to drive | **Explore → Car navigation**, right trigger to drive |
 | Manage | B for budget, E in the office | **Manage** tab |
 | Pause or resume | Space outside a vehicle | Y |
 | Return to the map | V or Esc | B |

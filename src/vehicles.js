@@ -1,3 +1,6 @@
+import { guidanceLabel } from './guidance.js'
+import { gauges, heading, navigatorScreen } from './instruments.js'
+import { cabinMaterial, handwheel, cabinTrim } from './cockpit.js'
 import { excursionBoat, sailingLabel } from './cruise.js'
 import { coachGraphics, decal } from './rail-art.js'
 import { network, runningTime } from './transit.js'
@@ -209,6 +212,7 @@ export function vehiclePose(v) {
   return pos
 }
 export function caption(v, xr = false) {
+  if (v.guide) return guidanceLabel(v, xr)
   if (v.kind === 'boat') return sailingLabel(v, xr)
   if (v.kind === 'wheel') return wheelLabel(v, xr)
   if (v.kind === 'car')
@@ -594,19 +598,6 @@ function coach(parent) {
 }
 const white = 0xffffff,
   ironColor = 0x394756
-function wheelTube(b, x, y, z, r, t, col, N = 40) {
-  for (let i = 0; i < N; i++) {
-    let a = (2 * pi * i) / N,
-      d = a + (2 * pi) / N
-    b.beam(
-      [x + Math.sin(a) * r, y + Math.cos(a) * r, z],
-      [x + Math.sin(d) * r, y + Math.cos(d) * r, z],
-      t,
-      col,
-      7
-    )
-  }
-}
 // A single low resolution panorama feeds three mirrors. No cockpit, no stereo.
 function rearView(parent, renderer, world) {
   const target = new T.WebGLRenderTarget(288, 80),
@@ -654,160 +645,37 @@ function rearView(parent, renderer, world) {
     }
   }
 }
-function sedan(parent) {
-  let b = new Batch(),
-    steer = new Batch()
-  b.box(0, 0.18, 0.28, 1.86, 0.12, 3.4, 0x252e37)
-  b.box(0, 1.56, 0.36, 1.8, 0.073, 2.07, 0xb5b6b4)
-  b.box(0, 0.52, -0.887, 1.86, 0.373, 0.69, black)
-  b.box(0, 0.894, -0.892, 1.87, 0.047, 0.677, 0x434953)
-  for (let j of [-1, 1]) {
-    for (let k = 0; k < 5; k++) b.box(j * 0.448, 0.943, -1.135 + k * 0.016, 0.638, 0.004, 0.008, 0x232931)
-    for (let i = 0; i < 10; i++) b.box(j * 0.726, 0.942, -0.838 + i * 0.014, 0.147, 0.004, 0.008, 0x2d3841)
-    b.box(0.37 + j * 0.169, 0.792, -0.396, 0.164, 0.029, 0.028, 0x1a232c)
-    b.box(0.37 + j * 0.242, 0.778, -0.396, 0.063, 0.053, 0.041, 0x272d35)
-  }
-  b.box(0, 0.835, -0.537, 1.862, 0.06, 0.024, 0x999fa4)
-  b.box(0, 0.825, -0.519, 1.856, 0.016, 0.01, 0x52cbcf)
-  b.box(0, 0.576, -1.735, 1.76, 0.172, 1.14, 0x435864)
-  for (let q of [-1, 1]) {
-    b.beam([q * 0.907, 0.864, -1.102], [q * 0.761, 1.603, -0.597], 0.067, 0x424b55, 9)
-    b.beam([q * 0.874, 0.91, -1.09], [q * 0.719, 1.578, -0.589], 0.027, 0x96938d, 7)
-    b.box(q * 0.9, 0.28, 0.429, 0.08, 0.53, 2.92, 0x222c35)
-    b.box(q * 0.877, 0.789, 0.45, 0.082, 0.04, 2.7, 0x414953)
-    b.box(q * 0.87, 0.635, 0.477, 0.09, 0.012, 2.672, 0xb9babe)
-    b.box(q * 0.92, 0.7, 0.47, 0.125, 0.87, 0.13, 0x363f48)
-    b.box(q * 0.94, 0.7, 1.52, 0.113, 0.87, 0.243, 0x393e42)
-    b.box(q * 0.94, 0.82, -0.667, 0.29, 0.033, 0.097, black)
-    b.box(q * 1.044, 0.838, -0.666, 0.239, 0.14, 0.092, 0x28323b)
-    b.box(q * 1.044, 0.859, -0.609, 0.206, 0.104, 0.017, 0x91afc0)
-    b.box(0.706 * q, 0.696, -0.516, 0.21, 0.11, 0.031, black)
-    for (let i = 0; i < 6; i++) b.box(0.706 * q, 0.706 + i * 0.016, -0.493, 0.199, 0.006, 0.015, 0x7b8286)
-    b.box(0.38 * q, 0.34, 0.2, 0.57, 0.138, 0.61, 0x343b43)
-    b.box(0.38 * q, 0.34, 0.524, 0.57, 0.78, 0.14, 0x31373e)
-    b.box(0.38 * q, 1.128, 0.53, 0.29, 0.211, 0.128, 0x323a44)
-    for (let j = 0; j < 6; j++) b.box(0.38 * q, 0.57 + j * 0.076, 0.441, 0.49, 0.005, 0.014, 0x62686c)
-    b.box(q * 0.388, 0.348, 1.29, 0.735, 0.195, 0.51, 0x33383d)
-    b.box(q * 0.388, 0.536, 1.548, 0.735, 0.456, 0.086, 0x393f47)
-  }
-  b.box(0, 0.397, 1.77, 1.845, 0.425, 0.102, black)
-  b.box(0, 1.489, -0.658, 0.025, 0.1, 0.025, black)
-  b.box(0, 1.389, -0.664, 0.269, 0.087, 0.03, black)
-  b.box(0, 1.396, -0.644, 0.25, 0.073, 0.009, 0x697786)
-  b.box(0.374, 0.774, -0.497, 0.496, 0.232, 0.082, 0x121c26)
-  b.box(0.374, 0.995, -0.506, 0.516, 0.03, 0.145, 0x34414e)
-  b.box(-0.087, 0.669, -0.486, 0.386, 0.278, 0.083, black)
-  b.box(0, 0.33, -0.083, 0.285, 0.24, 0.88, 0x2c3540)
-  b.box(-0.024, 0.553, -0.214, 0.072, 0.138, 0.073, black)
-  b.box(-0.024, 0.678, -0.214, 0.092, 0.042, 0.084, silver)
-  wheelTube(steer, 0, 0, 0, 0.187, 0.022, 0x191d24, 52)
-  wheelTube(steer, 0, 0, 0.011, 0.177, 0.0037, 0x818a91, 42)
-  steer.box(0, -0.018, 0.008, 0.36, 0.036, 0.036, 0x343b42)
-  steer.box(0, -0.154, 0.005, 0.052, 0.13, 0.032, black)
-  steer.box(0, -0.156, 0.025, 0.009, 0.094, 0.008, silver)
-  steer.beam([0, 0, -0.022], [0, 0, 0.045], 0.089, 0x2c3138, 18, 0.076)
-  steer.box(0, -0.022, 0.047, 0.086, 0.005, 0.007, silver)
-  steer.box(0, -0.006, 0.047, 0.062, 0.005, 0.007, silver)
-  for (let i of [-1, 1])
-    for (let j of [-1, 0, 1]) steer.box(0.121 * i + 0.019 * j, -0.007, 0.032, 0.014, 0.012, 0.007, 0x5f6974)
-  const wheel = mesh(steer)
-  wheel.position.set(0.37, 0.732, -0.343)
-  wheel.rotation.x = -0.36
-  parent.add(wheel, mesh(b))
-  const speed = display(parent, 0.452, 0.184, 0.374, 0.887, -0.433, 0, -0.11)
-  const map = display(parent, 0.341, 0.229, -0.087, 0.812, -0.419, 0, -0.095)
+function sedan(parent, sunset) {
+  const finish = cabinMaterial(cabinTile(), sunset)
+  const wheel = handwheel().mesh(finish)
+  wheel.position.set(0.37, 0.711, -0.335)
+  wheel.rotation.x = -0.328
+  parent.add(wheel, cabinTrim().mesh(finish))
+  const speed = display(parent, 0.454, 0.182, 0.37, 0.889, -0.452, 0, -0.053)
+  const map = display(parent, 0.348, 0.233, -0.087, 0.809, -0.437, 0, -0.065)
+  let dialKey, mapKey, previousCity
   return (v, c) => {
     wheel.rotation.z = -v.steer * 1.66
     const { g, tex } = speed
     let km = Math.round(Math.abs(v.speed) * 3.6)
-    g.fillStyle = '#0d181e'
-    g.fillRect(0, 0, 768, 312)
-    for (let [x, p] of [
-      [168, km / 60],
-      [604, Math.abs(v.steer) * 0.7 + 0.15]
-    ]) {
-      for (let a of [1, p]) {
-        g.lineWidth = 13
-        g.strokeStyle = a === 1 ? '#354454' : '#65e5d9'
-        g.beginPath()
-        g.arc(x, 165, 128, pi * 0.74, pi * (0.74 + 1.52 * a))
-        g.stroke()
-      }
-      for (let i = 0; i <= 24; i++) {
-        let a = pi * (0.74 + (1.52 * i) / 24)
-        g.fillStyle = '#aacdd0'
-        g.fillRect(x + 110 * Math.cos(a), 165 + 110 * Math.sin(a), 4, 5)
-      }
+    const reverse = v.speed < -0.05
+    const unique = km + '|' + reverse + '|' + heading(v.yaw) + '|' + v.blocked + '|' + lang
+    if (unique !== dialKey) {
+      gauges(g, km, reverse, v.yaw, v.blocked)
+      tex.needsUpdate = true
+      dialKey = unique
     }
-    g.textAlign = 'center'
-    g.fillStyle = 'white'
-    g.font = 'bold 85px Arial'
-    g.fillText(km, 382, 94)
-    g.font = '30px Arial'
-    g.fillText('km/h', 168, 145)
-    g.fillStyle = '#57e2cd'
-    g.font = 'bold 68px Arial'
-    g.fillText(v.speed < -0.05 ? 'R' : 'D', 604, 188)
-    g.font = '30px Arial'
-    g.fillText('CITYSCALE', 168, 102, 175)
-    g.fillStyle = '#fff'
-    g.font = 'bold 32px JP'
-    g.fillText(v.blocked ? (lang === 'ja' ? '停止' : 'STOP') : '', 168, 196)
-    tex.needsUpdate = true
-    const ctx = map.g
-    ctx.fillStyle = '#182d37'
-    ctx.fillRect(0, 0, 768, 516)
-    ctx.save()
-    ctx.translate(384, 300)
-    ctx.rotate(v.yaw)
-    const tx = Math.round(v.x / L),
-      tz = Math.round(v.z / L)
-    for (let x = tx - 10; x <= tx + 10; x++)
-      for (let z = tz - 10; z <= tz + 10; z++) {
-        const a = at(c, x, z),
-          X = (x * L - v.x) * 2,
-          Z = (z * L - v.z) * 2
-        if (!a) continue
-        if (a.t === 'road') {
-          ctx.strokeStyle = '#7d99a3'
-          ctx.lineWidth = 15
-          ctx.lineCap = 'round'
-          for (let [i, j] of dirs)
-            if (at(c, x + i, z + j)?.t === 'road') {
-              ctx.beginPath()
-              ctx.moveTo(X, Z)
-              ctx.lineTo(X + 25 * i, Z + 25 * j)
-              ctx.stroke()
-            }
-          if (a.station) {
-            ctx.fillStyle = '#ffbe71'
-            ctx.beginPath()
-            ctx.arc(X, Z, 9, 0, 2 * pi)
-            ctx.fill()
-          }
-        } else {
-          ctx.fillStyle = { r: '#27424b', c: '#385370', park: '#367056', hall: '#eac478' }[a.t] || '#394750'
-          ctx.fillRect(X - 20, Z - 20, 40, 40)
-        }
-      }
-    ctx.restore()
-    ctx.fillStyle = '#55f2c5'
-    ctx.beginPath()
-    ctx.moveTo(384, 269)
-    ctx.lineTo(363, 319)
-    ctx.lineTo(384, 310)
-    ctx.lineTo(405, 319)
-    ctx.fill()
-    ctx.fillStyle = '#183d49'
-    ctx.fillRect(0, 0, 768, 74)
-    ctx.fillStyle = 'white'
-    ctx.font = '34px JP'
-    ctx.fillText(c.name + '　' + (tx + 40) + '−' + (tz + 26) + tr(' 地区'), 34, 50, 510)
-    ctx.fillText(km + ' km/h', 570, 50)
+    const roadKey = unique + '|' + Math.round(3 * v.x) + '|' + Math.round(3 * v.z) + '|' + c.m + '|' + c.name
+    const journey =
+      roadKey + '|' + (v.guide ? v.guide.goal.category + Math.floor(v.distance) + v.waiting + v.arrived : '')
+    if (journey === mapKey && c === previousCity) return
+    mapKey = journey
+    previousCity = c
+    navigatorScreen(map.g, c, v, km)
     map.tex.needsUpdate = true
   }
 }
-export function interiors(scene, renderer, world) {
+export function interiors(scene, renderer, world, sunset) {
   const train = new T.Group(),
     auto = new T.Group()
   let show, dashboard, mirrors, cabin, deck
@@ -822,7 +690,7 @@ export function interiors(scene, renderer, world) {
     auto.visible = v?.kind === 'car'
     if (train.visible && !show) show = coach(train)
     if (auto.visible && !dashboard) {
-      dashboard = sedan(auto)
+      dashboard = sedan(auto, sunset)
       mirrors = rearView(auto, renderer, world)
     }
     mirrors?.(auto.visible ? v : null, ms, lite)

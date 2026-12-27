@@ -127,7 +127,7 @@ export function signalGap(v, clock) {
   // A vehicle too close to brake safely at amber clears the intersection.
   return phase === 2 || (phase === 1 && gap >= (v.speed * v.speed) / 10) ? Math.max(gap, 0) : Infinity
 }
-function followGap(v, other) {
+export function followGap(v, other) {
   const dx = other.x - v.x,
     dz = other.z - v.z
   if (Math.abs(dx) > 23 || Math.abs(dz) > 23) return Infinity

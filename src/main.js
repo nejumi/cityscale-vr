@@ -1,3 +1,13 @@
+import {
+  drives,
+  assist,
+  assistStep,
+  release,
+  routeTitle,
+  guidedRoute,
+  endDistance,
+  sidewalkExit
+} from './guidance.js'
 import { roadQuote, commitRoad } from './roadworks.js'
 import { streetReport, proposalHTML, streetColor } from './street-desk.js'
 import { excursionBoat, launch, sail } from './cruise.js'
@@ -886,6 +896,20 @@ function changeTrain() {
 function drive() {
   board(findCar(c, s, walk ? originate() : { x: hall.x * L, z: hall.z * L + 16 }))
 }
+function startGuide(offer, v = vehicle) {
+  if (!v || v.kind !== 'car' || !assist(c, v, offer)) return notify(tr('目的地への道路を確認してください。'))
+  const trip = trail
+  board(v)
+  if (trip?.id === 'car') trail = trip
+  ui()
+}
+function cancelGuide() {
+  if (!vehicle?.guide) return
+  release(vehicle)
+  tab = ''
+  ui()
+  vr?.change()
+}
 function disembark() {
   const v = vehicle
   if (!v) return
@@ -905,7 +929,9 @@ function disembark() {
     angle = v.yaw
   const dx = v.kind === 'car' ? Math.cos(angle) : v.dz,
     dz = v.kind === 'car' ? -Math.sin(angle) : v.dx
-  let off = v.kind === 'car' ? 3.55 : 9
+  const pavement = v.kind === 'car' && sidewalkExit(c, v, valid)
+  if (pavement) ({ x, z, yaw: angle } = pavement)
+  let off = pavement ? 0 : v.kind === 'car' ? 3.55 : 9
   for (let n of [1, -1, 0]) {
     let X = x + n * off * dx,
       Z = z + n * off * dz
@@ -928,7 +954,9 @@ function steer(dt, input) {
   if (v.kind === 'car') {
     const x = v.x,
       z = v.z
-    carStep(v, c, dt, v.stop ? { brake: true } : input)
+    const controls = v.stop || tab === 'navigator' ? { brake: true } : input
+    if (v.guide) assistStep(v, dt, controls, elapsed, fleet.vehicles())
+    else carStep(v, c, dt, controls)
     if (trail?.id === 'car') trail.distance += Math.hypot(x - v.x, z - v.z)
     if (v.stop && Math.abs(v.speed) < 0.04) disembark()
   } else if (v.kind === 'wheel') {
@@ -1283,7 +1311,9 @@ function ui() {
             vehicle.arrived && vehicle.change
               ? ['transfer', 'TrainFront', tr('乗り換え')]
               : ['ride', 'TrainFront', tr('行先')],
-            ['drive', 'Car', tr('運転')],
+            vehicle.kind === 'car'
+              ? ['navigator', 'MapPinned', tr('カーナビ')]
+              : ['drive', 'Car', tr('運転')],
             ['forward', 'Eye', tr('視線を戻す')],
             ['leave', 'Map', tr('上空へ')]
           ]
@@ -1387,7 +1417,26 @@ function panel(k, steady = false) {
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'traffic') {
+  if (k === 'navigator' && vehicle?.kind === 'car') {
+    title = tr('カーナビ')
+    ic = 'MapPinned'
+    const list = drives(c, vehicle)
+    html =
+      '<p>' +
+      tr('近くの道路から案内を開始します。ハンドルは自動。W で前進、離すと減速、Space でブレーキ。') +
+      '</p>'
+    if (vehicle.guide) html += pill('manual', tr('自分で運転する'))
+    html += '<h3>' + tr('行き先を選ぶ') + '</h3>'
+    html += list
+      .map((a) =>
+        pill(
+          'driveTo@' + a.category,
+          routeTitle(a) + ' <small>' + Math.ceil(endDistance(c, a.path)) + ' m</small>'
+        )
+      )
+      .join('')
+    if (!list.length) html += '<p>' + tr('目的地への道路を確認してください。') + '</p>'
+  } else if (k === 'traffic') {
     title = tr('道路と渋滞')
     ic = 'Car'
     html = streetReport(c, s, { row, meter, pill }, roadsOffset, roadsFilter)
@@ -1729,6 +1778,7 @@ function panel(k, steady = false) {
       ])
         html += row(l, pct(m[n])) + meter(m[n], n === 'pollution' ? '#ffa587' : 'var(--mint)')
     }
+    if (a && m.ok) html += pill('guideToSite', icon('Car') + tr('市庁舎から車で向かう'))
     html += pill('site', icon('Footprints') + tr('ここを歩く'))
   } else if (k === 'layers') {
     title = tr('地図の表示')
@@ -2045,6 +2095,18 @@ function action(k) {
   if (k === 'ride') return panel('lines')
   if (k.startsWith('board')) return train(+k.slice(5))
   if (k === 'off') return disembark()
+  if (k === 'guideToSite' && sel && tab === 'inspect') {
+    const v = findCar(c, s, { x: hall.x * L, z: hall.z * L + 16 })
+    const route = v && guidedRoute(c, v, at(c, sel.x, sel.z))
+    if (!route) return notify(tr('同じ道路沿いか、案内できない場所です。'))
+    return startGuide(route, v)
+  }
+  if (k === 'navigator' && vehicle?.kind === 'car') return panel(tab === k ? '' : k)
+  if (k === 'manual') return cancelGuide()
+  if (k.startsWith('driveTo@') && vehicle?.kind === 'car') {
+    const offer = drives(c, vehicle).find((a) => a.category === k.slice(8))
+    return startGuide(offer)
+  }
   if (k === 'drive') return drive()
   if (k === 'forward' && vehicle) {
     foot.yaw = vehicle.kind === 'rail' ? -1.13 : 0
@@ -2384,6 +2446,7 @@ function controls() {
     if (k === 'KeyK' && vehicle) changeTrain()
     if (k === 'KeyF' && vehicle) disembark()
     if (k === 'KeyC' && !vehicle) drive()
+    if (k === 'KeyI' && vehicle?.kind === 'car') action('navigator')
     if (k === 'KeyR' && !vehicle) action('ride')
     if (k === 'KeyP') action('album')
     if (k === 'KeyM') action('letters')
@@ -2436,7 +2499,7 @@ async function start() {
   marker = wayfinder(world)
   updateSeats = gondolas(world, U, wheel)
   fleet = life(world, U)
-  showInterior = interiors(scene, renderer, world)
+  showInterior = interiors(scene, renderer, world, U.sunset)
   grid = new T.GridHelper(1320, 55, 0xffffff, 0xffffff)
   grid.material.opacity = 0.32
   grid.material.transparent = true
@@ -2475,6 +2538,8 @@ async function start() {
     quality,
     vehicle: () => vehicle,
     drivingPose,
+    startGuide,
+    cancelGuide,
     drive,
     train,
     travel,
@@ -2580,7 +2645,7 @@ async function start() {
       month -= 15
       tickMonth()
     }
-    elapsed += dt * (speed ? 1 : 0)
+    elapsed += dt * (speed || (vehicle?.guide && !vehicle.arrived) ? 1 : 0)
     if (xr) vr.update(dt)
     else {
       if (!$('#namebox').open) move(dt)

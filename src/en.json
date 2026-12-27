@@ -612,5 +612,21 @@
   "道路改良を試算": "Preview road project",
   "工事費": "Construction",
   "全道路": "All roads",
-  "維持費": "Upkeep"
+  "維持費": "Upkeep",
+  "ストップ": "STOP",
+  "いちばん遠い道": "Far end",
+  "到着！": "Arrived!",
+  "信号・前の車を待っています": "Waiting for traffic",
+  "右トリガーで進む　": "RT to go  ",
+  "W で進む　": "W to go  ",
+  "目的地への道路を確認してください。": "Check the road connections to your destination.",
+  "カーナビ": "Car navigation",
+  "近くの道路から案内を開始します。ハンドルは自動。W で前進、離すと減速、Space でブレーキ。": "Start on a nearby road with steering assistance. Hold W to go, release to slow down or brake with Space.",
+  "自分で運転する": "Take the wheel",
+  "行き先を選ぶ": "Choose a destination",
+  "市庁舎から車で向かう": "Drive here from City Hall",
+  "同じ道路沿いか、案内できない場所です。": "This stop is already nearby or has no road route.",
+  "ハンドルは自動。右トリガーで前進、離すと減速、左トリガーでブレーキ。": "Auto steering. Hold the right trigger to go, release to slow down or brake with the left trigger.",
+  "右折 ": "Right in ",
+  "左折 ": "Left in "
 }

@@ -44,6 +44,8 @@ TEST_LOCALE=en-US node tools/xrplan.mjs
 node tools/language.mjs
 TEST_LOCALE=en-US node tools/xrbuild.mjs
 node tools/transport.mjs
+node tools/guidance.mjs
+TEST_LOCALE=en-US node tools/xrguidance.mjs
 node tools/traffic.mjs
 node tools/roads.mjs
 TEST_LOCALE=en-US node tools/xrroads.mjs

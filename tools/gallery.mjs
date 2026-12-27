@@ -69,10 +69,28 @@ try {
               : { x: 65.3, z: 11.8, yaw: -0.58, pitch: 0.115 }
           )
         }
-        if (name === 'car') {
+        if (['car', 'front', 'door', 'rear', 'map', 'ring', 'controls'].includes(name)) {
           qa.enter('hall')
           qa.drive()
           qa.vehicle().speed = 7.8
+          const seatViews = {
+            front: [0, -0.18],
+            door: [-1.22, -0.29],
+            rear: [2.83, -0.185],
+            map: [0.72, -0.38],
+            ring: [0.083, -0.515],
+            controls: [1.57, -0.35]
+          }
+          if (seatViews[name]) qa.angle({ yaw: seatViews[name][0], pitch: seatViews[name][1] })
+        }
+        if (name === 'guided' || name === 'steering' || name === 'guide') {
+          qa.enter('hall')
+          qa.drive()
+          if (name === 'guide') qa.action('navigator')
+          else {
+            qa.action('driveTo@waterfront')
+            qa.angle({ yaw: name === 'steering' ? 0.52 : 0.147, pitch: name === 'steering' ? -0.42 : -0.26 })
+          }
         }
         if (['coach', 'station', 'porthole', 'aisle'].includes(name)) {
           qa.train()
