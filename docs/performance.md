@@ -71,3 +71,20 @@ The 0.8 comparison uses the same developed map and the new driving cabin on both
 | Train | 114,822 | 107,098 | 50 | 36 |
 
 The overview uses 35,121,484 bytes for geometry and instance data. In particular, the entrance now submits more triangles to show the lobby model and furniture. The overhead view saves work by excluding them. The car interior has a separate wheel and cabin shell, limited to a combined 5,400 triangles. The digital instruments and navigator have independent update checks. A stopped vehicle with no changes to its instruments can skip both canvas uploads.
+
+## South Pier
+
+The terminal allocates its static mesh when the city first opens a port. A single indexed draw uses 3,137 triangles at a distance and 6,581 near the water. The shared sign texture now contains a second local station board. The cargo train uses two instanced levels with 616 and 84 triangles per car, and replaces a visual passenger service on selected round trips. A separate small buffer updates the crane's moving parts without invalidating the shadow map. The practice display refreshes when an instruction changes.
+
+The 0.9 run compares the same central view with all 2,311 sites occupied. The center view includes the railway. It does not keep the entire port in the camera frustum. The last two rows move to the quay and the operator's cab.
+
+| IWER stereo view | Triangles, both eyes | Draw calls, both eyes |
+| --- | ---: | ---: |
+| Center before opening | 220,194 | 44 |
+| Center after opening | 221,966 | 46 |
+| Center before opening, light | 181,670 | 38 |
+| Center after opening, light | 182,662 | 40 |
+| On foot at the terminal | 64,870 | 26 |
+| Operating the crane | 77,812 | 30 |
+
+During this sequence, tracked geometry and instance buffers rose from 36,816,516 to 37,389,622 bytes between the last pre-port view and the training session. This excludes textures, render targets and driver allocations. The final camera sets the milestone directly to keep the dense benchmark map fixed. The separate gameplay tests reach it by advancing the starting city for 13 months.

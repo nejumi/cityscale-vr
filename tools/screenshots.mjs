@@ -9,21 +9,29 @@ for (const locale of ['en-US', 'ja-JP']) {
   if (lang === 'en') shots.push('day', 'gold', 'streets', 'gondola', 'glow', 'moorings')
   shots.push('mail-ui', 'proposal-ui', 'dispatch-ui', 'loads-ui', 'busfleet-ui', 'artery-ui', 'project-ui')
   shots.push('miniature', 'mayor')
+  const port = ['route-ui', 'crane']
+  if (lang === 'en') port.unshift('terminal', 'corridor')
   if (!process.argv.includes('--reuse'))
     execFileSync(process.execPath, ['tools/gallery.mjs', ...shots], {
       env: { ...process.env, TEST_LOCALE: locale },
       stdio: 'inherit'
     })
   if (!process.argv.includes('--reuse')) {
+    execFileSync(process.execPath, ['tools/gallery.mjs', ...port], {
+      env: { ...process.env, TEST_LOCALE: locale },
+      stdio: 'inherit'
+    })
     execFileSync(process.execPath, ['tools/traffic.mjs'], {
       env: { ...process.env, TEST_LOCALE: locale },
       stdio: 'inherit'
     })
     copyFileSync('review/bus-front.jpg', 'review/' + lang + '-bus.jpg')
   }
-  shots.push('bus')
+  shots.push('bus', ...port)
   for (const shot of shots) {
-    let single = ['day', 'streets', 'gold', 'gondola', 'glow', 'moorings'].includes(shot)
+    let single = ['day', 'streets', 'gold', 'gondola', 'glow', 'moorings', 'terminal', 'corridor'].includes(
+      shot
+    )
     const width = shot === 'day' ? 1600 : shot.includes('-ui') ? 1280 : 960
     const path = 'docs/images/' + (single ? '' : lang + '-') + shot + '.jpg'
     await sharp('review/' + lang + '-' + shot + '.jpg')

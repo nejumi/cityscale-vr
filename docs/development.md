@@ -53,6 +53,10 @@ node tools/roads.mjs
 TEST_LOCALE=en-US node tools/xrroads.mjs
 node tools/buses.mjs
 TEST_LOCALE=en-US node tools/xrbus.mjs
+node tools/freight.mjs
+TEST_LOCALE=en-US node tools/xrfreight.mjs
+node tools/crane.mjs
+TEST_LOCALE=en-US node tools/xrcrane.mjs
 node tools/journey.mjs
 TEST_LOCALE=en-US node tools/xrjourney.mjs
 node tools/save.mjs
@@ -91,6 +95,14 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 ## City mail
 
 [Resident requests](../src/letters.js) use the simulation’s service radii and reach function. The short list contains homes below 43% access with at least one connected, unoccupied site that could reach 55%. Sites are ranked by the sum of improvements across residents. The population figure counts all residents whose access improves. The second bus stop can activate service near both stops. [Tests](../tests/letters.test.js) compare these estimates against building each proposed site and running the model.
+
+## Freight and city finances
+
+[Port projects](../src/port-project.js) check available funds and recalculate the quote before committing changes. A custom railway that already connects to South Pier takes precedence over the suggested southbound extension. The project never removes occupied sites.
+
+[Monthly dispatch](../src/freight.js) uses the passenger graph. Each staffed factory can contribute to one nearby station. The stations with the lowest unit cost ship first. Distance and transfers increase that cost. Exports consume inventory after production and before building work. Each path carries up to six units a month. Passenger service has priority. A freight plan set to zero stops the monthly cargo costs while the city still pays for the roads and stations.
+
+[Container trains](../src/cargo-rail.js) take turns with the commuter trains on active corridors. The visible round trips illustrate the service mix. They do not advance the city's inventory. [Training](../src/crane.js) records completed manifests and uses the same three shape cues in both languages. It never awards resources. [Tests](../tests/terminal.test.js) check all six layouts, the visitor path, shape mismatch handling, save validation, mesh sizes and train assignments.
 
 ## Excursions
 

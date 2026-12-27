@@ -52,6 +52,20 @@ Open **Manage → Rail loads** in VR or the **Rail** tab in the budget on deskto
 
 Press **R → Plan a journey** or use the train menu in **Explore**. Pick **West Industrial** and **Harbor Park** to stay on board through **Shiomi Central**. Add a station where two tracks cross to open an interchange. The train waits there until you select **Transfer** or press **K** on desktop.
 
+## Connect the factories to South Pier
+
+| Choose a freight route | Watch a container train pass |
+| --- | --- |
+| ![The gold route from West Industrial to South Pier and the port's monthly balance](docs/images/en-route-ui.jpg) | ![A two-car freight train on the viaduct above a tree-lined street](docs/images/corridor.jpg) |
+
+Press **O** or choose **Manage → Rail loads → Rail freight & port** in VR. In the starting city, the new line and port cost ¥27.5 million. Compare the first year with and without construction. Leave enough materials for new buildings and enough space on the railway for commuters. Ten passenger trains an hour use every available path.
+
+| Step onto the quay | Load the ship |
+| --- | --- |
+| ![A ship moored beside the gantry crane at South Pier](docs/images/terminal.jpg) | ![Inside the crane cab above the three marked cargo bays](docs/images/en-crane.jpg) |
+
+Ship **100 units** to unlock the crane. Take a train or follow the car navigator to **South Pier**. On foot at the terminal, press **E** or **A** in VR. Move left and right with the arrow keys or left stick. Use **Space** or the right trigger to pick up a container, then place it on the matching symbol. There’s no time limit.
+
 ## Take the bus network to street level
 
 | Check service on the map | Watch a bus pull in |
@@ -115,13 +129,14 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 | Ride or drive | R for rail, C for car, F to exit | **Explore** tab, A to exit |
 | Drive | W / S, A / D, Space to brake | Triggers for pedals, left stick to steer |
 | Car navigation | I, then hold W to drive | **Explore → Car navigation**, right trigger to drive |
+| Freight | O for dispatch and construction | **Manage → Rail loads → Rail freight & port** |
 | Manage | B for budget, E in the office | **Manage** tab |
 | Pause or resume | Space outside a vehicle | Y |
 | Return to the map | V or Esc | B |
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.8.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.8.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.9.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.9.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
