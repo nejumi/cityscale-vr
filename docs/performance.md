@@ -121,6 +121,12 @@ With all 2,311 lots developed, the same emulated stereo overview used 33,047,952
 
 Run `node tools/materials.mjs` to compare nine frozen views against full precision. Across the sampled school, hospital, houses, City Hall and other views, the largest observed channel change was 3 out of 255. Run `node tools/stress.mjs` separately for the economy. A Mac Node.js run measured a 14.24 ms median monthly update for 22,775 initial residents, with the same population and cash after twelve months as the forecast.
 
+## Power stations and photography
+
+A wind plant shares its district's material. The blade vertices carry a dedicated tag and rotate with the existing time uniform. The cached ground shadow uses a fixed blade angle. There is no per-turbine animation loop. The 12-month forecast starts only when the power panel requests it. The forecast advances by one simulated month per frame and stops once the results are ready.
+
+The desktop shutter reads the game canvas on the frame the player requests. A headset shot renders one additional 1,026 × 540 view centered between the eyes, hides controller overlays, restores the XR target, waits for asynchronous pixel readback and disposes of the target. This can still cost time on the shutter frame. JPEG encoding uses the browser's asynchronous canvas API. The office print allocates one 768 × 512 texture when first hung, reuses it when replaced and submits one plane only in the office. Unused cameras, thumbnails and albums have no per-frame geometry.
+
 ## A night drive
 
 Road materials encode the orientation of each lamp. The [lighting shader](../src/after-dark.js) adds a pool under it, plus a pair of beams that follow the player’s car. They approximate light on nearby surfaces and do not cast individual shadows. The display uses the existing vehicle atlas for window and lamp masks. The bridge batch includes the rotating lighthouse beam. Nine pairs of lanterns share a single instanced shape. Beyond 128 m only the glow remains.

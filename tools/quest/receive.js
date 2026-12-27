@@ -203,6 +203,7 @@ async function init() {
       return
     }
     const savedVersions = [
+      ['0.15', 5072132, 'e251bba8ddcb36874230969d081bca7773ef7c373f857daec26058cf2043becc'],
       ['0.14', 5072041, 'b4500196603f1ac7185e9f99a7c5c74d9bc9a448fa70df89e98f3b2d64810d76'],
       ['0.13', 5069161, '933bce409f2de29812e31b26bdc49a73d68683bcbaaaff64e4be935eafd796b7'],
       ['0.12', 5057648, '22d8bed9aed28df4ac7c46056e46f48cf0354c81ea90629a5f0c699dfba4b4e5'],
@@ -227,7 +228,7 @@ async function init() {
     }
     if (prior) {
       screen(
-        tr('Cityscale VR 0.15 への更新'),
+        tr('Cityscale VR 0.16 への更新'),
         tr(
           'このブラウザーには旧版があります。街の記録を引き継いで遊べます。Mac で最新版の送信用ファイルを開いてください。'
         ),
@@ -252,7 +253,7 @@ async function init() {
   } catch {}
   screen(
     tr('Cityscale VR を受け取る'),
-    tr('Cityscale VR 0.15　Mac と同じ Wi-Fi に接続し、ここで発行した番号を Mac 側に入力してください。'),
+    tr('Cityscale VR 0.16　Mac と同じ Wi-Fi に接続し、ここで発行した番号を Mac 側に入力してください。'),
     tr('受け取り番号を出す'),
     () => begin()
   )

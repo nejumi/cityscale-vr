@@ -48,6 +48,30 @@ Press **T** twice from daylight, or choose **Explore → Day / Dusk / Night** tw
 | --- | --- |
 | ![A car’s dashboard, navigation display and headlight beams at night](docs/images/en-nightfront.jpg) | ![A night cruise past the striped lighthouse under the moon](docs/images/nightbeacon.jpg) |
 
+## A postcard for the mayor
+
+Press **0** above the rooftops, then again on the train at dusk. Each postcard carries the name of your city, its population and the in-game month. Check the postmark when you change seats.
+
+| Above the bay | Next stop, Harbor Park |
+| --- | --- |
+| ![A January postcard looking down on Shiomi, sealed with a sailboat](docs/images/en-postcard.jpg) | ![An evening view from a train with the red railway postmark](docs/images/en-railcard.jpg) |
+
+Pick **Hang in my office and visit** to see your favorite view on the wall in City Hall. In VR, open **Explore → City postcards**. Your last three shots stay in the current tab. Use **Save JPEG** on desktop to keep a copy. Photos stay separate from city saves and Quest transfers.
+
+![A framed print of the train ride in the mayor’s office](docs/images/en-gallery.jpg)
+
+## Can the city get through August?
+
+The first power plant can handle a cold January. In summer, electricity demand grows just as the wind drops. Press **X** to compare the next 12 months. In an untouched starting city the existing plant falls short in August. Switching that single site to wind and storage leaves a gap in July too. How would you cover both months?
+
+![A coastal turbine beside a rail platform on the edge of the factory district](docs/images/windfarm.jpg)
+
+| Cut emissions and raise steady output | Check storage before the summer peak |
+| --- | --- |
+| ![Twin stacks and a roof fan on the efficient generating station](docs/images/efficient.jpg) | ![Twelve months of demand, supply, battery use and shortfalls](docs/images/en-power-plan.jpg) |
+
+An **Efficient** plant costs more to run but supplies 535 units every month. **Wind + storage** has the lowest upkeep and no smoke. Look for red shortfalls above the blue battery bars before you commit, then check the pollution map around nearby homes.
+
 ## A school within reach
 
 A crowded school and a distant one call for different investments. On the map, orange homes have a school nearby with too few places. A new wing can help. Red homes lie beyond its reach. Look for land closer to those families.
@@ -175,6 +199,15 @@ npm run build
 
 Open **`dist/Cityscale-VR.html`** in Chrome. The file contains the game, textures, fonts and ambient sound. You can play locally without a server.
 
+For a local start page with five illustrated tips and a sample city, run `npm run quest` followed by `node tools/start.mjs`. Open **`dist/Cityscale-VR-Start.html`**. Keep the generated files together.
+
+<details>
+<summary>Preview the start page</summary>
+
+![Desktop guide with a city panorama, five picture tips and Quest instructions](docs/images/en-start.jpg)
+
+</details>
+
 Choose **English** or **日本語** at the top right, including on the VR panel. This preference stays in the browser. Changing it preserves the city name and finances.
 
 | Action | Desktop | Quest controllers |
@@ -188,6 +221,8 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 | Freight | O for dispatch and construction | **Manage → Rail loads → Rail freight & port** |
 | Manage | B for budget, E in the office | **Manage** tab |
 | Day, dusk and night | T | **Explore → Day / Dusk / Night** |
+| Take a postcard | 0 | **Explore → City postcards** |
+| Power plan | X on foot or on the map | **Manage → Power plan** |
 | Schools & hospitals | Y on foot or on the map | **Manage → Schools & hospitals** |
 | Fireworks | G on foot or on the map, Space to launch, F to finish | **Manage → Harbor fireworks**, right trigger to launch, A to finish |
 | Pause or resume | Space outside a vehicle or show | Y |
@@ -195,7 +230,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.15.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.15.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.16.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.16.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.

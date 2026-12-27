@@ -21,6 +21,8 @@ npm run quest
 | `dist/Cityscale-VR-Quest-Send.html` | Sender and compressed game | Local file on the sending computer |
 | `receiver/index.html` | Receiver, expected length and SHA-256 digest | HTTPS origin on the headset |
 
+For the optional bilingual launcher, run `node tools/start.mjs` after `npm run quest`. This embeds seven gallery images and generates a sample city from the funded campaign. `node tools/check-start.mjs` verifies local links, seven viewport widths and both languages. The launcher is a local file. Only the receiver belongs on an HTTPS host.
+
 Keep the pair together. Changes to the source, dependencies or compression implementation can change the digest. If you host a separate build, set the receiver hostname in the transfer packer before building. An existing city is stored under the browser origin where you play. Changing origins creates a separate set of saves.
 
 ## Check a change
@@ -39,6 +41,10 @@ The browser tests require Google Chrome on the development machine. They open fr
 ```sh
 mkdir -p review
 node tools/desktop.mjs
+node tools/power.mjs
+TEST_LOCALE=en-US node tools/xrpower.mjs
+node tools/cards.mjs
+TEST_LOCALE=en-US node tools/xrcards.mjs
 node tools/courses.mjs
 TEST_LOCALE=en-US node tools/xrcourses.mjs
 node tools/visibility.mjs
@@ -123,6 +129,22 @@ Serve `receiver/` on loopback port 5241 after `npm run quest`. Run `node tools/t
 [Monthly dispatch](../src/freight.js) uses the passenger graph. Each staffed factory can contribute to one nearby station. The stations with the lowest unit cost ship first. Distance and transfers increase that cost. Exports consume inventory after production and before building work. Each path carries up to six units a month. Passenger service has priority. A freight plan set to zero stops the monthly cargo costs while the city still pays for the roads and stations.
 
 [Container trains](../src/cargo-rail.js) take turns with the commuter trains on active corridors. The visible round trips illustrate the service mix. They do not advance the city's inventory. [Training](../src/crane.js) records completed manifests and uses the same three shape cues in both languages. It never awards resources. [Tests](../tests/terminal.test.js) check all six layouts, the visitor path, shape mismatch handling, save validation, mesh sizes and train assignments.
+
+## Planning for a summer peak
+
+[Power dispatch](../src/power.js) pools generation from connected lots. Conventional and efficient plants supply a fixed amount. A wind plant uses the current calendar month, can take up to 80 surplus renewable units per turn, keeps 90% rounded down and stores up to 156. If generation is short, the same site can release up to 80 units. Only the monthly close commits charge to the lots. Repeated inspection, loading a save or looking at a map never charges the battery.
+
+[The annual estimate](../src/grid-plan.js) copies the city, applies the chosen conversion once and advances the standard monthly simulation one step at a time. The implementation yields between months to let the player keep looking around. [The graph](../src/grid-board.js) compares raw generation, battery discharge, unmet demand and total demand. Replacing an existing plant requires a fresh quote and enough funds. To reproduce the January comparison, start a new model city, keep it paused and press X. Current, Efficient and Wind + storage give one, zero and two shortfall months respectively. You can verify the same choices with the VR panel.
+
+| From street level | Inside the mayor’s office |
+| --- | --- |
+| ![Looking up between brick factories at a moving rotor](images/turbine.jpg) | ![Framed rail postcard on the west wall](images/en-gallery.jpg) |
+
+## Postcards
+
+[The camera](../src/postcards.js) makes a 3∶2 JPEG when requested. The game does not access a physical camera. It draws the city name on a canvas and adds one of the existing hand-drawn seals. The tab keeps the last three shots in session storage, with an in-memory fallback. The office picture is replaced in place and lasts until reload. City exports, the Quest sender and the receiver carry no photo data.
+
+For the README examples, run both `tools/cards.mjs` and `tools/power.mjs` under each of `TEST_LOCALE=ja-JP` and `TEST_LOCALE=en-US`. Then run `node tools/featured.mjs`. The browser tests download the same JPEGs available to players. The VR check takes pictures while looking down at the city and standing outside City Hall, changes the selected print, visits the office and checks that the controller panel closes.
 
 ## Schools and hospitals
 
