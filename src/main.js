@@ -1,3 +1,5 @@
+import { gridSession, refit } from './grid-plan.js'
+import { gridHTML, gridTitle } from './grid-board.js'
 import {
   serviceTitle,
   serviceLegend,
@@ -799,6 +801,7 @@ function act(p) {
         )
     }
     if (!xr) panel('inspect')
+    else if (at(c, x, z)?.t === 'power') return openGrid(key(x, z))
     else if (
       at(c, x, z)?.t === 'road' &&
       (s.info[key(x, z)].ok || at(c, x, z).arterial) &&
@@ -1699,7 +1702,11 @@ function panel(k, steady = false) {
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'services') {
+  if (k === 'powerGrid') {
+    title = gridTitle()
+    ic = 'Zap'
+    html = gridHTML(gridFile(), { row, pill, badge })
+  } else if (k === 'services') {
     title = serviceTitle()
     ic = campus.type === 'hospital' ? 'Hospital' : 'School'
     html = serviceHTML(c, s, serviceFile(c, s, campus), { row, pill, meter, badge })
@@ -2041,6 +2048,7 @@ function panel(k, steady = false) {
         html += row(l, v + ' / ' + m) + meter(v / Math.max(1, m), m < v ? '#ffa17e' : 'var(--mint)')
       html +=
         row(tr('季節需要　電力 / 水道'), pct(s.climate.power) + ' / ' + pct(s.climate.water)) +
+        pill('powerGrid', icon('Zap') + gridTitle() + '<small>X</small>') +
         row(tr('建設資材 / 月間供給'), c.stock + ' / +' + s.materials) +
         ('<p>' + tr('基礎輸入は毎月2、工業生産で追加。新築に2、建て替えに5・8・11消費します。') + '</p>') +
         pill('freight', icon('Ship') + portTitle() + '<small>O</small>') +
@@ -2115,6 +2123,7 @@ function panel(k, steady = false) {
       ])
         html += row(l, pct(m[n])) + meter(m[n], n === 'pollution' ? '#ffa587' : 'var(--mint)')
     }
+    if (a?.t === 'power') html += pill('grid-site', icon('Zap') + gridTitle())
     if (a && m.ok) html += pill('guideToSite', icon('Car') + tr('市庁舎から車で向かう'))
     html += pill('site', icon('Footprints') + tr('ここを歩く'))
   } else if (k === 'layers') {
@@ -2422,6 +2431,52 @@ function freightAction(cmd) {
   else panel('freight', true)
 }
 let fair = { type: 0, summer: false }
+let gridDraft = null
+function gridFile() {
+  if (!gridDraft || gridDraft.source !== s) gridDraft = gridSession(c, s, gridDraft?.id)
+  return gridDraft
+}
+function openGrid(id = null, mode = 'current') {
+  if (tab === 'plan') panel('')
+  speed = 0
+  gridDraft = gridSession(c, s, id, mode)
+  if (xr) vr.openGrid()
+  else {
+    tab = 'powerGrid'
+    ui()
+  }
+}
+function gridAction(cmd) {
+  if (cmd === 'site' && sel) return openGrid(key(sel.x, sel.z))
+  if (cmd === 'close') return panel('city')
+  const file = gridFile()
+  if (!file.site) return
+  if (cmd === 'prev' || cmd === 'next') {
+    const n = file.list.length
+    if (n > 1) openGrid(file.list[(file.index + n + (cmd === 'prev' ? -1 : 1)) % n][0])
+  } else if (['current', 'compact', 'wind'].includes(cmd)) {
+    openGrid(file.id, cmd)
+  } else if (cmd === 'map') {
+    const { x, z } = file.site
+    if (walk) leave()
+    pick('look')
+    layer = 4
+    sel = { x, z }
+    if (xr) vr.focusRoad(x * L, z * L)
+    else {
+      panel('')
+      Object.assign(view, { x: x * L, z: z * L, dist: 167, yaw: -0.487, pitch: 0.697 })
+    }
+    layers()
+    ui()
+  } else if (cmd === 'approve' && file.result && file.bid) {
+    const previous = JSON.stringify(c)
+    if (!refit(c, s, file.bid)) return notify(tr('工事内容と資金を確認してください'))
+    remember(previous)
+    refresh()
+    notify(tr('発電所の改修が完了しました'))
+  }
+}
 let campus = { type: 'school' }
 function openServices(type = 'school', point = null, award = false, offset = 0) {
   if (tab === 'plan') panel('')
@@ -2581,6 +2636,8 @@ function courseAdvance() {
 function action(k) {
   if (k.startsWith('bid-')) return handleBid(k.slice(4))
   if (!['language', 'light'].includes(k)) cancelBid()
+  if (k === 'powerGrid') return tab === 'powerGrid' ? panel('') : openGrid()
+  if (k.startsWith('grid-')) return gridAction(k.slice(5))
   if (k === 'services') return tab === 'services' ? panel('') : openServices(serviceType(layer) || 'school')
   if (k === 'charter') return openServices('school', null, true)
   if (k.startsWith('svc-')) return serviceAction(k.slice(4))
@@ -2789,6 +2846,7 @@ function loadCity(next) {
   held = {}
   mark(null)
   c = next
+  gridDraft = null
   campus = { type: 'school' }
   startForecast()
   lessonPin = null
@@ -3082,6 +3140,7 @@ function controls() {
       action(atPort() ? (readyToLift(c) ? 'port-game' : 'freight') : desk ? 'plan' : 'budget')
     if (k === 'KeyU' && !vehicle) action('diary')
     if (k === 'KeyO' && !vehicle) action('freight')
+    if (k === 'KeyX' && !vehicle) action('powerGrid')
     if (k === 'KeyY' && !vehicle) action('services')
     if (k === 'KeyG' && !vehicle) action('festival')
     if (k === 'KeyJ' && !vehicle) action('traffic')
@@ -3177,6 +3236,9 @@ async function start() {
     extraBurst,
     endDisplay,
     startForecast,
+    openGrid,
+    gridAction,
+    gridFile,
     openServices,
     serviceAction,
     services: () => serviceFile(c, s, campus),
@@ -3321,6 +3383,14 @@ async function start() {
       since = 0
       fps = 0
     }
+    // A single normal month per frame, only while a forecast is in view.
+    if (xr ? vr.gridVisible() : tab === 'powerGrid') {
+      const file = gridFile()
+      if (file.site && !file.result && !file.advance()) {
+        if (xr) vr.refresh()
+        else panel(tab, true)
+      }
+    } else gridDraft = null
     let dt = stillFrame ? 0 : limit((ms - last) * 0.001, 0, 0.09)
     last = ms
     t += dt
@@ -3422,6 +3492,15 @@ async function start() {
         car: U.headlamps.value.toArray()
       }),
       showClock: () => showClock,
+      grid: () => ({ id: gridDraft?.id, mode: gridDraft?.mode, result: gridDraft?.result }),
+      rotors: () => {
+        let count = 0
+        built.traverse((o) => {
+          const tint = o.geometry?.attributes.tint
+          if (tint) for (let i = 0; i < tint.count; i++) if ((tint.getW(i) & 127) === 82) count++
+        })
+        return count
+      },
       campus: () => serviceFile(c, s, campus),
       hallPoint: (x, y, z) => {
         const p = new V(hall.x * L + x, y, hall.z * L + z).project(camera)

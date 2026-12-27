@@ -1,3 +1,4 @@
+import { dispatch, finishPower, plantExpense, emission } from './power.js'
 import { allocation, services, publicCharter, serviceGap } from './public-services.js'
 import { turnout, closeShow } from './harbor-fest.js'
 import { settleCourse } from './assignments.js'
@@ -335,8 +336,7 @@ export function assess(c) {
     shops = total(C),
     factory = total(I),
     jobs = shops + factory
-  const power = 380 * plants.length,
-    water = 360 * group('water').length
+  const water = 360 * group('water').length
   const wings = [...schools, ...hosp].filter((a) => a.wing)
   const electric = Math.ceil(
     climate.power *
@@ -358,6 +358,8 @@ export function assess(c) {
         parks.length * 2 +
         total(wings, (a) => services[a.t].water))
   )
+  const grid = dispatch(plants, c.m, electric)
+  const power = grid.supply
   const supply = Math.min(1, power / Math.max(1, electric), water / Math.max(1, aqua))
   // Spatial hashing restricts each service, pollution and catchment calculation
   // to the 3x3 surrounding neighbourhood. Max service radius is seven lots.
@@ -452,15 +454,14 @@ export function assess(c) {
   for (let a of tiles) {
     let m = get(a)
     if (a.t === 'road' && a.arterial) expenses += upkeep
+    if (a.t === 'power' && a.generator) expenses += plantExpense(a)
     if (!a.main) expenses += types[a.t][2] * a.l
     if (!m.ok) bad++
     const regionOf = region(a),
       green = coverage(a, regionOf.park, serviceRadii.park),
       edu = coverage(a, regionOf.school, serviceRadii.school),
       care = coverage(a, regionOf.hospital, serviceRadii.hospital)
-    const pollution = limit(
-      total(regionOf.sources, (p) => Math.max(0, 1 - dist(p, a) / 4.6) * (0.41 + p.l * 0.06))
-    )
+    const pollution = limit(total(regionOf.sources, (p) => Math.max(0, 1 - dist(p, a) / 4.6) * emission(p)))
     const jam = m.street ? get(m.street).cong : 0
     const rail = coverage(a, stations, 4.6)
     // Distance still matters even if all the seats are taken, e.g. the
@@ -545,6 +546,7 @@ export function assess(c) {
     )
   return {
     routes,
+    grid,
     climate,
     provision,
     serviceCost,
@@ -599,6 +601,7 @@ export function refreshLabels() {
   goals = buildGoals()
 }
 export function tick(c, s = assess(c)) {
+  finishPower(c, s.grid)
   c.money += s.netCash
   c.m++
   if (c.loan) c.loan--

@@ -1,6 +1,7 @@
 import { journalVR, shelfVR, missionName } from './journal-ui.js'
 import { startCourse, chapters } from './courses.js'
 import { poster } from './course-art.js'
+import { gridVR, gridTitle } from './grid-board.js'
 import { serviceVR, serviceTitle } from './service-board.js'
 import { festivalVR, festivalTitle } from './fest-ui.js'
 import { readyToLift } from './crane.js'
@@ -615,6 +616,7 @@ export function xrControls(app) {
         eco
       )
       btn(665, 435, 286, 65, serviceTitle(), () => app.openServices())
+      btn(665, 508, 286, 67, gridTitle(), () => app.openGrid())
       btn(969, 508, 265, 67, tr('道路と渋滞'), () => {
         roadOffset = 0
         roadFilter = false
@@ -632,7 +634,7 @@ export function xrControls(app) {
           money(s.fareIncome - s.railCost),
         34,
         '#e7f3fa',
-        896
+        607
       )
       text(
         39,
@@ -646,7 +648,7 @@ export function xrControls(app) {
           '%',
         33,
         '#8be7de',
-        896
+        607
       )
       ;[0, 1, 3, 8].forEach((v, i) =>
         btn(34 + i * 210, 588, 194, 96, v ? v + tr('倍速') : tr('一時停止'), () => app.pause(v), speed === v)
@@ -671,6 +673,18 @@ export function xrControls(app) {
         !!c.festival
       )
       btn(965, 697, 273, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 24) {
+      gridVR(app.gridFile(), {
+        g,
+        btn,
+        text,
+        choose: (cmd) => {
+          if (cmd === 'close') {
+            page = 1
+            refresh()
+          } else app.gridAction(cmd)
+        }
+      })
     } else if (page === 23) {
       serviceVR(c, s, app.services(), {
         g,
@@ -1731,6 +1745,15 @@ export function xrControls(app) {
     target = null
     app.mark(null)
   }
+  function openGrid() {
+    if (!active) return
+    if (draft) finish()
+    until = 0
+    page = 24
+    if (!show) first = true
+    show = true
+    refresh()
+  }
   function openServices() {
     if (!active) return
     if (draft) finish()
@@ -1790,6 +1813,8 @@ export function xrControls(app) {
     message,
     stamp,
     openRoad,
+    openGrid,
+    gridVisible: () => active && show && page === 24,
     openServices,
     focusService,
     focusRoad,

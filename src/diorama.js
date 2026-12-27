@@ -71,6 +71,7 @@ export function neighborhoodKey(c, hall, rail) {
     hash += a
       ? a.t +
         a.l +
+        (a.generator || '') +
         (a.wing ? 'w' : '') +
         (rail?.get(key(x, z)) || 0) +
         (a.station ? 's' : a.arterial ? 'a' : '')
@@ -87,7 +88,7 @@ function profile(a) {
   if (a.t === 'hall') return [18.7, 16, 17.9]
   if (a.t === 'r') return [13, 11, 7.6]
   if (a.t === 'bus') return [7, 4, 3.1]
-  if (a.t === 'power') return [16, 12, 9.3]
+  if (a.t === 'power') return a.generator === 'wind' ? [8, 16, 5.5] : [16, 12, a.generator ? 11 : 9.3]
   if (a.t === 'water') return [17, 15, 4.8]
   return [18, 16, 7 + a.l * 3]
 }
@@ -149,6 +150,24 @@ function relief(c, hall, rail) {
       roof = y + h / scale
       b.floor(u + 0.004, y + 0.0006, v + 0.004, (w + 2.1) / scale, (d + 2.1) / scale, 0xb7b49c)
       b.box(u, y, v, w / scale, h / scale, d / scale, col, 60, 1, h / 4.6, t === 'hall' ? gold : stone)
+      if (t === 'power' && a.generator === 'wind') {
+        const X = u + 0.031,
+          Y = y + 29.2 / scale
+        b.beam([X, y, v], [X, Y, v], 0.0068, stone, 6, 0.004)
+        b.box(X, Y - 0.0049, v, 0.027, 0.0098, 0.011, stone)
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI * 2) / 3,
+            dy = Math.cos(a),
+            dz = Math.sin(a)
+          const edge = (r, s) => [X + 0.0137, Y + r * dy - s * dz, v + r * dz + s * dy]
+          b.quad(edge(0, -0.006), edge(0.07, -0.0011), edge(0.07, 0.0011), edge(0, 0.006), 0xf4f7ff)
+        }
+        roof = Y + 0.07
+      } else if (t === 'power' && a.generator === 'compact') {
+        for (const dz of [-0.028, 0.028])
+          b.beam([u + 0.047, roof, v + dz], [u + 0.047, y + 22.5 / scale, v + dz], 0.014, stone, 6, 0.009)
+        roof = y + 22.5 / scale
+      }
       if (t === 'hall' || h > 35) {
         b.box(u, roof, v, 0.066, 0.023, 0.055, t === 'hall' ? gold : 0xc5ccc6)
         roof += 0.023

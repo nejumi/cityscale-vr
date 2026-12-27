@@ -71,7 +71,8 @@ try {
   assert(await p.evaluate(() => qa.state().fps > 0))
   await p.evaluate(() => {
     let h = q.controllers.right
-    h.position.set(0.14, 1.52, -0.4)
+    // Aim at the center of Light mode, next to Schools & hospitals.
+    h.position.set(-0.126, 1.508, -0.4)
     h.quaternion.set(0, 0, 0, 1)
   })
   await p.waitForTimeout(330)

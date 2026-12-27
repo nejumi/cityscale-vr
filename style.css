@@ -1650,3 +1650,51 @@ aside .nextStep p {
 .campusTabs button {
   flex: auto;
 }
+.powerTabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 8px 0;
+  text-align: center;
+}
+.powerTabs b {
+  flex: 1;
+  font-size: 15px;
+}
+.powerTabs button {
+  min-width: 40px;
+  flex: auto;
+  font-size: 14px;
+  padding: 8px 7px;
+  min-height: 40px;
+}
+.powerTabs button.active {
+  background: #9df6dc;
+  border-color: #9df6dc;
+  color: #0c3542;
+}
+.powerStats {
+  padding: 13px 11px;
+  background: #061a2cc7;
+  border: 1px solid #7fcacf33;
+  border-radius: 13px;
+  margin: 12px 0;
+}
+.powerStats b {
+  font-weight: 650;
+  font-size: 15px;
+}
+.powerStats small {
+  display: block;
+  color: #b9d7ea;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.powerStats img {
+  box-shadow: none;
+  margin: 4px auto;
+}
+.powerWait {
+  aspect-ratio: 768/310;
+}

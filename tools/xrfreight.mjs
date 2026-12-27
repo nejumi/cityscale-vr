@@ -4,7 +4,7 @@ await checkPanel(async ({ p, snap, press, point }) => {
   const page = () => p.evaluate(() => qa.vr.aimStats().page)
   await press('right', 'a-button')
   await press('right', 'a-button')
-  await point(624, 727)
+  await point(468, 727)
   assert.equal(await page(), 11)
   await point(964, 687)
   assert.equal(await page(), 18)

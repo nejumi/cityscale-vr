@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 await checkPanel(async ({ p, snap, press, point }) => {
   await press('right', 'a-button')
   await press('right', 'a-button')
-  await point(624, 727)
+  await point(468, 727)
+  assert.equal(await p.evaluate(() => qa.vr.aimStats().page), 11)
   await point(964, 687)
   await point(982, 638)
   await p.evaluate(() => {

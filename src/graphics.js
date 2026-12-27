@@ -151,6 +151,7 @@ export async function graphics(renderer) {
   set('sun', new V(435, 730, 300).normalize())
   set('lightVP', new T.Matrix4().multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse))
   const vert = `
+ uniform float time;
  attribute vec4 tint;
  varying vec4 hue;
  varying vec3 p,n;
@@ -166,6 +167,14 @@ export async function graphics(renderer) {
    p=(instanceMatrix*vec4(position,1.)).xyz;
    #endif
    if(hue.a==72.&&p.y>.382)p.y=.542;
+   if(hue.a==82.){
+     vec2 hub=vec2(29.2,24.*floor(p.z/24.+.5));
+     float angle=.728*time+.43*floor(p.x/24.)+.031*hub.y;
+     float c=cos(angle),s=sin(angle);
+     mat2 roll=mat2(c,s,-s,c);
+     p.yz=hub+roll*(p.yz-hub);
+     n.yz=roll*n.yz;
+   }
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  }`
   const skyFn = `
@@ -460,6 +469,19 @@ export async function graphics(renderer) {
     color+=shine*(lens*(.097+.85*on)+vec3(.18)*on*(1.-smoothstep(.02,.27,r)));
     color+=lens*on*(1.-smoothstep(.3,.524,r))*.26;
   }
+  if(k==83.){
+    vec2 q=abs(fract(v)-.5);
+    float edge=smoothstep(.468,.493,max(q.x,q.y));
+    vec2 line=abs(fract(6.*v)-.5);
+    float seam=smoothstep(.45,.48,max(line.x,line.y))*(1.-smoothstep(21.,61.,dist));
+    color+=vec3(.097,.163,.253)*(.48+.39*seam+.24*n.y)*(1.-night*.59);
+    color=mix(color,vec3(.66,.739,.793)*(1.-.6*night),edge);
+  }
+  if(k==84.&&dist<67.){
+    float rib=1.-smoothstep(.37,.464,abs(fract(v.y*17.)-.5));
+    color*=.72+.47*rib;
+    if(abs(v.x-.5)>.454||abs(v.y-.5)>.456)color+=vec3(.146);
+  }
   if(k==69.){
     vec2 local=p.xz-24.*floor(p.xz/24.+.5);
     float r=length(local);
@@ -508,7 +530,7 @@ export async function graphics(renderer) {
  }`
   })
   const shade = new T.ShaderMaterial({
-    uniforms: { tree: U.tree },
+    uniforms: { tree: U.tree, time: U.time },
     side: T.DoubleSide,
     vertexShader: vert,
     colorWrite: false,

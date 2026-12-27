@@ -1,3 +1,4 @@
+import { storage } from './power.js'
 import { programs } from './harbor-fest.js'
 import { courseIds } from './assignments.js'
 import { buffers, targetUnits } from './freight.js'
@@ -61,6 +62,12 @@ function mapData(map) {
       check(t === 'road' && typeof b.station === 'boolean')
       lot.station = b.station
     }
+    if (b.generator !== undefined) {
+      check(t === 'power' && ['wind', 'compact'].includes(b.generator))
+      lot.generator = b.generator
+      if (b.generator === 'wind') lot.charge = int(b.charge, 0, storage)
+    }
+    if (b.charge !== undefined) check(lot.generator === 'wind')
     if (b.wing !== undefined) {
       check((t === 'school' || t === 'hospital') && b.wing === true)
       lot.wing = true

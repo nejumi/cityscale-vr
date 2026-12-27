@@ -1,3 +1,4 @@
+import { windStation, heatPlant } from './power-station.js'
 import { entrance } from './campus.js'
 import { boxFor } from './visibility.js'
 import { basin, fountainKits } from './fountain.js'
@@ -121,6 +122,9 @@ function lot(b, a, obs, profile, curb, face) {
       basin(b)
       obs(0, 0, 5.62, 5.62, 2)
     } else shelter(b, a, curb, obs)
+  } else if (t === 'power' && a.generator) {
+    if (a.generator === 'wind') windStation(b, false, obs)
+    else heatPlant(b, false, obs)
   } else if (t === 'water') {
     for (let i of [-1, 1])
       for (let j of [-1, 1]) {
@@ -470,7 +474,14 @@ export function cityModel(c, s, mat, old, compact = true) {
         for (let z = minZ - 1; z <= minZ + side; z++) {
           let a = at(c, x, z)
           if (x === 6 && z === 8 && c.freight) hash += 'pier'
-          hash += a ? a.t + a.l + (a.wing ? 'w' : '') + (a.station ? 's' : '') + (a.arterial ? 'a' : '') : '_'
+          hash += a
+            ? a.t +
+              a.l +
+              (a.generator || '') +
+              (a.wing ? 'w' : '') +
+              (a.station ? 's' : '') +
+              (a.arterial ? 'a' : '')
+            : '_'
           if (a?.t === 'bus') {
             const curb = s.info[key(x, z)].curb
             hash += curb ? key(curb.x, curb.z) : '-'
@@ -604,7 +615,11 @@ function makeChunk(minX, minZ, c, mat, s, compact) {
               ].find(([u, v]) => at(c, x + u, z + v)?.t === 'road')
             : null
           lot(b, a, obs, profile, s.info[key(a.x, a.z)].curb, face)
-          if (profile) {
+          if (a.t === 'power' && a.generator) {
+            far.floor(0, 0, 0, 24, 24, 0xc6c7c3)
+            if (a.generator === 'wind') windStation(far, true)
+            else heatPlant(far, true)
+          } else if (profile) {
             far.floor(0, 0, 0, 24, 24, 0xc6c7c3)
             distantTower(far, profile)
           } else if (['park', 'bus'].includes(a.t)) {
