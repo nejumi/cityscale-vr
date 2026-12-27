@@ -1,3 +1,13 @@
+import {
+  serviceTitle,
+  serviceLegend,
+  charterProgress,
+  charterTitle,
+  serviceOverlay,
+  serviceFile,
+  serviceHTML
+} from './service-board.js'
+import { approveService, serviceType, serviceLayer, viable } from './service-plan.js'
 import { primeSalute, salute, hush } from './salute.js'
 import { fireworks, duration } from './fireworks.js'
 import { festivalHTML, festivalTitle, proposal as eventQuote } from './fest-ui.js'
@@ -147,7 +157,9 @@ const layerLabels = () => [
   tr('接続'),
   tr('鉄道の混雑'),
   tr('バス路線'),
-  portTitle()
+  portTitle(),
+  tr('通学圏'),
+  tr('診療圏')
 ]
 // Keep existing slots readable across the move to Cityscale VR.
 let layerNames = layerLabels()
@@ -345,12 +357,13 @@ function modelDetail(near) {
     world.add(signs.mesh)
   }
   const won = c.course?.won !== undefined ? c.course.id : ''
-  if (near && furniture?.userData.award !== won) {
+  const goldCity = !!c.charter?.won
+  if (near && (furniture?.userData.award !== won || furniture?.userData.goldCity !== goldCity)) {
     if (furniture) {
       world.remove(furniture)
       furniture.geometry.dispose()
     }
-    furniture = officeFurniture(hall, mat, won)
+    furniture = officeFurniture(hall, mat, won, goldCity)
     world.add(furniture)
   }
   if (near && boardsChanged) {
@@ -476,8 +489,8 @@ function detail(eye, lite) {
     : null
   fidelity(x, z, walk, lite, false, view.dist, xr && eco, visible)
 }
-function rebuild() {
-  let model = cityModel(c, s, mat, built)
+function rebuild(compact = true) {
+  let model = cityModel(c, s, mat, built, compact)
   modelChanged = true
   built = model.mesh
   blocks = model.blocks
@@ -551,7 +564,8 @@ function layers() {
       )
     }
   }
-  if (layer === 9) cargoLayer(b, c, s, freightFile().q)
+  if (serviceType(layer)) serviceOverlay(b, c, s, serviceType(layer), blocks, sel)
+  else if (layer === 9) cargoLayer(b, c, s, freightFile().q)
   else if (layer === 8) busOverlay(b, c, s)
   else if (layer === 7) {
     for (const t of s.tracks) {
@@ -766,6 +780,23 @@ function act(p) {
   if (tool === 'look') {
     if (!land(x, z)) return
     sel = { x, z }
+    const type = serviceType(layer),
+      a = at(c, x, z),
+      m = s.info[key(x, z)]
+    if (type) {
+      layers()
+      if ((a?.t === type && m?.ok) || viable(c, s, x, z)) return openServices(type, sel)
+      if (xr && m?.[type])
+        return vr.message(
+          types[type][0] +
+            '　' +
+            m[type].served +
+            ' / ' +
+            m[type].need +
+            '　' +
+            (m[type].reachable ? (m[type].served < m[type].need ? tr('定員待ち') : tr('利用可')) : tr('圏外'))
+        )
+    }
     if (!xr) panel('inspect')
     else if (
       at(c, x, z)?.t === 'road' &&
@@ -1170,15 +1201,17 @@ function place() {
   if (modelTarget?.action === 'duck') return invite(xr)
   if (modelTarget?.action)
     return (
-      (modelTarget.action === 'diary'
-        ? missionName(c)
-        : modelTarget.action === 'letters'
-          ? tr('ベルで街の手紙を開く')
-          : modelTarget.action === 'album'
-            ? tr('スタンプ旅')
-            : modelTarget.action === 'rail'
-              ? tr('鉄道の混雑')
-              : tr('政策試算')) + (xr ? tr('　右トリガーで開く') : tr('　クリックで開く'))
+      (modelTarget.action === 'charter'
+        ? charterTitle()
+        : modelTarget.action === 'diary'
+          ? missionName(c)
+          : modelTarget.action === 'letters'
+            ? tr('ベルで街の手紙を開く')
+            : modelTarget.action === 'album'
+              ? tr('スタンプ旅')
+              : modelTarget.action === 'rail'
+                ? tr('鉄道の混雑')
+                : tr('政策試算')) + (xr ? tr('　右トリガーで開く') : tr('　クリックで開く'))
     )
   if (trail?.start && !modelTarget)
     return stampHints()[trail.id] + '　' + Math.ceil(Math.hypot(foot.x - trail.x, foot.z - trail.z)) + ' m'
@@ -1456,9 +1489,15 @@ function ui() {
     '<header>' +
     icon('Flag', 15) +
     (tr('都市目標') + '</header>' + '<b>') +
-    (goals[c.medal]?.[0] || tr('全目標達成')) +
+    (goals[c.medal]?.[0] || (c.charter?.won ? tr('認定都市') : charterTitle() + '　' + charterProgress(c))) +
     '</b>' +
-    meter(c.medal === 1 ? s.happiness / 75 : s.pop / [2500, 1, 4000, 6000, 1][c.medal]) +
+    meter(
+      c.medal === 4
+        ? (c.charter?.run || 0) / 12
+        : c.medal === 1
+          ? s.happiness / 75
+          : s.pop / [2500, 1, 4000, 6000, 1][c.medal]
+    ) +
     '<div class="rci">' +
     ['r', 'c', 'i']
       .map(
@@ -1498,7 +1537,9 @@ function ui() {
       tr('緑 接続　赤 未接続'),
       tr('緑 空席　黄 65%以上　赤 満員'),
       tr('白 停留所　緑 空席　黄 65%以上　赤 満員・運休'),
-      tr('金 貨物　緑 集荷駅　青 路線')
+      tr('金 貨物　緑 集荷駅　青 路線'),
+      serviceLegend(),
+      serviceLegend()
     ][layer] +
     ('</div>' + '<button data-do="layer0">' + tr('表示を戻す') + '</button>')
   $('#tools').innerHTML = tools
@@ -1657,7 +1698,11 @@ function panel(k, steady = false) {
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'festival') {
+  if (k === 'services') {
+    title = serviceTitle()
+    ic = campus.type === 'hospital' ? 'Hospital' : 'School'
+    html = serviceHTML(c, s, serviceFile(c, s, campus), { row, pill, meter, badge })
+  } else if (k === 'festival') {
     title = festivalTitle()
     ic = 'Sparkles'
     html = festivalHTML(c, s, fair, { row, pill, meter, badge })
@@ -1904,7 +1949,9 @@ function panel(k, steady = false) {
       '</div>'
     html += pill('plan', icon('ChartSpline') + tr('1年後の政策効果を試算'))
     if (k === 'city' || k === 'budget')
-      html += pill('festival', icon('Sparkles') + festivalTitle() + '<small>G</small>')
+      html +=
+        pill('services', icon('School') + serviceTitle() + '<small>Y</small>') +
+        pill('festival', icon('Sparkles') + festivalTitle() + '<small>G</small>')
     if (k === 'budget') {
       html +=
         '<h3>' +
@@ -1915,7 +1962,11 @@ function panel(k, steady = false) {
         row(tr('鉄道運賃収入'), cash(s.fareIncome)) +
         row(tr('バス運賃収入'), cash(s.busIncome)) +
         (s.event ? row(tr('協賛・出店収入'), cash(s.event.sales)) : '') +
-        row(tr('インフラ・施設維持費'), format(-s.expenses + s.railCost + s.busCost + s.cargo.cost)) +
+        (s.serviceCost ? row(tr('増築分の維持費'), format(-s.serviceCost)) : '') +
+        row(
+          tr('インフラ・施設維持費'),
+          format(-s.expenses + s.railCost + s.busCost + s.cargo.cost + s.serviceCost)
+        ) +
         row(tr('バス停・バス運行費'), format(-s.busCost)) +
         row(tr('駅・列車の運行費'), format(-s.railCost)) +
         (c.freight
@@ -2009,6 +2060,24 @@ function panel(k, steady = false) {
         types[a.station ? 'rail' : a.t][4] +
         '</p>' +
         row(tr('市外との道路接続'), m.ok ? tr('接続済み') : badge(tr('未接続'), false))
+      if (m.facility)
+        html +=
+          row(tr('この施設の利用 / 定員'), m.facility.used + ' / ' + m.facility.capacity) +
+          pill('svc-here', a.wing ? tr('増築済み') : tr('増築を検討する'))
+      for (const type of ['school', 'hospital'])
+        if (m[type])
+          html += row(
+            types[type][0],
+            m[type].served +
+              ' / ' +
+              m[type].need +
+              '　' +
+              (m[type].reachable
+                ? m[type].served < m[type].need
+                  ? tr('定員待ち')
+                  : tr('利用可')
+                : tr('圏外'))
+          )
       if (zoned(a.t)) {
         let cost = quote(c, x, z, 'up')
         html +=
@@ -2351,6 +2420,65 @@ function freightAction(cmd) {
   else panel('freight', true)
 }
 let fair = { type: 0, summer: false }
+let campus = { type: 'school' }
+function openServices(type = 'school', point = null, award = false, offset = 0) {
+  if (tab === 'plan') panel('')
+  speed = 0
+  campus = { type, point, award, offset }
+  if (xr) vr.openServices()
+  else {
+    tab = 'services'
+    ui()
+    panel('services')
+  }
+}
+function serviceAction(cmd) {
+  if (cmd === 'here' && sel) {
+    const a = at(c, sel.x, sel.z)
+    if (a?.t === 'school' || a?.t === 'hospital') return openServices(a.t, sel)
+  }
+  const d = serviceFile(c, s, campus)
+  if (cmd === '0' || cmd === '1') return openServices(cmd === '1' ? 'hospital' : 'school')
+  if (cmd === '2') return openServices(d.type, null, true)
+  if (cmd === 'hall' && c.charter?.won) return enter('hall')
+  if (cmd === 'next' && d.award && !bid && !plan) {
+    speed = month = 0
+    return tickMonth()
+  }
+  if (cmd === 'back') return openServices(d.type, null, false, d.offset)
+  if (cmd === 'prev' || cmd === 'more') {
+    const n = d.offset + (cmd === 'prev' ? -4 : 4)
+    if (n >= 0 && n < d.options.length) return openServices(d.type, null, false, n)
+    return
+  }
+  if (cmd.startsWith('site')) {
+    const o = d.options[Number(cmd.slice(4))]
+    if (!o) return
+    if (o.kind !== 'expanded') return openServices(d.type, o, false, d.offset)
+    return viewService(d.type, o)
+  }
+  if (cmd === 'map') return viewService(d.type, d.point)
+  if (cmd === 'approve') {
+    const before = JSON.stringify(c)
+    if (!approveService(c, s, d.quote)) return notify(tr('工事内容と資金を確認してください'))
+    remember(before)
+    campus = { type: d.type }
+    refresh()
+    notify(tr('公共施設の工事が完了しました'))
+  }
+}
+function viewService(type, point) {
+  if (walk) leave()
+  pick('look')
+  layer = serviceLayer(type)
+  const p = point || campus.options?.[0] || hall
+  sel = point ? { x: point.x, z: point.z } : null
+  if (xr) vr.focusService(p.x * L, p.z * L)
+  else Object.assign(view, { x: p.x * L, z: p.z * L, pitch: 1.085, dist: point ? 290 : 442 })
+  layers()
+  ui()
+  if (!xr) notify(tr('調査で道路沿いの空き地か施設を選ぶと試算できます'))
+}
 let spectacle,
   showClock = null
 function finishShow() {
@@ -2447,6 +2575,9 @@ function courseAdvance() {
 function action(k) {
   if (k.startsWith('bid-')) return handleBid(k.slice(4))
   if (!['language', 'light'].includes(k)) cancelBid()
+  if (k === 'services') return tab === 'services' ? panel('') : openServices(serviceType(layer) || 'school')
+  if (k === 'charter') return openServices('school', null, true)
+  if (k.startsWith('svc-')) return serviceAction(k.slice(4))
   if (k === 'diary' || k === 'courses') return panel(tab === k ? '' : k)
   if (k === 'festival') {
     if (tab === 'festival') return panel('')
@@ -2613,7 +2744,7 @@ function action(k) {
   }
   if (k.startsWith('up') || k.startsWith('dn')) return policy(k)
   if (k.startsWith('layer') || k === 'stations') {
-    layer = k === 'stations' ? 5 : +k.slice(-1)
+    layer = k === 'stations' ? 5 : +k.slice(5)
     tab = ''
     if (walk) leave()
     layers()
@@ -2652,6 +2783,7 @@ function loadCity(next) {
   held = {}
   mark(null)
   c = next
+  campus = { type: 'school' }
   startForecast()
   lessonPin = null
   snap = null
@@ -2794,7 +2926,7 @@ function controls() {
       brand: () => action('save'),
       stats: () => action('city'),
       finance: () => action('budget'),
-      goal: () => action('city'),
+      goal: () => action(c.medal === 4 ? 'charter' : 'city'),
       light: toggleLight,
       audio: () => {
         mute = !mute
@@ -2943,6 +3075,7 @@ function controls() {
       action(atPort() ? (readyToLift(c) ? 'port-game' : 'freight') : desk ? 'plan' : 'budget')
     if (k === 'KeyU' && !vehicle) action('diary')
     if (k === 'KeyO' && !vehicle) action('freight')
+    if (k === 'KeyY' && !vehicle) action('services')
     if (k === 'KeyG' && !vehicle) action('festival')
     if (k === 'KeyJ' && !vehicle) action('traffic')
     if (k === 'KeyB') action('budget')
@@ -3037,6 +3170,9 @@ async function start() {
     extraBurst,
     endDisplay,
     startForecast,
+    openServices,
+    serviceAction,
+    services: () => serviceFile(c, s, campus),
     eventAction,
     fair: () => fair,
     courseAdvance,
@@ -3250,6 +3386,7 @@ async function start() {
       freeze: (flag) => {
         stillFrame = flag
       },
+      packUV: rebuild,
       clipCity: (flag) => {
         clipCity = flag
       },
@@ -3257,6 +3394,7 @@ async function start() {
       nearbyPark,
       sceneTime: () => t,
       showClock: () => showClock,
+      campus: () => serviceFile(c, s, campus),
       hallPoint: (x, y, z) => {
         const p = new V(hall.x * L + x, y, hall.z * L + z).project(camera)
         return { x: ((p.x + 1) * innerWidth) / 2, y: ((1 - p.y) * innerHeight) / 2 }

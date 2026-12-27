@@ -1,3 +1,4 @@
+import { entrance } from './campus.js'
 import { boxFor } from './visibility.js'
 import { basin, fountainKits } from './fountain.js'
 import { residences, doorsteps } from './residential.js'
@@ -54,7 +55,7 @@ function pitched(b, x, z, w, d, y, col, rise = 1.8) {
   }
   b.box(x, h - 0.1, z, w, 0.19, 0.23, col)
 }
-function tower(b, a, r, p, obs) {
+function tower(b, a, r, p, obs, face) {
   const { x, z, t } = a,
     { w, d, height: H } = p
   b.box(0, 0.08, 0, w, 4.2, d, 0xb1a69c)
@@ -76,15 +77,10 @@ function tower(b, a, r, p, obs) {
   }
   b.box(0, 4.18, 0, w + 1.3, 0.28, d + 1.3, slate)
   upperFloors(b, p)
-  if (t === 'hospital') {
-    b.box(0, H + 0.7, d / 2, 4, 0.94, 0.39, 0xf94d45)
-    b.box(0, H - 0.8, d / 2, 1, 4, 0.4, 0xea3828)
-  }
-  if (t === 'school' || t === 'hospital')
-    b.wall(0, 5, d / 2 + 0.25, 7, 1.75, 0, white, t === 'school' ? 42 : 41)
+  if (p.civic) entrance(b, a, p, face)
   obs(0, 0, w, d, H + (p.landmark ? 7.2 : 1.47 + p.seed * 2.9))
 }
-function lot(b, a, obs, profile, curb) {
+function lot(b, a, obs, profile, curb, face) {
   const { x, z, t, l } = a,
     r = rand(x, z),
     q = rand(x, z, 2)
@@ -104,7 +100,7 @@ function lot(b, a, obs, profile, curb) {
   } else if (t === 'r' && l === 1) {
     residences(b, a, obs, tree)
   } else if (['c', 'r', 'hospital', 'school'].includes(t)) {
-    tower(b, a, r, profile, obs)
+    tower(b, a, r, profile, obs, face)
     tree(b, 10.5, 9.8, 5.5 + q * 2, r)
     tree(b, -10.34, -9, 5.5 + 2 * r, q)
     if (t === 'c') bench(b, -6, 10.65)
@@ -451,7 +447,7 @@ function makeDistant(mat) {
   }
 }
 let neighborhood, currentCity, fountains
-export function cityModel(c, s, mat, old) {
+export function cityModel(c, s, mat, old, compact = true) {
   if (old) {
     old.removeFromParent()
   }
@@ -469,12 +465,12 @@ export function cityModel(c, s, mat, old) {
   for (let minX = xmin; minX <= xmax; minX += side)
     for (let minZ = zmin; minZ <= zmax; minZ += side) {
       let id = key(minX, minZ),
-        hash = ''
+        hash = compact ? 'uv' : ''
       for (let x = minX - 1; x <= minX + side; x++)
         for (let z = minZ - 1; z <= minZ + side; z++) {
           let a = at(c, x, z)
           if (x === 6 && z === 8 && c.freight) hash += 'pier'
-          hash += a ? a.t + a.l + (a.station ? 's' : '') + (a.arterial ? 'a' : '') : '_'
+          hash += a ? a.t + a.l + (a.wing ? 'w' : '') + (a.station ? 's' : '') + (a.arterial ? 'a' : '') : '_'
           if (a?.t === 'bus') {
             const curb = s.info[key(x, z)].curb
             hash += curb ? key(curb.x, curb.z) : '-'
@@ -487,7 +483,7 @@ export function cityModel(c, s, mat, old) {
           ch.hi.geometry.dispose()
           ch.low.geometry.dispose()
         }
-        ch = makeChunk(minX, minZ, c, mat, s)
+        ch = makeChunk(minX, minZ, c, mat, s, compact)
         ch.hash = hash
         chunks.set(id, ch)
       }
@@ -551,6 +547,11 @@ export function fidelity(
     )
     const inside = d < edge && (bake || !visible || visible(ch.bounds))
     ch.hi.visible = inside && d < near
+    if (ch.hi.visible && ch.fittings) {
+      const nearDoor =
+        bake || (walking && d < (eco ? 24 : lightweight ? 42 : 92)) || (!walking && zoom < 194 && d < 64)
+      ch.hi.geometry.setDrawRange(0, nearDoor ? Infinity : ch.mainCount)
+    }
     let active = inside && d >= near
     ch.low.visible = bake && active
     if (!bake && active !== ch.active) {
@@ -561,7 +562,7 @@ export function fidelity(
   if (changed) distant.sync()
   distant.mesh.visible = !bake && distant.mesh.geometry.drawRange.count > 0
 }
-function makeChunk(minX, minZ, c, mat, s) {
+function makeChunk(minX, minZ, c, mat, s, compact) {
   const b = new Batch(),
     far = new Batch(),
     blocks = new Map()
@@ -594,7 +595,15 @@ function makeChunk(minX, minZ, c, mat, s) {
           const isTower =
             (a.t === 'r' && a.l > 1) || (a.t === 'c' && a.l > 0) || a.t === 'hospital' || a.t === 'school'
           const profile = isTower ? silhouette(a) : null
-          lot(b, a, obs, profile, s.info[key(a.x, a.z)].curb)
+          const face = profile?.civic
+            ? [
+                [0, 1],
+                [1, 0],
+                [-1, 0],
+                [0, -1]
+              ].find(([u, v]) => at(c, x + u, z + v)?.t === 'road')
+            : null
+          lot(b, a, obs, profile, s.info[key(a.x, a.z)].curb, face)
           if (profile) {
             far.floor(0, 0, 0, 24, 24, 0xc6c7c3)
             distantTower(far, profile)
@@ -622,9 +631,13 @@ function makeChunk(minX, minZ, c, mat, s) {
               b.box(11.86 * u + j * v, 0, 11.86 * v + j * u, 0.1, 1, 0.1, iron)
           }
       }
+  const mainCount = b.index.length
+  if (b.fittings) for (const i of b.fittings) b.index.push(i)
   return {
+    mainCount,
+    fittings: !!b.fittings,
     bounds: boxFor(b).union(boxFor(far)),
-    hi: b.cityMesh(mat),
+    hi: b.cityMesh(mat, compact),
     low: far.cityMesh(mat),
     blocks,
     x: (minX + (side - 1) / 2) * L,

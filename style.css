@@ -1621,3 +1621,32 @@ aside .nextStep p {
   background: #8fe5c7;
   font-weight: bold;
 }
+.serviceSketch {
+  display: block;
+  width: 100%;
+  margin: 12px 0 7px;
+  border-radius: 11px;
+  box-shadow: 0 0 0 1px #abdbe724;
+}
+.keyline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 3px 4px;
+  margin: 4px 0 13px;
+  color: #c6dce5;
+}
+.keyline span::before {
+  content: '';
+  display: inline-block;
+  vertical-align: 1px;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  background: var(--color);
+  border-radius: 2px;
+}
+.campusTabs button {
+  flex: auto;
+}

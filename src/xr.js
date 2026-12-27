@@ -1,6 +1,7 @@
 import { journalVR, shelfVR, missionName } from './journal-ui.js'
 import { startCourse, chapters } from './courses.js'
 import { poster } from './course-art.js'
+import { serviceVR, serviceTitle } from './service-board.js'
 import { festivalVR, festivalTitle } from './fest-ui.js'
 import { readyToLift } from './crane.js'
 import { cargoXR, title as portTitle } from './port-display.js'
@@ -604,15 +605,16 @@ export function xrControls(app) {
       btn(
         379,
         435,
-        570,
-        62,
-        eco ? tr('軽量モード　標準に戻す') : tr('標準モード　軽量に切り替え'),
+        276,
+        65,
+        eco ? tr('標準に戻す') : tr('軽量に切替'),
         () => {
           app.quality()
           refresh()
         },
         eco
       )
+      btn(665, 435, 286, 65, serviceTitle(), () => app.openServices())
       btn(969, 508, 265, 67, tr('道路と渋滞'), () => {
         roadOffset = 0
         roadFilter = false
@@ -669,6 +671,18 @@ export function xrControls(app) {
         !!c.festival
       )
       btn(965, 697, 273, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 23) {
+      serviceVR(c, s, app.services(), {
+        g,
+        btn,
+        text,
+        choose: (cmd) => {
+          if (cmd === 'close') {
+            page = 1
+            refresh()
+          } else app.serviceAction(cmd)
+        }
+      })
     } else if (page === 22) {
       festivalVR(c, s, app.fair(), {
         g,
@@ -1680,6 +1694,7 @@ export function xrControls(app) {
   }
   function civicPage(k) {
     if (!active || show) return
+    if (k === 'charter') return app.openServices('school', null, true)
     if (k === 'diary') return diaryPage()
     if (k === 'letters') return openLetters()
     show = first = true
@@ -1715,6 +1730,23 @@ export function xrControls(app) {
     show = false
     target = null
     app.mark(null)
+  }
+  function openServices() {
+    if (!active) return
+    if (draft) finish()
+    until = 0
+    page = 23
+    if (!show) first = true
+    show = true
+    refresh()
+  }
+  function focusService(x, z) {
+    focusRoad(x, z)
+    scale = 0.0068
+    page = 23
+    target = null
+    app.mark(null)
+    stamp('hall', serviceTitle(), tr('道路沿いの空き地か施設を選ぶ'), 4100)
   }
   function focusRoad(x, z) {
     if (!active) return
@@ -1758,6 +1790,8 @@ export function xrControls(app) {
     message,
     stamp,
     openRoad,
+    openServices,
+    focusService,
     focusRoad,
     portOverview,
     openLetters,

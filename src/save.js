@@ -61,6 +61,10 @@ function mapData(map) {
       check(t === 'road' && typeof b.station === 'boolean')
       lot.station = b.station
     }
+    if (b.wing !== undefined) {
+      check((t === 'school' || t === 'hospital') && b.wing === true)
+      lot.wing = true
+    }
     if (b.ducks !== undefined) {
       check(t === 'park')
       lot.ducks = int(b.ducks, 1, 7)
@@ -127,6 +131,14 @@ export function cityData(raw) {
       check(list(h, 3).length === 3)
       return [int(h[0]), int(h[1], -amount, amount), int(h[2], 0, 100)]
     })
+  }
+  if (v.charter !== undefined) {
+    const u = record(v.charter)
+    check(city.medal === 4)
+    const run = int(u.run, 1, Math.min(m - 4, 12))
+    city.charter = { run }
+    if (run === 12) city.charter.won = int(u.won, 16, m)
+    else check(u.won === undefined)
   }
   if (v.freight !== undefined) {
     const f = record(v.freight)

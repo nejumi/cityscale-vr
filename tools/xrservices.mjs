@@ -1,0 +1,35 @@
+import { checkPanel } from './xr-panel.mjs'
+import assert from 'node:assert/strict'
+await checkPanel(async ({ p, point, press, snap }) => {
+  await press('right', 'a-button')
+  await press('right', 'a-button')
+  await point(756, 470)
+  const page = () => p.evaluate(() => qa.vr.aimStats().page)
+  assert.equal(await page(), 23)
+  await snap('xr-schools')
+  await point(531, 282)
+  assert.equal(await p.evaluate(() => qa.campus().type), 'hospital')
+  await snap('xr-clinics')
+  await point(799, 445)
+  const q = await p.evaluate(() => {
+    const { gain, price, id } = qa.campus().quote
+    return { gain, price, id }
+  })
+  assert(q.gain > 0)
+  await snap('xr-service-proposal')
+  await point(245, 724)
+  assert.equal(await p.evaluate(() => qa.c().money), 12500 - q.price)
+  assert.equal(await p.evaluate((id) => qa.c().map[id].t, q.id), 'hospital')
+  await point(992, 283)
+  await snap('xr-service-award')
+  await point(219, 710)
+  assert.equal(await p.evaluate(() => qa.c().m), 1)
+  await point(159, 278)
+  await point(809, 446)
+  await point(762, 722)
+  await snap('xr-service-map')
+  assert.equal(await p.evaluate(() => qa.vr.aimStats().show), false)
+  assert.equal(await p.evaluate(() => qa.state().layer), 10)
+  await press('left', 'x-button')
+  assert.equal(await page(), 23)
+})

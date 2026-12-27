@@ -1,3 +1,4 @@
+import { allocation, services, publicCharter, serviceGap } from './public-services.js'
 import { turnout, closeShow } from './harbor-fest.js'
 import { settleCourse } from './assignments.js'
 import { freight } from './freight.js'
@@ -336,13 +337,26 @@ export function assess(c) {
     jobs = shops + factory
   const power = 380 * plants.length,
     water = 360 * group('water').length
+  const wings = [...schools, ...hosp].filter((a) => a.wing)
   const electric = Math.ceil(
     climate.power *
-      (pop * 0.095 + shops * 0.15 + factory * 0.23 + hosp.length * 16 + schools.length * 10 + parks.length)
+      (pop * 0.095 +
+        shops * 0.15 +
+        factory * 0.23 +
+        hosp.length * 16 +
+        schools.length * 10 +
+        parks.length +
+        total(wings, (a) => services[a.t].power))
   )
   const aqua = Math.ceil(
     climate.water *
-      (pop * 0.11 + shops * 0.075 + factory * 0.23 + hosp.length * 12 + schools.length * 8 + parks.length * 2)
+      (pop * 0.11 +
+        shops * 0.075 +
+        factory * 0.23 +
+        hosp.length * 12 +
+        schools.length * 8 +
+        parks.length * 2 +
+        total(wings, (a) => services[a.t].water))
   )
   const supply = Math.min(1, power / Math.max(1, electric), water / Math.max(1, aqua))
   // Spatial hashing restricts each service, pollution and catchment calculation
@@ -376,6 +390,11 @@ export function assess(c) {
     }
     return regions.get(id)
   }
+  const provision = {
+    school: allocation(R, schools, get, region, 'school', serviceRadii.school, supply),
+    hospital: allocation(R, hosp, get, region, 'hospital', serviceRadii.hospital, supply)
+  }
+  const serviceCost = total(wings, (a) => services[a.t].upkeep)
   const service = busNetwork(c, net, buses, get, c.busFreq)
   for (const a of tiles) {
     const m = get(a)
@@ -428,7 +447,7 @@ export function assess(c) {
   const dI = limit(
     0.55 + (pop * 0.235 * climate.demand + 30 - factory) / Math.max(65, pop * 0.28) - (c.tax[2] - 10) * 0.058
   )
-  let expenses = railCost + busReport.busRuns + cargo.cost,
+  let expenses = railCost + busReport.busRuns + cargo.cost + serviceCost,
     bad = 0
   for (let a of tiles) {
     let m = get(a)
@@ -444,12 +463,17 @@ export function assess(c) {
     )
     const jam = m.street ? get(m.street).cong : 0
     const rail = coverage(a, stations, 4.6)
+    // Distance still matters even if all the seats are taken, e.g. the
+    // school grounds can be used by the neighborhood. Acute shortages erode
+    // the additional residential benefit of the nearby service.
+    const schoolGap = serviceGap(m.school)
+    const clinicGap = serviceGap(m.hospital)
     const score = limit(
       0.51 +
         0.09 * rail +
         0.18 * green +
-        0.12 * edu +
-        0.13 * care +
+        (0.12 - 0.079 * schoolGap) * edu +
+        (0.13 - 0.086 * clinicGap) * care +
         0.1 * m.bus +
         0.08 * (coast(a.z) - a.x <= 2) -
         0.34 * pollution -
@@ -522,6 +546,8 @@ export function assess(c) {
   return {
     routes,
     climate,
+    provision,
+    serviceCost,
     event,
     tracks,
     materials,
@@ -577,6 +603,16 @@ export function tick(c, s = assess(c)) {
   c.m++
   if (c.loan) c.loan--
   c.news = ''
+  if (c.medal === 4 && c.charter?.won === undefined) {
+    if (publicCharter(s).met) {
+      const run = (c.charter?.run || 0) + 1
+      c.charter = { run }
+      if (run === 12) {
+        c.charter.won = c.m
+        c.news = tr('みんなのまち認定　市庁舎に金の市章が届きました')
+      }
+    } else delete c.charter
+  }
   if (goals[c.medal]?.[1](s)) {
     c.news = tr('目標達成　') + goals[c.medal][0] + tr('　補助金 +1,000万')
     c.medal++

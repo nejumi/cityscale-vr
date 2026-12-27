@@ -16,7 +16,7 @@ const palettes = [
   [0xffffff, 0xf2f6f3],
   [0xf9eee2, 0x914d35]
 ]
-export function silhouette({ x, z, t, l }) {
+export function silhouette({ x, z, t, l, wing }) {
   const seed = (n) => rand(x, z, n)
   const home = t === 'r',
     civic = t === 'school' || t === 'hospital'
@@ -24,9 +24,13 @@ export function silhouette({ x, z, t, l }) {
   const levels = landmark
     ? 25
     : t === 'school'
-      ? 3
-      : t === 'hospital'
+      ? wing
         ? 5
+        : 3
+      : t === 'hospital'
+        ? wing
+          ? 7
+          : 5
         : Math.floor([0, 1, 4, 9, 17][l] + seed(31) * [0, 3, 4, 8, 14][l])
   const style = seed(26)
   const skin = landmark
@@ -45,8 +49,8 @@ export function silhouette({ x, z, t, l }) {
   const glass = skin === 0 || skin === 5
   const [tone, rim] = palettes[skin]
   const shape = landmark ? 4 : civic || levels < 7 ? 0 : Math.floor(seed(22) * 5)
-  const w = 16 + seed(21) * 3.62,
-    d = 14.9 + seed(32) * 4.4
+  const w = civic ? 16.4 : 16 + seed(21) * 3.62,
+    d = civic ? 16.4 : 14.9 + seed(32) * 4.4
   const sections = []
   const floor = home ? 3.11 : 3.6
   const height = 4.42 + floor * levels
@@ -66,7 +70,10 @@ export function silhouette({ x, z, t, l }) {
     })
     from = to
   }
-  if (shape === 1) {
+  if (civic && wing) {
+    mass(0, 0, w, d, levels - 2)
+    mass(0, 0, 12.5, 12.5, levels, 5, 0.624)
+  } else if (shape === 1) {
     // Retail podium with a slender shaft offset behind a terrace.
     mass(0, 0, w, d, 3, glass ? 1 : skin)
     mass(0, -1, w * 0.81, d * 0.73, levels, skin, glass ? 1.2 : 0)

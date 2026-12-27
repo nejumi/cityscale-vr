@@ -68,7 +68,13 @@ export function neighborhoodKey(c, hall, rail) {
   let hash = key(hall.x, hall.z) + '|'
   eachLot(hall, (x, z) => {
     const a = at(c, x, z)
-    hash += a ? a.t + a.l + (rail?.get(key(x, z)) || 0) + (a.station ? 's' : a.arterial ? 'a' : '') : '-'
+    hash += a
+      ? a.t +
+        a.l +
+        (a.wing ? 'w' : '') +
+        (rail?.get(key(x, z)) || 0) +
+        (a.station ? 's' : a.arterial ? 'a' : '')
+      : '-'
   })
   return hash
 }

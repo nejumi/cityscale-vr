@@ -100,9 +100,16 @@ function draw(g, mode, w, h, c, s, hall) {
     if (mode === 'welcome') {
       fill(gold, 5, 5, w - 10, h - 10)
       fill(dark, 9, 9, w - 18, h - 18)
-      mark(43, 39, 103, cyan)
+      mark(43, 39, 103, c.charter?.won ? gold : cyan)
       label(c.name, 185, 74, 68, cream, w - 215)
-      label('C I T Y    H A L L', 185, 135, 30, pale, w - 205)
+      label(
+        c.charter?.won ? tr('認定都市') + '   ' + now(c.charter.won) : 'C I T Y    H A L L',
+        185,
+        135,
+        30,
+        c.charter?.won ? gold : pale,
+        w - 205
+      )
     } else {
       if (mode === 'seal') {
         fill(gold, 2, 2, w - 4, h - 4)
@@ -166,7 +173,17 @@ function draw(g, mode, w, h, c, s, hall) {
     })
     fill(border, 26, 244, 748, 2)
     for (let i = 0; i < 4; i++) dot(44 + 36 * i, 292, 12, i < c.medal ? gold : '#466474')
-    label(goals[c.medal]?.[0] || tr('全目標達成'), 194, 291, 34, cream, 579)
+    label(
+      goals[c.medal]?.[0] ||
+        (c.charter?.won
+          ? tr('認定都市') + '　' + now(c.charter.won)
+          : tr('みんなのまち') + '　' + (c.charter?.run || 0) + ' / 12'),
+      194,
+      291,
+      34,
+      c.charter?.won ? gold : cream,
+      579
+    )
   } else if (mode === 'rail') {
     header(tr('汐風線　運行報告'), now(c.m))
     const items = [
@@ -248,7 +265,7 @@ export function civicBoards() {
   mesh.name = 'City Hall signs'
   let previous = ''
   function paint(c, s, hall) {
-    const id = [c.name, lang, stampCount(c)].join('|')
+    const id = [c.name, lang, stampCount(c), c.charter?.won].join('|')
     mesh.position.set(hall.x * L, 0, hall.z * L)
     for (const [mode, x, y, w, h] of plaques) {
       if (['seal', 'crest', 'welcome', 'door', 'exit'].includes(mode) && id === previous) continue
@@ -266,7 +283,7 @@ export function civicBoards() {
 const badge = new T.Sphere(new T.Vector3(), 0.173)
 const bell = new T.Sphere(new T.Vector3(), 0.21),
   spot = new T.Vector3()
-const touch = { budget: 'plan', passport: 'album', rail: 'rail', welcome: 'letters' }
+const touch = { budget: 'plan', passport: 'album', rail: 'rail', welcome: 'letters', news: 'charter' }
 export function hallTouch(rc, mesh, hall, foot, awarded = false) {
   const x = hall.x * L,
     z = hall.z * L
@@ -301,7 +318,7 @@ export function hallTouch(rc, mesh, hall, foot, awarded = false) {
   const number = Math.floor(hit.faceIndex / 2)
   const [mode] = plaques[number],
     action = touch[mode]
-  if (!action || behind !== (mode !== 'welcome')) return
+  if (!action || behind !== (mode !== 'welcome' && mode !== 'news')) return
   return {
     action,
     wx: hit.point.x,

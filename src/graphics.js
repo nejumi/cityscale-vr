@@ -155,11 +155,15 @@ export async function graphics(renderer) {
  varying vec2 v;
  void main(){
    n=normal;v=uv;p=position;hue=vec4(tint.rgb*(1./255.),tint.a);
+   if(hue.a>=128.){
+     hue.a-=128.;
+     v=(uv+15.*max(uv-32768.,vec2(0.)))/4096.;
+   }
    #ifdef USE_INSTANCING
    n=mat3(instanceMatrix)*n;
    p=(instanceMatrix*vec4(position,1.)).xyz;
    #endif
-   if(tint.a==72.&&p.y>.382)p.y=.542;
+   if(hue.a==72.&&p.y>.382)p.y=.542;
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  }`
   const skyFn = `
@@ -705,19 +709,31 @@ export class Batch {
     g.setIndex(this.index)
     return g
   }
-  cityMesh(mat) {
-    // RGB is already 8-bit and the fourth channel is a material number.
-    // Keep positions and UVs at full precision for the 1.2 km map.
+  cityMesh(mat, compact = false) {
+    // One bit of the material byte selects a piecewise fixed-point scale.
+    // Signs, windows and walls use 1/4096. Long runs of paving and tactile
+    // strips exceeding eight repeats use 1/256. Positions keep full precision.
+    const fixed =
+      compact &&
+      this.uv.every((n) => n >= 0 && n <= 135.996) &&
+      this.colors.every((n, i) => (i & 3) !== 3 || n < 128)
     const g = new T.BufferGeometry()
     const tint = new Uint8Array(this.colors.length)
     for (let i = 0; i < tint.length; i++)
-      tint[i] = (i & 3) === 3 ? this.colors[i] : Math.round(this.colors[i] * 255)
+      tint[i] = (i & 3) === 3 ? this.colors[i] + (fixed ? 128 : 0) : Math.round(this.colors[i] * 255)
     const normals = new Int8Array(this.norm.length)
     for (let i = 0; i < normals.length; i++) normals[i] = Math.round(this.norm[i] * 127)
     g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3))
     g.setAttribute('normal', new T.BufferAttribute(normals, 3, true))
     g.setAttribute('tint', new T.BufferAttribute(tint, 4))
-    g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
+    if (fixed) {
+      const uv = new Uint16Array(this.uv.length)
+      for (let i = 0; i < uv.length; i++) {
+        const n = this.uv[i]
+        uv[i] = Math.round(n <= 8 ? n * 4096 : 32768 + (n - 8) * 256)
+      }
+      g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+    } else g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
     g.setIndex(this.index)
     return new T.Mesh(g, mat)
   }
