@@ -39,6 +39,8 @@ node tools/desktop.mjs
 node tools/language.mjs
 TEST_LOCALE=en-US node tools/xrbuild.mjs
 node tools/transport.mjs
+node tools/tour.mjs
+TEST_LOCALE=en-US node tools/xrtour.mjs
 ```
 
 The IWER tests simulate a headset and controllers. They check input paths and state changes. To evaluate frame pacing and comfort, repeat on a physical headset in both graphics modes. Include a dense downtown, a train arriving at a station and a walk through City Hall.
@@ -53,6 +55,12 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 - [Desktop controls](../src/main.js) and [WebXR](../src/xr.js) offer the same city to the player. Check both paths when adding a new action.
 - [Graphics](../src/graphics.js) sets up the camera, lighting and materials. [Models](../src/models.js) builds the city in chunks. [Vehicles](../src/vehicles.js) handles driving, the rail network and interiors.
 - [Screenshots](../tools/screenshots.mjs) captures the built game in Chrome at matching camera positions for both languages. Run `node tools/screenshots.mjs` and review the resulting images before committing.
+
+## Excursions
+
+[The tour rules](../src/tour.js) keep the stamp dates inside a city save. A tour begins only when the player selects a picture. Ordinary trips do not change the album. A player can earn a ticket in a town without any parks or rail infrastructure. [Seal artwork](../src/stamp-art.js) is drawn once and reused on the map marker, the desktop album and the VR panel.
+
+[The observation wheel](../src/wheel.js) uses one instanced draw for the suspended cabins. Their centers follow the rim, while the rotation of the frame stays independent of each cabin floor. Boarding hides one instance and loads a detailed cabin. The ride clock runs independently of the simulation.
 
 ## Languages and type
 

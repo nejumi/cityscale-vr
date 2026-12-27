@@ -496,7 +496,7 @@ export function surroundings(mat) {
     }
     for (let i = 0; i < 256; i++)
       for (let j = 0; j < 3; j++)
-        b.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), [0x48736c, 0x4a6a74, 0x7394a5][s])
+        b.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), [0x48736c, 0x4a6a74, 0x7394a5][s], 8)
   }
   // A distant strip of suburbs beyond the northern and western development boundaries.
   b.floor(-390, -0.2, -792, 1270, 356, 0x82ad86, 3, 54)
@@ -542,6 +542,17 @@ export function surroundings(mat) {
   b.floor(0, 0.17, 0, 42, 78, cream, 2, 4)
   for (let q of [-1, 1])
     for (let j of [-1, 1]) b.beam([q * 9, 0, j * 15], [q * 3, 35, 0], 1.19, cream, 5, 0.61)
+  // Low boarding island, with a gap between the floor and the suspended cabins.
+  b.box(-7.68, 0.15, 0, 9.94, 0.9, 6.64, slate, 0, 1, 1, cream)
+  for (let j = 0; j < 5; j++)
+    b.box(-12.87 - j * 0.34, 0.17, 0, 0.35, (5 - j) * 0.17, 3.38, grey, 0, 1, 1, cream)
+  for (let q of [-1, 1]) {
+    b.box(-9.6, 1.05, q * 3.15, 6.22, 0.07, 0.09, iron)
+    b.box(-9.6, 1.95, q * 3.15, 6.22, 0.08, 0.09, teal)
+    for (let i = 0; i < 6; i++) b.box(-12.65 + 1.2 * i, 1.06, q * 3.15, 0.064, 0.88, 0.064, iron)
+    b.box(-6.41, 1.05, q * 2.32, 0.13, 0.51, 1.67, teal)
+  }
+  b.box(-7.41, 1.056, 0, 0.29, 0.007, 6.1, 0xf8c44c)
   b.beam([-6, 35, 0], [6, 35, 0], 2.7, 0xe9543b, 16)
   for (let j of [-1, 1]) {
     b.box(0, 0, j * 30, 12, 3.85, 9, white, 31)
@@ -570,9 +581,7 @@ export function surroundings(mat) {
       for (let r of [29, 31]) wheel.beam(p(j, a, r), p(j, a + da, r), 0.29, j === 1 ? 0xe9543e : white, 4)
       wheel.beam(p(j, a, 29), p(j, a + da, 31), 0.14, white, 3)
     }
-    let [, y, z] = p(1, a, 31)
-    wheel.box(0, y - 1.08, z, 3.4, 2.24, 2.1, [0xf2874b, 0xea4335, 0x228c9b, 0xefe8d6][i % 4])
-    wheel.box(0, y - 0.59, z, 3.53, 1.23, 2.19, 0x304b61)
+    wheel.beam(p(-2.018, a, 31), p(1, a, 31), 0.12, iron, 6)
   }
   return { env: b.mesh(mat), wheel: wheel.mesh(mat) }
 }

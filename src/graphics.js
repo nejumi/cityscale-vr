@@ -177,6 +177,12 @@ export async function graphics(renderer) {
   vec3 base=hue.rgb;
   if(k==6.)base*=texture2D(oak,v).rgb*1.3;
   if(k==7.)base*=texture2D(tile,v).rgb*1.43;
+  if(k==8.){
+    float air=clamp(.35+dist*.00032-.0012*max(p.y,0.),.44,.88);
+    vec3 ridges=base*(.72+.23*n.y+.08*n.x)*mix(vec3(1.),vec3(.76,.59,.72),sunset);
+    gl_FragColor=vec4(mix(ridges,haze(),air),1.);
+    return;
+  }
   if(k==1.)base*=texture2D(street,v).rgb*1.04;
   if(k==2.)base*=texture2D(stone,v).rgb*1.9;
   if(k==3.)base*=texture2D(grass,v).rgb*1.41;

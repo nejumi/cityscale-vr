@@ -1,3 +1,17 @@
+import {
+  stampCount,
+  stampStatus,
+  stampTitles,
+  stampHints,
+  rideThreshold,
+  excursion,
+  addStamp,
+  goalReached,
+  driveLength
+} from './tour.js'
+import { wayfinder, stampUrl } from './stamp-art.js'
+import { album } from './album.js'
+import { gondolas, wheelRide, wheelStep } from './wheel.js'
 import { language } from './locale.js'
 import { refreshLabels } from './sim.js'
 import { tr, lang, cash, yen, otherLanguage } from './i18n.js'
@@ -164,7 +178,7 @@ const audio = new Audio(window.files.city)
 audio.loop = true
 audio.volume = 0.3
 function sound() {
-  if (vehicle) {
+  if (vehicle && loops[vehicle.kind]) {
     let x = loops[vehicle.kind]
     if (mute) x.pause()
     else if (x.paused) x.play().catch(() => {})
@@ -251,6 +265,7 @@ function switchLanguage() {
   localizePage()
   named = ''
   $('#notice').hidden = true
+  $('#collected').hidden = true
   s = assess(c)
   readouts()
   ui()
@@ -542,6 +557,7 @@ function valid(x, z) {
   let X = Math.round(x / L),
     Z = Math.round(z / L)
   if (x > 179.42 && x < 221.4 && Math.abs(z) < 38.53) {
+    if (x > 186.4 && x < 198.7 && Math.abs(z) < 3.62) return false
     if (x < 180.5 && Math.abs(z) > 11.58) return false
     if (Math.abs(x - 201) < 6.64 && Math.abs(Math.abs(z) - 30) < 5) return false
     return true
@@ -569,6 +585,7 @@ function teleport(x, z) {
   return true
 }
 function enter(which) {
+  trail = null
   if (tab === 'plan') panel('')
   let X = hall.x * L,
     Z = hall.z * L
@@ -577,6 +594,7 @@ function enter(which) {
     office: [X - 3.75, Z - 2.36, -0.775],
     seat: [X + 0.04, Z - 6.62, 2.87],
     bay: [184, 10, -0.85],
+    marina: [185, -20, -pi / 2],
     shops: [L * 3 + 9.7, 36, -0.87],
     lobby: [X, Z + 6.4, 0]
   }
@@ -614,6 +632,7 @@ function enter(which) {
   vr?.change()
 }
 function leave() {
+  trail = null
   unload()
   if (tab === 'plan') panel('')
   walk = false
@@ -642,15 +661,21 @@ function board(v) {
   if (!v) return notify(tr('乗車できる道路や鉄道が見つかりません'))
   if (tab === 'plan') panel('')
   unload()
+  trail = null
   vehicle = v
   walk = true
   ride = v.index ?? -2
   held = {}
   tab = ''
   desk = false
-  foot = { x: v.x, z: v.z, yaw: v.kind === 'car' ? 0.062 : -1.08, pitch: v.kind === 'car' ? -0.222 : -0.032 }
+  foot = {
+    x: v.x,
+    z: v.z,
+    yaw: v.kind === 'car' ? 0.062 : v.kind === 'wheel' ? 0 : -1.08,
+    pitch: v.kind === 'car' ? -0.222 : v.kind === 'wheel' ? -0.16 : -0.032
+  }
   const a = loops[v.kind]
-  if (!mute) a.play().catch(() => {})
+  if (a && !mute) a.play().catch(() => {})
   mark(null)
   layers()
   ui()
@@ -668,6 +693,7 @@ function drive() {
 function disembark() {
   const v = vehicle
   if (!v) return
+  if (v.kind === 'wheel') return enter('bay')
   if (v.kind === 'rail' && v.clock > 0 && !v.arrived) {
     v.exit = !v.exit
     notify(v.exit ? tr('次の駅で降ります') : tr('降車予約を解除しました'))
@@ -688,6 +714,7 @@ function disembark() {
       Z = z + n * off * dz
     if (valid(X, Z)) {
       unload()
+      trail = null
       foot = { x: X, z: Z, yaw: angle, pitch: 0 }
       tab = ''
       held = {}
@@ -702,8 +729,13 @@ function steer(dt, input) {
   let v = vehicle
   if (!v) return
   if (v.kind === 'car') {
+    const x = v.x,
+      z = v.z
     carStep(v, c, dt, v.stop ? { brake: true } : input)
+    if (trail?.id === 'car') trail.distance += Math.hypot(x - v.x, z - v.z)
     if (v.stop && Math.abs(v.speed) < 0.04) disembark()
+  } else if (v.kind === 'wheel') {
+    wheelStep(v, dt)
   } else {
     railStep(v, dt)
     if (v.exit && v.arrived && v.door > 0.99) disembark()
@@ -711,6 +743,7 @@ function steer(dt, input) {
   if (!vehicle) return
   foot.x = v.x
   foot.z = v.z
+  if (v.kind === 'wheel') return
   let a = loops[v.kind],
     car = v.kind === 'car',
     k = limit(Math.abs(v.speed) / 14)
@@ -731,8 +764,14 @@ function place() {
   desk = Math.abs(dx) < 9.5 && dz < -0.55 && dz > -9
   if (vehicle) {
     desk = false
-    return caption(vehicle, xr)
+    const progress =
+      trail?.id === 'car'
+        ? tr('スタンプまで ') + Math.max(0, Math.ceil(driveLength - trail.distance)) + ' m　'
+        : ''
+    return progress + caption(vehicle, xr)
   }
+  if (trail?.start)
+    return stampHints()[trail.id] + '　' + Math.ceil(Math.hypot(foot.x - trail.x, foot.z - trail.z)) + ' m'
   if (desk)
     return Math.hypot(dx - 0.5, dz + 5) < 3.45
       ? tr('市長執務室　｜　机で市政を開く　') + (xr ? tr('A ボタン') : tr('E キー'))
@@ -814,7 +853,75 @@ function setCam() {
   }
   camera.updateMatrixWorld()
 }
+let trail = null,
+  marker,
+  updateSeats,
+  wheelPhase = 0,
+  sealTimer
+function beginTrip(id) {
+  if (id === 'stop') {
+    trail = null
+    panel('')
+    ui()
+    vr?.refresh()
+    return
+  }
+  $('#collected').hidden = true
+  let trip = excursion(c, s, hall, id)
+  if (!trip) return
+  if (trip.need) return notify(trip.need)
+  if (id === 'car') {
+    // Start facing a long paved stretch, even in a new town.
+    let v =
+      findCar(c, s, { x: hall.x * L, z: hall.z * L + 16 }, 3) ||
+      findCar(c, s, { x: hall.x * L, z: hall.z * L + 16 })
+    if (!v) return notify(tr('乗車できる道路や鉄道が見つかりません'))
+    board(v)
+  } else if (id === 'rail') train(0)
+  else enter(trip.start)
+  if (!walk) return
+  trail = trip
+  if (trip.start) {
+    foot.yaw = Math.atan2(foot.x - trip.x, foot.z - trip.z)
+    foot.pitch = -0.06
+    vr?.change()
+  }
+  ui()
+}
+function stampTour() {
+  marker(trail, walk && !vehicle, t)
+  if (!trail || !walk || !goalReached(trail, c, foot, vehicle)) return
+  const { id } = trail
+  trail = null
+  marker(null, false, t)
+  if (addStamp(c, id)) save()
+  ui()
+  const label = stampTitles()[id] + tr('　スタンプ獲得！')
+  if (xr) return vr.stamp(id, label)
+  const toast = $('#collected')
+  toast.innerHTML =
+    '<img alt="" src="' +
+    stampUrl(id) +
+    '"><span><strong>' +
+    label +
+    '</strong><small>' +
+    stampStatus(c) +
+    '</small></span>'
+  toast.hidden = false
+  clearTimeout(sealTimer)
+  sealTimer = setTimeout(() => (toast.hidden = true), 4200)
+}
+function spinWheel() {
+  if (stampCount(c) < rideThreshold) return notify(stampStatus(c))
+  $('#collected').hidden = true
+  board(wheelRide(wheelPhase))
+}
 function ui() {
+  $('#passport').innerHTML =
+    icon('Stamp', 18) + '<span>' + tr('スタンプ旅') + '</span><b>' + stampCount(c) + '/6</b>'
+  $('#passport').classList.toggle('walking', walk)
+  $('#passport').classList.toggle('tracking', !!trail)
+  $('#passport').title = tr('スタンプ旅') + ' (P)'
   const metric = (ic, label, n, u, cl = '') =>
     '<div class="metric"><small>' +
     icon(ic) +
@@ -938,25 +1045,33 @@ function ui() {
     .join('')
   tip(tool)
   $('#feet').innerHTML = (
-    vehicle
+    vehicle?.kind === 'wheel'
       ? [
           ['off', 'Footprints', tr('降りる')],
-          ['ride', 'TrainFront', tr('行先')],
-          ['drive', 'Car', tr('運転')],
+          ['hold', 'Pause', vehicle.hold ? tr('動かす') : tr('眺める')],
+          ['light', 'Sunset', tr('昼・夕景')],
           ['forward', 'Eye', tr('視線を戻す')],
           ['leave', 'Map', tr('上空へ')]
         ]
-      : [
-          ['leave', 'Map', tr('上空へ')],
-          ['hall', 'Landmark', tr('市庁舎')],
-          ['shops', 'Building2', tr('商店街')],
-          ['bay', 'Trees', tr('海辺')],
-          ['ride', 'TrainFront', tr('電車')],
-          ['drive', 'Car', tr('運転')],
-          ['pin', 'MapPinned', tr('定点視察')],
-          ['seat', 'Landmark', tr('市長席')],
-          ['plan', 'ChartColumnIncreasing', tr('政策試算')]
-        ]
+      : vehicle
+        ? [
+            ['off', 'Footprints', tr('降りる')],
+            ['ride', 'TrainFront', tr('行先')],
+            ['drive', 'Car', tr('運転')],
+            ['forward', 'Eye', tr('視線を戻す')],
+            ['leave', 'Map', tr('上空へ')]
+          ]
+        : [
+            ['leave', 'Map', tr('上空へ')],
+            ['hall', 'Landmark', tr('市庁舎')],
+            ['shops', 'Building2', tr('商店街')],
+            ['bay', 'Trees', tr('海辺')],
+            ['ride', 'TrainFront', tr('電車')],
+            ['drive', 'Car', tr('運転')],
+            ['pin', 'MapPinned', tr('定点視察')],
+            ['seat', 'Landmark', tr('市長席')],
+            ['plan', 'ChartColumnIncreasing', tr('政策試算')]
+          ]
   )
     .map(([k, ic, txt]) => '<button data-do="' + k + '">' + icon(ic) + txt + '</button>')
     .join('')
@@ -1005,7 +1120,11 @@ function panel(k, steady = false) {
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'lines') {
+  if (k === 'album') {
+    title = tr('スタンプ旅')
+    ic = 'Stamp'
+    html = album(c, trail)
+  } else if (k === 'lines') {
     title = tr('汐風線　乗車案内')
     ic = 'TrainFront'
     let list = connections(s, originate())
@@ -1365,14 +1484,26 @@ function back() {
 function rollback() {
   if (plan) return panel('')
   if (undo.length) {
-    let pins = c.pins
+    let pins = c.pins,
+      stamps = c.stamps
     c = JSON.parse(undo.pop())
     c.pins = pins
+    if (stamps) c.stamps = stamps
     refresh()
     notify(tr('工事を取り消しました'))
   } else notify(tr('今月の取り消せる工事はありません'))
 }
 function action(k) {
+  if (k === 'album') return panel(tab === k ? '' : k)
+  if (k === 'wheel') return spinWheel()
+  if (k === 'light') return toggleLight()
+  if (k === 'hold' && vehicle?.kind === 'wheel') {
+    vehicle.hold = !vehicle.hold
+    ui()
+    vr?.refresh()
+    return
+  }
+  if (k.startsWith('tour-')) return beginTrip(k.slice(5))
   if (k === 'language') return switchLanguage()
   if (k === 'plan' || k === 'pin') return panel(tab === k ? '' : k)
   if (k === 'approve' && plan) {
@@ -1408,8 +1539,8 @@ function action(k) {
   if (k === 'off') return disembark()
   if (k === 'drive') return drive()
   if (k === 'forward' && vehicle) {
-    foot.yaw = vehicle.kind === 'car' ? 0 : -1.13
-    foot.pitch = vehicle.kind === 'car' ? -0.222 : 0
+    foot.yaw = vehicle.kind === 'rail' ? -1.13 : 0
+    foot.pitch = vehicle.kind === 'car' ? -0.222 : vehicle.kind === 'wheel' ? -0.16 : 0
     return
   }
   if (k === 'leave') return leave()
@@ -1455,6 +1586,8 @@ function action(k) {
   if (k === 'yes' && snap) {
     unload()
     save('backup')
+    trail = null
+    $('#collected').hidden = true
     c = snap
     snap = null
     undo = []
@@ -1656,6 +1789,7 @@ function controls() {
     if (k === 'KeyF' && vehicle) disembark()
     if (k === 'KeyC' && !vehicle) drive()
     if (k === 'KeyR' && !vehicle) action('ride')
+    if (k === 'KeyP') action('album')
     if (k === 'KeyN') askName(false)
     if (k === 'KeyG' && vehicle) action('forward')
     if (k === 'Slash') action('help')
@@ -1697,6 +1831,8 @@ async function start() {
   city.add(env.env)
   scene.add(world)
   world.add(city, dome, g.water, wheel)
+  marker = wayfinder(world)
+  updateSeats = gondolas(world, U, wheel)
   fleet = life(world, U)
   showInterior = interiors(scene, renderer, world)
   grid = new T.GridHelper(1320, 55, 0xffffff, 0xffffff)
@@ -1713,6 +1849,10 @@ async function start() {
   world.add(highlight)
   vr = xrControls({
     switchLanguage,
+    beginTrip,
+    spinWheel,
+    action,
+    trail: () => trail,
     meter: () => ({ fps, eco }),
     quality: () => {
       eco = !eco
@@ -1824,12 +1964,16 @@ async function start() {
       tickMonth()
     }
     elapsed += dt * (speed ? 1 : 0)
-    wheel.rotation.x = elapsed * 0.031
     if (xr) vr.update(dt)
     else {
       if (!$('#namebox').open) move(dt)
       setCam()
     }
+    if (vehicle?.kind === 'wheel') wheelPhase = vehicle.phase
+    else if (speed) wheelPhase = (wheelPhase + dt * 0.031) % (2 * pi)
+    wheel.rotation.x = wheelPhase
+    updateSeats(wheelPhase, vehicle?.kind === 'wheel' ? vehicle.seat : -1)
+    stampTour()
     let eye = U.eye.value
     if (xr) world.worldToLocal(rig.localToWorld(eye.copy(renderer.xr.getCamera().position)))
     else eye.copy(camera.position)
@@ -1878,6 +2022,7 @@ async function start() {
       teleport,
       train,
       drive,
+      trail: () => trail,
       vehicle: () => vehicle,
       view: () => view,
       foot: () => foot,

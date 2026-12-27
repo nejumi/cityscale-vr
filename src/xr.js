@@ -1,3 +1,5 @@
+import { stampIds, stampCount, stamped, stampHints, stampTitles, stampStatus, rideThreshold } from './tour.js'
+import { stampArt } from './stamp-art.js'
 import { tr, lang, cash, otherLanguage, yen } from './i18n.js'
 import { connections, station } from './vehicles.js'
 import * as T from 'three'
@@ -70,6 +72,48 @@ export function xrControls(app) {
   }
   const primary = () =>
     ctrls.find((c) => c.visible && c.userData.hand === 'right') || ctrls.find((c) => c.visible)
+  let receipt,
+    receiptEnd = 0
+  function stamp(id, label) {
+    if (!active) return
+    if (!receipt) {
+      const canvas = document.createElement('canvas')
+      canvas.width = 768
+      canvas.height = 176
+      const map = new T.CanvasTexture(canvas)
+      map.colorSpace = T.SRGBColorSpace
+      receipt = new T.Mesh(
+        new T.PlaneGeometry(0.6, 0.1375),
+        new T.MeshBasicMaterial({
+          map,
+          transparent: true,
+          depthTest: false,
+          depthWrite: false
+        })
+      )
+      receipt.renderOrder = 107
+      rig.add(receipt)
+    }
+    const g = receipt.material.map.image.getContext('2d')
+    g.fillStyle = '#fff5da'
+    g.beginPath()
+    g.roundRect(0, 0, 768, 176, 32)
+    g.fill()
+    g.drawImage(stampArt(id), 14, 12, 152, 152)
+    g.fillStyle = '#153750'
+    g.font = 'bold 39px Arial, JP, sans-serif'
+    g.fillText(label, 189, 75, 550)
+    g.fillStyle = '#126557'
+    g.font = '32px Arial,JP,sans-serif'
+    g.fillText(stampStatus(state().c) + '   ' + stampCount(state().c) + '/6', 189, 133, 551)
+    receipt.material.map.needsUpdate = true
+    const cam = renderer.xr.getCamera()
+    receipt.position.set(0, -0.34, -1.31).applyQuaternion(cam.quaternion).add(cam.position)
+    receipt.quaternion.copy(cam.quaternion)
+    receipt.visible = true
+    receiptEnd = performance.now() + 3800
+    refresh()
+  }
   function message(m) {
     msg = m
     until = performance.now() + 3200
@@ -363,6 +407,36 @@ export function xrControls(app) {
         btn(34 + i * 210, 588, 194, 96, v ? v + tr('倍速') : tr('一時停止'), () => app.pause(v), speed === v)
       )
       btn(876, 588, 362, 96, tr('1年後の政策試算'), propose)
+    } else if (page === 6) {
+      const titles = stampTitles(),
+        hints = stampHints(),
+        n = stampCount(c)
+      text(36, 286, tr('スタンプ旅') + '  ' + n + ' / 6    ' + stampStatus(c), 36, '#ffe2a2', 1170)
+      stampIds.forEach((id, i) => {
+        const x = 35 + 608 * (i % 2),
+          y = 308 + 101 * Math.floor(i / 2)
+        const done = stamped(c, id)
+        btn(x, y, 594, 93, '', () => app.beginTrip(id), done || app.trail()?.id === id)
+        g.globalAlpha = done ? 1 : 0.58
+        g.drawImage(stampArt(id), x + 10, y + 7, 79, 79)
+        g.globalAlpha = 1
+        text(x + 100, y + 39, titles[id] + (done ? '   ' + now(c.stamps[id]) : ''), 32, '#fff9e6', 480)
+        text(x + 100, y + 77, hints[id], 27, '#cee2ed', 480)
+      })
+      btn(
+        35,
+        622,
+        587,
+        85,
+        n >= rideThreshold ? tr('海辺の観覧車に乗る') : tr('絵を選んで出発！'),
+        n >= rideThreshold ? app.spinWheel : () => message(stampStatus(c)),
+        n >= rideThreshold
+      )
+      btn(642, 622, 595, 85, app.trail() ? tr('案内をやめる') : tr('視察へ戻る'), () => {
+        if (app.trail()) app.beginTrip('stop')
+        page = 2
+        refresh()
+      })
     } else if (page === 5) {
       const lines = connections(s, app.origin())
       if (!lines.length) text(45, 336, tr('同じ直線道路に高架駅を2つ以上設置してください。'), 34)
@@ -457,10 +531,13 @@ export function xrControls(app) {
         )
       )
       btn(35, 492, 389, 94, tr('昼・夕景'), app.toggleLight)
-      btn(443, 492, 389, 94, tr('定点視察'), () => {
-        page = 4
-        refresh()
-      })
+      if (app.vehicle()?.kind === 'wheel')
+        btn(443, 492, 389, 94, app.vehicle().hold ? tr('動かす') : tr('眺める'), () => app.action('hold'))
+      else
+        btn(443, 492, 389, 94, tr('定点視察'), () => {
+          page = 4
+          refresh()
+        })
       btn(850, 492, 389, 94, tr('VR 終了'), () => renderer.xr.getSession()?.end())
       btn(35, 602, 389, 94, tr('電車に乗る'), () => {
         offsetLine = 0
@@ -468,18 +545,27 @@ export function xrControls(app) {
         refresh()
       })
       btn(443, 602, 389, 94, tr('車を運転'), app.drive)
-      btn(850, 602, 389, 94, app.vehicle() ? tr('降りる') : tr('市政を確認'), () => {
-        if (app.vehicle()) app.disembark()
-        else {
-          page = 1
-          refresh()
-        }
-      })
+      btn(
+        850,
+        602,
+        389,
+        94,
+        app.vehicle() ? tr('降りる') : tr('スタンプ旅') + '  ' + stampCount(c) + '/6',
+        () => {
+          if (app.vehicle()) app.disembark()
+          else {
+            page = 6
+            refresh()
+          }
+        },
+        !app.vehicle()
+      )
     }
     text(37, 796, performance.now() < until ? msg : walk ? place : s.issues[0], 32, '#ffcc90')
     tex.needsUpdate = true
   }
   function change() {
+    if (receipt) receipt.visible = false
     if (!active) return
     const { walk, foot } = state()
     world.position.set(0, 0, 0)
@@ -687,6 +773,7 @@ export function xrControls(app) {
     }
     world.updateMatrixWorld()
     rig.updateMatrixWorld()
+    if (receipt?.visible && performance.now() > receiptEnd) receipt.visible = false
     panel.visible = show
     if (show && performance.now() > next) {
       refresh()
@@ -707,6 +794,7 @@ export function xrControls(app) {
       })
       session.addEventListener('end', () => {
         if (draft) finish()
+        if (receipt) receipt.visible = false
         active = false
         panel.visible = beam.visible = dot.visible = false
         camera.near = 0.14
@@ -729,5 +817,5 @@ export function xrControls(app) {
       app.notify(tr('VR を開始できません。Quest で許可を確認してください　') + e.name)
     }
   }
-  return { update, change, start, refresh, message }
+  return { update, change, start, refresh, message, stamp }
 }

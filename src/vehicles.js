@@ -1,3 +1,4 @@
+import { gondolaInterior, wheelLabel } from './wheel.js'
 import { tr, lang } from './i18n.js'
 import * as T from 'three'
 import { Batch } from './graphics.js'
@@ -91,13 +92,19 @@ export function fits(c, x, z, yaw) {
     for (let j of [-2.08, 0, 1.9]) if (!paved(c, x + b * i + a * j, z - a * i + b * j)) return false
   return true
 }
-export function findCar(c, s, pt) {
+export function findCar(c, s, pt, clearLots = 1) {
   let roads = Object.values(c.map)
     .filter((a) => a.t === 'road' && s.info[key(a.x, a.z)].ok)
     .sort((a, b) => dist(pt, a) - dist(pt, b))
   for (let a of roads)
     for (let [dx, dz] of dirs) {
-      if (at(c, a.x + dx, a.z + dz)?.t !== 'road') continue
+      let open = true
+      for (let j = 1; j <= clearLots; j++)
+        if (at(c, a.x + dx * j, a.z + dz * j)?.t !== 'road') {
+          open = false
+          break
+        }
+      if (!open) continue
       let yaw = Math.atan2(-dx, -dz),
         x = a.x * L + dz * 2.32,
         z = a.z * L - dx * 2.32
@@ -152,6 +159,7 @@ export function vehiclePose(v) {
   return pos
 }
 export function caption(v, xr = false) {
+  if (v.kind === 'wheel') return wheelLabel(v, xr)
   if (v.kind === 'car')
     return (
       Math.round(Math.abs(v.speed) * 3.6) +
@@ -603,7 +611,7 @@ function sedan(parent) {
 export function interiors(scene, renderer, world) {
   const train = new T.Group(),
     auto = new T.Group()
-  let show, dashboard, mirrors
+  let show, dashboard, mirrors, cabin
   train.visible = auto.visible = false
   scene.add(train, auto)
 
@@ -623,6 +631,16 @@ export function interiors(scene, renderer, world) {
       last = -1
       lastLabel = ''
       previous = v
+    }
+    if (v?.kind === 'wheel' && !cabin) {
+      cabin = mesh(gondolaInterior())
+      scene.add(cabin)
+    }
+    if (cabin) cabin.visible = v?.kind === 'wheel'
+    if (v?.kind === 'wheel') {
+      cabin.position.set(v.x, v.y, v.z)
+      cabin.rotation.y = v.yaw
+      return
     }
     if (!v) return
     let o = train.visible ? train : auto

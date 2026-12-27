@@ -20,6 +20,15 @@ Plan a waterfront district from above, then take the train through it. Cityscale
 
 A **viewpoint** remembers what the neighborhood was like. Save one near a busy road, add a park or a station, then return to the same spot to compare congestion, jobs, land value and livability.
 
+## Take a day off
+
+| Collect the city stamps | See your skyline at sunset |
+| --- | --- |
+| ![Stamp album with four stamps and a ticket](docs/images/en-album-ui.jpg) | ![Downtown seen from a Ferris wheel cabin](docs/images/gondola.jpg) |
+| Open **Stamp tour** with **P** or from **Explore** in VR. Find the fountain, visit the mayor’s desk, ride a train or drive 60 m. Each stamp remembers the month you found it. | Collect any four stamps for a ride on the waterfront wheel. Hold the cabin at the top, switch to sunset and see what you’ve built. Take the ride as often as you like. |
+
+The tour has no timer and costs the city nothing. A new town can earn a ticket with City Hall, the mayor’s desk, the pier and a drive. Add a park and a railway to complete the set.
+
 ## Play on a computer
 
 Use Node.js 22.12+ and npm. Run these commands in the repository root.
@@ -47,6 +56,8 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
+For the public receiver, use the matching [v0.3.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.3.0). The main branch includes newer desktop and WebXR features.
+
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
 3. Open `dist/Cityscale-VR-Quest-Send.html` locally in Chrome. Enter the 10-digit code within five minutes.
@@ -64,4 +75,4 @@ The hosted receiver accepts only the matching build. For a modified game, config
 - [Rendering](src/graphics.js) and [city models](src/models.js) use district batches, simpler distant buildings, instanced traffic and cached shadows. [Vehicle models](docs/vehicles.jpg) share a texture atlas.
 - [Testing and asset credits](docs/development.md) include browser checks, a dense-city stress test, translation notes and third-party notices.
 
-The simulation groups residents by lot. Trains run between adjacent stations on straight lines. Buses are visible and carry commuters in the simulation. Rideable vehicles are cars and trains. The enterable building is City Hall. WebXR controls have been exercised with an emulator. Performance on a physical Quest 3S remains unverified.
+The simulation groups residents by lot. Trains run between adjacent stations on straight lines. Buses are visible and carry commuters in the simulation. You can drive a car, take a train and unlock the Ferris wheel. The enterable building is City Hall. WebXR controls have been exercised with an emulator. Performance on a physical Quest 3S remains unverified.
