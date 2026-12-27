@@ -1,0 +1,236 @@
+import * as T from 'three'
+import { Batch } from './graphics.js'
+
+// Photographic UV coordinates are in pixels in the 1254 x 1254 atlas.
+// A section tapers the bodywork at the sill, shoulder and roof.
+export function exterior(type) {
+  const b = new Batch(),
+    rail = type === 'rail',
+    auto = type === 'auto'
+  const W = auto ? 0.912 : rail ? 1.432 : 1.2,
+    L = auto ? 4.54 : rail ? 12 : 9.55
+  const [left, right, bottom, top] = auto
+    ? [22, 696, 1123, 942]
+    : rail
+      ? [26, 819, 739, 557]
+      : [29, 793, 358, 151]
+  const front = auto ? [735, 970, 1120, 948] : rail ? [850, 1027, 738, 552] : [832, 1015, 352, 146]
+  const rear = auto ? [1005, 1238, 1119, 948] : rail ? [1057, 1235, 738, 552] : [1049, 1235, 351, 146]
+  const y0 = auto ? 0.144 : rail ? 0.735 : 0.244,
+    H = auto ? 1.496 : rail ? 3.45 : 2.84
+  const pos = (u) => L * (0.5 - (u - left) / (right - left)),
+    height = (v) => y0 + ((bottom - v) * (H - y0)) / (bottom - top)
+  function skin(a, c, d, e, uv) {
+    b.quad(a, c, d, e, 0xffffff, 9)
+    for (let i = 0; i < 8; i += 2) {
+      b.uv[b.uv.length - 8 + i] = uv[i] / 1254
+      b.uv[b.uv.length - 7 + i] = 1 - uv[i + 1] / 1254
+    }
+  }
+  function side(q, ring) {
+    const points = ring.map(([u, v, w = 1]) => [W * q * w, height(v), pos(u)])
+    if (q < 0) {
+      points.reverse()
+      ring = ring.slice().reverse()
+    }
+    skin(
+      ...points,
+      ring.flatMap((x) => x.slice(0, 2))
+    )
+  }
+  function strip(uv, z1, z2, y1, y2, w1, w2, v1, v2, back = false) {
+    let [l, r] = uv
+    if (back) [l, r] = [r, l]
+    const h = (r - l) * 0.5,
+      m = l + h
+    skin(
+      [-W * w1, y1, z1],
+      [W * w1, y1, z1],
+      [W * w2, y2, z2],
+      [-W * w2, y2, z2],
+      [m - h * w1, v1, m + h * w1, v1, m + h * w2, v2, m - h * w2, v2]
+    )
+  }
+  function tires(u, v, r, radius) {
+    const z = pos(u)
+    // Wheel and rim in one disk; recessed inner tire bridges the sidewall.
+    for (let q of [-1, 1]) {
+      const x = q * (W + 0.013),
+        cy = radius
+      let N = auto ? 10 : 12
+      for (let j = 0; j < N; j += 2) {
+        let arc = [j, j + 1, j + 2].map((k) => (2 * Math.PI * k) / N)
+        let pt = (a) => [x, cy + radius * Math.sin(a), z + radius * Math.cos(a)]
+        let tc = (a) => [u - r * Math.cos(a), v - r * Math.sin(a)]
+        skin([x, cy, z], ...arc.map(pt), [u, v, ...arc.flatMap(tc)])
+      }
+      b.quad(
+        [x, 0, z - radius * 0.55],
+        [x, 0, z + radius * 0.55],
+        [x - 0.27 * q, 0.035, z + radius * 0.55],
+        [x - 0.27 * q, 0.035, z - radius * 0.55],
+        0x13171a
+      )
+    }
+  }
+  if (auto) {
+    // Glazed roof follows the windscreen in five cross-sections.
+    const rings = [
+      [23, 1051, 0.895],
+      [70, 1033, 0.99],
+      [223, 1007, 1],
+      [338, 957, 0.824],
+      [410, 946, 0.784],
+      [491, 951, 0.801],
+      [552, 963, 0.856],
+      [629, 996, 0.973],
+      [687, 1005, 0.96],
+      [695, 1055, 0.916]
+    ]
+    for (let i = 0; i < rings.length - 1; i++) {
+      let a = rings[i],
+        d = rings[i + 1]
+      for (let q of [-1, 1]) {
+        let u = a[0],
+          v = d[0],
+          wa = i === 0 ? 0.895 : i === 8 ? 0.96 : 1,
+          wd = i === 8 ? 0.916 : i === 7 ? 0.96 : 1
+        let c = [u, Math.max(1015, a[1]), wa],
+          e = [v, Math.max(1015, d[1]), wd]
+        side(q, [[u, bottom, wa * 0.97], [v, bottom, wd * 0.97], e, c])
+        if (a[1] < 1015 || d[1] < 1015) side(q, [c, e, d, a])
+      }
+      let rearward = i >= 5,
+        tex = rearward ? rear : front
+      let vs = [1041, 1023, 1004, 960, 950, 947, 957, 996, 1019, 1054]
+      if (i === 3 || i === 4 || i === 5) {
+        b.quad(
+          [-W * a[2], height(a[1]), pos(a[0])],
+          [W * a[2], height(a[1]), pos(a[0])],
+          [W * d[2], height(d[1]), pos(d[0])],
+          [-W * d[2], height(d[1]), pos(d[0])],
+          0xf5f7fa
+        )
+      } else
+        strip(tex, pos(a[0]), pos(d[0]), height(a[1]), height(d[1]), a[2], d[2], vs[i], vs[i + 1], rearward)
+    }
+    strip(front, pos(23), pos(23), y0, height(1051), 0.87, 0.895, 1119, 1041)
+    strip(rear, pos(695), pos(695), y0, height(1055), 0.887, 0.916, 1117, 1054, true)
+    for (let q of [-1, 1]) b.box(q * 0.941, 0.967, 0.656, 0.185, 0.088, 0.112, 0xf2f6fc)
+    tires(155, 1101, 50, 0.337)
+    tires(556, 1101, 50, 0.337)
+  } else {
+    let bevel = rail ? 0.163 : 0.112,
+      y1 = H - bevel
+    const rings = [
+      [left, 0.92],
+      [left + 12, 1],
+      [right - 9, 1],
+      [right, 0.93]
+    ]
+    for (let i = 0; i < 3; i++) {
+      const [u, wa] = rings[i],
+        [v, wd] = rings[i + 1]
+      for (let q of [-1, 1]) {
+        side(q, [
+          [u, bottom, wa],
+          [v, bottom, wd],
+          [v, top + 10, wd],
+          [u, top + 10, wa]
+        ])
+        side(q, [
+          [u, top + 10, wa],
+          [v, top + 10, wd],
+          [v, top + 3, wd * 0.927],
+          [u, top + 3, wa * 0.927]
+        ])
+      }
+      b.quad(
+        [-W * wa * 0.927, height(top + 3), pos(u)],
+        [W * wa * 0.927, height(top + 3), pos(u)],
+        [W * wd * 0.927, height(top + 3), pos(v)],
+        [-W * wd * 0.927, height(top + 3), pos(v)],
+        0xdfe1de
+      )
+    }
+    for (let q of [-1, 1]) {
+      const uv = q > 0 ? front : rear,
+        w = q > 0 ? 0.92 : 0.93
+      strip(uv, q * L * 0.5, q * L * 0.5, y0, height(top + 10), w, w, uv[2], uv[3] + 10, q < 0)
+      strip(
+        uv,
+        q * L * 0.5,
+        q * L * 0.5,
+        height(top + 10),
+        height(top + 3),
+        w,
+        w * 0.927,
+        uv[3] + 10,
+        uv[3] + 4,
+        q < 0
+      )
+    }
+    // Air conditioner, louvres and traction gear read well from above.
+    b.box(0, H - 0.062, 0, 1.58, 0.235, 3.18, 0xc1c8c9)
+    for (let q of [-1, 1]) {
+      b.floor(0, H + 0.181, 0.71 * q, 1.27, 1.13, 0x788593)
+      for (let i = -2; i <= 2; i++) b.floor(0, H + 0.188, 0.71 * q + 0.2 * i, 1.27, 0.055, 0xc2cccc)
+      b.box(0, H - 0.052, q * L * 0.35, 1.24, 0.088, 0.44, 0xd4d9da)
+      if (!rail) {
+        b.box(q * 1.255, 2.43, L * 0.5, 0.26, 0.048, 0.055, 0x242931)
+        b.box(q * 1.354, 2.09, L * 0.5, 0.108, 0.352, 0.106, 0x242832)
+      }
+    }
+    if (rail) {
+      for (let q of [-1, 1])
+        side(q, [
+          [57, 780, 0.866],
+          [807, 780, 0.866],
+          [807, 741, 0.866],
+          [57, 741, 0.866]
+        ])
+      for (let q of [-1, 1]) {
+        b.box(0, 0.136, q * L * 0.328, 2.17, 0.609, 2.44, 0x282a30)
+        b.box(0, 0.32, q * L * 0.5, 0.56, 0.294, 0.213, 0x43505b)
+        b.box(0, 0.183, q * (L * 0.5 - 0.29), 2.39, 0.557, 0.58, 0x65717e)
+      }
+    } else {
+      tires(203, 341, 40, 0.499)
+      tires(596, 341, 40, 0.499)
+    }
+  }
+  b.floor(0, 0.008, 0, W * 1.887, L * 0.985, 0x292c30)
+  return b
+}
+export function bodyPaint(atlas, U) {
+  return new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { atlas: { value: atlas }, sunset: U.sunset, eye: U.eye, fog: U.fog },
+    vertexShader: `
+ attribute vec4 tint;
+ uniform vec3 eye;uniform float sunset,fog;
+ varying vec2 coord; varying vec4 color; varying vec3 varnish;
+ void main(){
+  vec4 p=instanceMatrix*vec4(position,1.);
+  vec3 dir=p.xyz-eye;
+  float dist=length(dir);
+  dir/=max(.1,dist);
+  vec3 n=normalize(mat3(instanceMatrix)*normal);
+  float shade=.86+.13*max(n.y,0.)+.075*dot(n,vec3(.7,.2,.6));
+  float edge=1.-abs(dot(n,dir));
+  color=vec4(tint.rgb*shade*mix(vec3(1.),vec3(1.,.81,.69),sunset)*instanceColor,tint.a);
+  varnish=vec3(.095*edge*edge*smoothstep(.3,1.,position.y)*(1.-.66*sunset),1.-exp(-dist*dist*fog*fog),sunset);
+  coord=uv;
+  gl_Position=projectionMatrix*modelViewMatrix*p;
+ }`,
+    fragmentShader: `
+ varying vec2 coord;varying vec4 color;varying vec3 varnish;
+ uniform sampler2D atlas;
+ void main(){
+  vec3 base=color.rgb;
+  if(color.a>8.)base*=texture2D(atlas,coord).rgb;
+  vec3 haze=mix(vec3(.77,.865,.925),vec3(.96,.65,.5),varnish.z);
+  gl_FragColor=vec4(mix(base+varnish.x*vec3(.69,.84,1.),haze,varnish.y),1.);
+ }`
+  })
+}

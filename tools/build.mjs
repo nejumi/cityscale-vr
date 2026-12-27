@@ -1,0 +1,27 @@
+import { build } from 'esbuild'
+import { readFileSync as read, writeFileSync as write, readdirSync, mkdirSync } from 'node:fs'
+let files = {}
+for (let f of readdirSync('assets').filter((f) => !f.startsWith('.'))) {
+  let [k, t] = f.split('.'),
+    mime = t === 'mp3' ? 'audio/mpeg' : t === 'woff2' ? 'font/woff2' : 'image/' + (t === 'jpg' ? 'jpeg' : t)
+  files[k] = 'data:' + mime + ';base64,' + read('assets/' + f).toString('base64')
+}
+let font = files.jp
+delete files.jp
+let script = (
+  await build({
+    entryPoints: ['src/main.js'],
+    minify: true,
+    write: false,
+    format: 'iife',
+    bundle: true,
+    target: 'es2022'
+  })
+).outputFiles[0].text
+let data = read('index.html', 'utf8')
+  .replace('/*CSS*/', () => read('style.css', 'utf8').replace('JPURL', font))
+  .replace('/*FILES*/', () => 'window.files=' + JSON.stringify(files))
+  .replace('/*JS*/', () => script.replace(/<\/script/gi, '<\\/script'))
+  .replace('CREDITS', () => read('credits.txt', 'utf8').replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
+mkdirSync('dist', { recursive: true })
+write('dist/Cityscale-VR.html', data)

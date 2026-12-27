@@ -1,0 +1,67 @@
+<p align="center"><strong>English</strong>　·　<a href="README.ja.md">日本語</a></p>
+
+# Cityscale VR
+
+**Build a city. Step inside.**
+
+Plan a waterfront district from above, then take the train through it. Cityscale VR is a city management game for desktop browsers and WebXR. Start with the fictional Japanese port of Shiomi or give a new city a name of your own.
+
+![Aerial view of the harbor, elevated railway, observation wheel and downtown towers](docs/images/day.jpg)
+
+## From the city map to the mayor’s desk
+
+| Plan a neighborhood | Test a policy |
+| --- | --- |
+| ![City map and construction tools](docs/images/en-city-ui.jpg) | ![The mayor’s office overlooking a park](docs/images/en-office.jpg) |
+| **2,311 lots** with 2,105 open at the start. Lay roads, zone land and keep homes and businesses connected to power, water and jobs. | Walk into City Hall. Compare the next 12 months under different tax rates, fares and service frequencies before signing a proposal. |
+| **Drive the streets** | **Ride the Sea Breeze Line** |
+| ![Dashboard with a moving road map and mirrors](docs/images/en-car.jpg) | ![View from a commuter train approaching Harbor Park](docs/images/en-train.jpg) |
+| Take the wheel, follow the live map, park and continue on foot. | Connect two stations on a straight road. Board a train and request a stop as the next neighborhood comes into view. |
+
+A **viewpoint** remembers what the neighborhood was like. Save one near a busy road, add a park or a station, then return to the same spot to compare congestion, jobs, land value and livability.
+
+## Play on a computer
+
+Use Node.js 22.12+ and npm. Run these commands in the repository root.
+
+```sh
+npm ci
+npm test
+npm run build
+```
+
+Open **`dist/Cityscale-VR.html`** in Chrome. The file contains the game, textures, fonts and ambient sound. You can play locally without a server.
+
+Choose **English** or **日本語** at the top right, including on the VR panel. This preference stays in the browser. Changing it preserves the city name and finances.
+
+| Action | Desktop | Quest controllers |
+| --- | --- | --- |
+| Pan and rotate | Drag or WASD, right-drag, scroll to zoom | Left stick to move, right stick to turn and scale |
+| Build or inspect | Select a tool, then a lot | Point and press right trigger |
+| Walk | V or **Explore** | A for City Hall or left trigger over a lot |
+| Ride or drive | R for rail, C for car, F to exit | **Explore** tab, A to exit |
+| Drive | W / S, A / D, Space to brake | Triggers for pedals, left stick to steer |
+| Manage | B for budget, E in the office | **Manage** tab |
+| Pause or resume | Space outside a vehicle | Y |
+| Return to the map | V or Esc | B |
+
+## Send a build to Meta Quest
+
+1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
+2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
+3. Open `dist/Cityscale-VR-Quest-Send.html` locally in Chrome. Enter the 10-digit code within five minutes.
+4. Choose **Save and play** on Quest, then **VR**. Open **Manage** to see the frame rate or switch to light mode.
+
+The hosted receiver accepts only the matching build. For a modified game, configure your own HTTPS receiver address in [the build script](tools/quest/build.mjs) before building, then serve only `receiver/index.html` at that address. Keep the sender local. WebRTC carries the game between devices. PeerJS and Google STUN help establish the connection and receive network information such as IP addresses.
+
+**Saves are per browser.** Transferring the game does not copy your city. The city menu has three manual slots in addition to autosave. Clearing site data removes local saves.
+
+## Project notes
+
+![The waterfront at sunset](docs/images/gold.jpg)
+
+- [Simulation](src/sim.js) covers demand, employment, commutes, supply, pollution, seasonal tourism, municipal borrowing and policy forecasts.
+- [Rendering](src/graphics.js) and [city models](src/models.js) use district batches, simpler distant buildings, instanced traffic and cached shadows. [Vehicle models](docs/vehicles.jpg) share a texture atlas.
+- [Testing and asset credits](docs/development.md) include browser checks, a dense-city stress test, translation notes and third-party notices.
+
+The simulation groups residents by lot. Trains run between adjacent stations on straight lines. Buses are visible and carry commuters in the simulation. Rideable vehicles are cars and trains. The enterable building is City Hall. WebXR controls have been exercised with an emulator. Performance on a physical Quest 3S remains unverified.

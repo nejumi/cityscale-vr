@@ -1,0 +1,396 @@
+import { lang } from './locale.js'
+import * as T from 'three'
+const V = T.Vector3
+export async function graphics(renderer) {
+  const U = {},
+    set = (k, v) => (U[k] = { value: v })
+  const loader = new T.TextureLoader()
+  await Promise.all(
+    [
+      'day',
+      'dawn',
+      'fleet',
+      'oak',
+      'tile',
+      'tree',
+      'facade',
+      'storefront',
+      'houses',
+      'street',
+      'stone',
+      'grass'
+    ].map(async (k) => {
+      let tx = await loader.loadAsync(window.files[k])
+      tx.wrapS = tx.wrapT = T.RepeatWrapping
+      tx.anisotropy = k === 'tree' ? 1 : 4
+      set(k, tx)
+    })
+  )
+  let can = document.createElement('canvas')
+  can.width = 1024
+  can.height = 1024
+  let ctx = can.getContext('2d')
+  function paint(name) {
+    let root = name.replace(/市$/, '') || name
+    const base = Array.from(root).join(' ')
+    const signText =
+      lang === 'ja'
+        ? [
+            base + ' 市 役 所',
+            base + ' 総 合 病 院',
+            '市 立 小 学 校',
+            base + ' 中 央',
+            'み な と 公 園',
+            '西 工 業 団 地',
+            '汐 風 線',
+            base + ' バ ス',
+            '汐 風 信 金',
+            base + ' 書 店',
+            'シーサイド薬局',
+            'みなと不動産',
+            root + '中央通り',
+            '駅 前 広 場',
+            base + ' 工 業',
+            'B A Y   H O T E L'
+          ]
+        : [
+            root + ' City Hall',
+            root + ' General Hospital',
+            'Public School',
+            root + ' Central',
+            'Harbor Park',
+            'West Industrial',
+            'Sea Breeze Line',
+            root + ' Transit',
+            'Seabreeze Bank',
+            root + ' Books',
+            'Seaside Pharmacy',
+            'Harbor Realty',
+            root + ' Main St',
+            'Station Plaza',
+            root + ' Industries',
+            'B A Y   H O T E L'
+          ]
+    signText.forEach((s, i) => {
+      let x = (i % 2) * 512,
+        y = Math.floor(i / 2) * 128
+      ctx.fillStyle = [
+        '#214459',
+        '#248c98',
+        '#714c42',
+        '#105568',
+        '#105568',
+        '#105568',
+        '#105568',
+        '#e9b247',
+        '#325694',
+        '#b35737',
+        '#5b9062',
+        '#294d70',
+        '#27779a',
+        '#26769f',
+        '#5c6469',
+        '#203e52'
+      ][i]
+      ctx.fillRect(x, y, 512, 128)
+      ctx.fillStyle = '#fffcf2'
+      ctx.font = 'bold 58px JP, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(s, x + 256, y + 65, 485)
+    })
+  }
+  let signs = new T.CanvasTexture(can)
+  signs.anisotropy = 4
+  set('signs', signs)
+  signs.paint = (name) => {
+    paint(name)
+    signs.needsUpdate = true
+  }
+  set('civic', new T.Vector2(24, 48))
+  set('time', 0)
+  set('sunset', 0)
+  set('eye', new V())
+  set('fog', 0.00125)
+  set('cut', 0)
+  const shadowSize = /Quest|Android/.test(navigator.userAgent) ? 2048 : 4096
+  const rt = new T.WebGLRenderTarget(shadowSize, shadowSize)
+  rt.depthTexture = new T.DepthTexture(shadowSize, shadowSize, T.UnsignedIntType)
+  rt.depthTexture.compareFunction = T.LessEqualCompare
+  rt.depthTexture.minFilter = rt.depthTexture.magFilter = T.LinearFilter
+  set('depth', rt.depthTexture)
+  set('px', 1 / shadowSize)
+  const light = new T.OrthographicCamera(-390, 390, 390, -390, 1, 2000)
+  light.position.set(400, 730, 300)
+  light.lookAt(-35, 0, 0)
+  light.updateMatrixWorld()
+  set('sun', new V(435, 730, 300).normalize())
+  set('lightVP', new T.Matrix4().multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse))
+  const vert = `
+ attribute vec4 tint;
+ varying vec4 hue;
+ varying vec3 p,n;
+ varying vec2 v;
+ void main(){
+   n=normal;v=uv;p=position;hue=tint;
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+ }`
+  const skyFn = `
+ uniform sampler2D day,dawn;
+ uniform float sunset,time,fog;
+ uniform vec3 eye;
+ vec3 haze(){return mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset);}
+ vec3 sky(vec3 d){
+   vec2 uv=vec2(atan(d.x,d.z)*.159155+.47,clamp(asin(clamp(d.y,0.,1.))*.63662,.001,.999));
+   vec3 s=mix(texture2D(day,uv).rgb,texture2D(dawn,uv).rgb,sunset);
+   return mix(haze(),s,smoothstep(-.08,.25,d.y));
+ }`
+  const mat = new T.ShaderMaterial({
+    uniforms: U,
+    side: T.DoubleSide,
+    vertexShader: vert,
+    fragmentShader:
+      skyFn +
+      `
+ precision highp sampler2DShadow;
+ uniform sampler2D oak,tile,facade,tree,storefront,houses,street,stone,grass,signs;
+ uniform sampler2DShadow depth;
+ uniform vec3 sun;uniform vec2 civic;
+ uniform mat4 lightVP;
+ uniform float px;
+ varying vec4 hue;varying vec3 p,n; varying vec2 v;
+ vec4 atlas(sampler2D tex,float k,vec2 dim,vec2 uv){
+   vec2 cell=vec2(mod(k,dim.x),dim.y-1.-floor(k/dim.x));
+   vec2 tc=(cell+.006+.988*fract(uv))/dim;
+   return textureGrad(tex,tc,dFdx(uv)/dim,dFdy(uv)/dim);
+ }
+ float sh(vec3 pos){
+   vec3 q=(lightVP*vec4(pos,1.)).xyz*.5+.5;
+   if(abs(q.x-.5)>.498||abs(q.y-.5)>.498)return 1.;
+   q.z-=.00026;
+   if(length(pos-eye)>225.) return texture(depth,q);vec3 e=vec3(px*.6,px*.6,0.);
+   return .25*(texture(depth,q+e)+texture(depth,q-e)+texture(depth,q+vec3(e.x,-e.y,0.))+texture(depth,q+vec3(-e.x,e.y,0.)));
+ }
+ void main(){
+  float k=floor(hue.a+.5);
+  vec3 d=p-eye;float dist=length(d);d/=max(.0001,dist);
+  vec3 base=hue.rgb;
+  if(k==6.)base*=texture2D(oak,v).rgb*1.3;
+  if(k==7.)base*=texture2D(tile,v).rgb*1.43;
+  if(k==1.)base*=texture2D(street,v).rgb*1.04;
+  if(k==2.)base*=texture2D(stone,v).rgb*1.9;
+  if(k==3.)base*=texture2D(grass,v).rgb*1.41;
+  if(k==4.){
+    vec4 leaf=texture2D(tree,v); if(leaf.a<.49)discard;base*=leaf.rgb;
+  }
+  if(k>=10.&&k<20.)base*=atlas(facade,k-10.,vec2(2.),v).rgb;
+  if(k>=20.&&k<30.)base*=atlas(houses,k-20.,vec2(2.),v).rgb;
+  if(k>=30.&&k<40.)base*=atlas(storefront,k-30.,vec2(2.,4.),v).rgb;
+  if(k>=40.)base*=atlas(signs,k-40.,vec2(2.,8.),v).rgb;
+  float lit=k==4.?.75:max(dot(sun,n),0.);
+  float vis=lit>.01?sh(p+n*.16):0.;
+  vec3 ambient=mix(vec3(.565,.636,.74),vec3(.47,.49,.61),sunset);
+  vec3 beam=mix(vec3(.653,.577,.44),vec3(.68,.39,.2),sunset);
+  vec3 color=base*(ambient+beam*lit*vis);
+  if(k>=10.&&k<14.){
+    float g=(k==10.?1.:.33)*smoothstep(.05,.2,base.b-base.r+.085);
+    vec3 ref=reflect(d,n);
+    color=mix(color,sky(ref)*vec3(.73,.91,1.),g*(.09+.38*pow(1.-abs(dot(n,d)),3.))*smoothstep(0.,30.,p.y));
+    vec2 id=floor(v*vec2(7.,4.))+floor(p.xz*.07);
+    float lamp=step(.67,fract(sin(dot(id,vec2(41.1,19.13)))*542.22));
+    color+=vec3(.69,.42,.13)*lamp*g*sunset;
+  }
+  if(k>=30.)color=mix(color,base*vec3(1.15,1.05,.93),.28+.48*sunset);
+  if(k==5.)color=base*(1.+.4*sunset);
+  if(k==4.&&abs(dot(d,n))<.22)discard;
+  if(k>=10.&&k<30.)color*=.82+.18*smoothstep(0.,12.,p.y);
+  vec3 o=vec3(p.x-civic.x,p.y,p.z-civic.y);
+  if(abs(o.x)<9.31&&abs(o.z)<8.91&&o.y<4.2){
+   vec2 spot=mod(o.xz+vec2(3.,.5),vec2(6.,3.))-vec2(3.,1.5);
+   float light=exp(-dot(spot,spot)*.4)*.18;
+   float edge=1.-smoothstep(0.,.69,min(9.36-abs(o.x),9.-abs(o.z)));
+   float chair=length(max(abs(o.xz-vec2(.5,-5.1))-vec2(1.96,.8),0.));
+   float reception=length(max(abs(o.xz-vec2(.36,1.58))-vec2(3.25,.64),0.));
+   float ao=1.-.44*(1.-smoothstep(.0,.7,min(chair,reception)))*(1.-smoothstep(.08,.28,o.y));
+   ao*=1.-.3*edge*(1.-smoothstep(.06,1.2,o.y));
+   float windowGlow=pow(max(0.,-o.z/9.),2.)*.38;
+   color=base*(vec3(.75,.693,.59)+vec3(1.,.81,.58)*light+vec3(.76,.92,1.)*windowGlow)*ao;
+   if(k==5.)color=base*1.29;
+   if(o.y>4.05)color+=vec3(.32,.26,.2)*light*3.;
+   if(o.y<.15)color*=.9+.12*texture2D(stone,p.xz*.28).r;
+   if(k==0.)color*=.87+.14*n.y+.06*n.x-.06*n.z;
+  }
+  float f=1.-exp(-pow(dist*fog,1.85));
+  gl_FragColor=vec4(mix(color,haze(),f),1.);
+ }`
+  })
+  const shade = new T.ShaderMaterial({
+    uniforms: { tree: U.tree },
+    side: T.DoubleSide,
+    vertexShader: vert,
+    colorWrite: false,
+    fragmentShader: `
+ uniform sampler2D tree; varying vec4 hue; varying vec2 v;
+ void main(){if(hue.a==4.&&texture2D(tree,v).a<.5)discard;gl_FragColor=vec4(1.);}`
+  })
+  function bake(city, x = -35, z = 0) {
+    light.position.set(x + 435, 730, z + 300)
+    light.lookAt(x, 0, z)
+    light.updateMatrixWorld()
+    U.lightVP.value.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse)
+    const save = renderer.getRenderTarget(),
+      xr = renderer.xr.enabled
+    renderer.xr.enabled = false
+    city.overrideMaterial = shade
+    renderer.setRenderTarget(rt)
+    renderer.clear()
+    renderer.render(city, light)
+    city.overrideMaterial = null
+    renderer.setRenderTarget(save)
+    renderer.xr.enabled = xr
+  }
+  const dome = new T.Mesh(
+    new T.SphereGeometry(2050, 40, 24),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      uniforms: U,
+      depthWrite: false,
+      vertexShader: `
+  varying vec3 dir;
+  void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.999999;}`,
+      fragmentShader: skyFn + `varying vec3 dir;void main(){gl_FragColor=vec4(sky(normalize(dir)),1.);}`
+    })
+  )
+  dome.frustumCulled = false
+  dome.renderOrder = 20
+  const water = new T.Mesh(
+    new T.PlaneGeometry(4300, 4300).rotateX(-Math.PI / 2).translate(0, -1.25, 0),
+    new T.ShaderMaterial({
+      uniforms: U,
+      vertexShader: `
+ varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:
+        skyFn +
+        `
+ varying vec3 p;
+ uniform sampler2D street;
+ void main(){
+ vec3 r=p-eye;float dist=length(r);r=normalize(r);vec2 uv=p.xz*vec2(.006,.03);
+ vec2 a=texture2D(street,uv+time*.006).rg-.36;
+ vec2 b=texture2D(street,uv.yx*2.-time*.009).gr-.36;
+ vec3 n=normalize(vec3(a.x+b.x,1.,a.y+b.y));
+ vec3 ref=reflect(r,n);
+ float f=pow(max(0.,1.+r.y),3.);
+ vec3 c=mix(mix(vec3(.035,.345,.426),vec3(.145,.265,.35),sunset),sky(ref),.15+f*.68);
+ c+=.02*sin(.2*p.z+.37*p.x+a.x*2.+time*.5)*vec3(.14,.45,.7);
+ c+=vec3(1.,.84,.63)*pow(max(0.,dot(ref,normalize(vec3(.58,.72,.36)))),200.)*.8;
+ gl_FragColor=vec4(mix(c,haze(),smoothstep(450.,1460.,dist)),1.);
+ }`
+    })
+  )
+  water.renderOrder = 15
+  return { mat, bake, dome, water, U }
+}
+const white = 0xffffff
+// Batch the static city into indexed surfaces, with material region stored per vertex.
+export class Batch {
+  constructor() {
+    this.pos = []
+    this.colors = []
+    this.norm = []
+    this.uv = []
+    this.index = []
+    this.x = 0
+    this.z = 0
+  }
+  move(x, z) {
+    this.x = x
+    this.z = z
+  }
+  quad(a, b, c, d, col = white, k = 0, u = 1, v = 1) {
+    let start = this.pos.length / 3
+    const m = new V()
+      .fromArray(b)
+      .sub(new V().fromArray(a))
+      .cross(new V().fromArray(c).sub(new V().fromArray(a)))
+      .normalize()
+    for (let j of [a, b, c, d]) {
+      this.pos.push(j[0] + this.x, j[1], j[2] + this.z)
+      this.norm.push(m.x, m.y, m.z)
+      this.colors.push((col >> 16) / 255, ((col >> 8) & 255) / 255, (col & 255) / 255, k)
+    }
+    this.uv.push(0, 0, u, 0, u, v, 0, v)
+    this.index.push(start, start + 1, start + 2, start, start + 2, start + 3)
+  }
+  floor(x, y, z, w, d, col, k = 0, scale = 5) {
+    let l = x - w / 2,
+      r = x + w / 2,
+      t = z - d / 2,
+      b = z + d / 2
+    this.quad([l, y, b], [r, y, b], [r, y, t], [l, y, t], col, k, w / scale, d / scale)
+  }
+  wall(x, y, z, w, h, angle, col, k = 0, u = 1, v = 1) {
+    let X = (Math.cos(angle) * w) / 2,
+      Z = (-Math.sin(angle) * w) / 2
+    this.quad(
+      [x - X, y, z - Z],
+      [x + X, y, z + Z],
+      [x + X, y + h, z + Z],
+      [x - X, y + h, z - Z],
+      col,
+      k,
+      u,
+      v
+    )
+  }
+  box(x, y, z, w, h, d, col, k = 0, u = 1, v = 1, top = col) {
+    if (h <= 0) return
+    this.wall(x, y, z + d / 2, w, h, 0, col, k, u, v)
+    this.wall(x + w / 2, y, z, d, h, Math.PI / 2, col, k, u, v)
+    this.wall(x, y, z - d / 2, w, h, Math.PI, col, k, u, v)
+    this.wall(x - w / 2, y, z, d, h, -Math.PI / 2, col, k, u, v)
+    this.floor(x, y + h, z, w, d, top)
+    if (y > 0.2)
+      this.quad(
+        [x - w / 2, y, z - d / 2],
+        [x + w / 2, y, z - d / 2],
+        [x + w / 2, y, z + d / 2],
+        [x - w / 2, y, z + d / 2],
+        col
+      )
+  }
+  beam(a, b, r, col, sides = 5, rt = r) {
+    let A = new V(...a),
+      B = new V(...b),
+      dir = B.clone().sub(A).normalize()
+    let n = new V(0, 1, 0)
+    if (Math.abs(dir.y) > 0.96) n.set(1, 0, 0)
+    n.cross(dir).normalize()
+    let l = A.clone().addScaledVector(n, r),
+      t = B.clone().addScaledVector(n, rt)
+    for (let j = 1; j <= sides; j++) {
+      n.applyAxisAngle(dir, (2 * Math.PI) / sides)
+      let L = A.clone().addScaledVector(n, r),
+        T = B.clone().addScaledVector(n, rt)
+      this.quad(l.toArray(), L.toArray(), T.toArray(), t.toArray(), col)
+      if (r > 0.75) this.quad(t.toArray(), T.toArray(), B.toArray(), B.toArray(), col)
+      l = L
+      t = T
+    }
+  }
+  geo() {
+    let g = new T.BufferGeometry()
+    for (let [name, array, n] of [
+      ['position', this.pos, 3],
+      ['uv', this.uv, 2],
+      ['normal', this.norm, 3],
+      ['tint', this.colors, 4]
+    ])
+      g.setAttribute(name, new T.Float32BufferAttribute(array, n))
+    g.setIndex(this.index)
+    return g
+  }
+  mesh(mat) {
+    return new T.Mesh(this.geo(), mat)
+  }
+}

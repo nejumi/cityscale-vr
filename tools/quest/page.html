@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#061322">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>{{title}}</title>
+<style>{{styles}}</style></head>
+<body class="{{side}}">
+<main>
+<header><span><svg width="39" height="30" viewBox="0 0 50 32"><path d="M6 23V13l9-4v14m3 0V4l10-3v23m3 0V12l8 4v8M3 26Q13 22 22 26T44 26V29Q33 33 22 29T3 29Z" fill="currentColor"/></svg>CITYSCALE VR <b>LINK</b></span><button id="language" type="button">English</button></header>
+<svg id="headset" viewBox="0 0 340 158" aria-hidden="true">
+<defs>
+  <linearGradient id="shell" x1=".1" y1=".1" x2=".8" y2="1">
+    <stop stop-color="white"/><stop offset=".45" stop-color="#dbf2ff"/><stop offset=".86" stop-color="#88b0ce"/><stop offset="1" stop-color="#497297"/>
+  </linearGradient>
+  <linearGradient id="glass" x2=".2" y2="1">
+    <stop stop-color="#1c435a"/><stop offset="1" stop-color="#061021"/>
+  </linearGradient>
+  <radialGradient id="lens"><stop stop-color="#84edff"/><stop offset=".5" stop-color="#1769a1"/><stop offset=".75" stop-color="#05112a"/><stop offset="1" stop-color="#3278a0"/></radialGradient>
+  <g id="eye"><rect x="-9" y="-18" width="18" height="36" rx="9" fill="url(#glass)" stroke="#5888ae"/><circle cy="-7" r="5.2" fill="url(#lens)"/><circle cy="8" r="4" fill="#020c20" stroke="#39566e"/></g>
+  <path id="star" d="M0-10 2-2 10 0 2 2 0 10-2 2-10 0-2-2Z"/>
+</defs>
+<circle cx="231" cy="57" r="36" fill="#ffcf9b"/>
+<path d="M0 132V111H13V89H31V109H42V74H55V96H74V78H103V102H125V60H177V105H215V84H237V122H272V83H281V107H298V69H316V91H328V122H340V138H0Z" fill="#678ca4"/>
+<path d="M17 94h9v5h-9zm286-17h7v4h-7zm0 8h7v4h-7zm-257-5h4v23h-4z" fill="#f5f6f5"/>
+<g stroke="#b2cdda" opacity=".8"><path d="M10 142H324M64 147H237M260 147H305M98 152H254"/></g>
+<g transform="rotate(-6 170 82)">
+<path d="M91 86V55C91 3 249 3 249 55V86" stroke="#79a2bc" stroke-width="13" fill="none"/>
+<path d="M157 26q13-7 26 0v33h-26z" fill="url(#shell)"/>
+<rect x="66" y="66" width="208" height="35" rx="11" fill="url(#shell)"/>
+<rect x="86" y="56" width="168" height="77" rx="34" fill="#091220" stroke="#486a87"/>
+<path d="M78 87Q78 48 112 45Q170 40 228 45Q262 48 262 87V98Q262 137 223 137H203C184 137 185 117 170 117S156 137 137 137H117Q78 137 78 98Z" fill="url(#shell)" stroke="#aee8ff"/>
+<path d="M85 90Q85 55 114 53Q170 48 226 53Q255 55 255 90V99Q255 127 222 127H208C191 127 189 108 170 108S149 127 132 127H118Q85 127 85 99Z" fill="url(#shell)" stroke="#87aec8"/>
+<use href="#eye" x="113" y="89"/><use href="#eye" x="227" y="89"/>
+<path d="M164 86h12" stroke="#12253b" stroke-width="5" stroke-linecap="round"/><circle cx="174" cy="86" r="2" fill="#3affd4"/>
+</g></svg>
+<section aria-live="polite">
+<h1 id="heading">準備しています</h1>
+<p id="note"></p>
+<output id="number" hidden></output>
+{{input}}
+<div id="bar" hidden><progress max="1"></progress><span></span></div>
+<button id="go" hidden></button>
+<button id="alt" hidden></button>
+</section>
+<footer>{{footer}}</footer>
+<details><summary>通信とライセンス</summary>
+<p>接続先を探すために PeerJS と Google STUN を使います。端末の IP アドレスなどの接続情報が相手や接続サービスに伝わります。ゲームは WebRTC で直接送ります。番号は家族だけで共有してください。</p><pre>{{license}}</pre></details>
+</main>
+{{payload}}
+<script>{{script}}</script>
+</body></html>

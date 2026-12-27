@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>Cityscale VR — Build a city. Step inside.</title><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><style>/*CSS*/</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="loader"><div><b>Cityscale <span>VR</span></b><div lang="en">Build a city. Step inside.</div><progress></progress><p>街を読み込んでいます</p></div></div>
+<div id="ui" hidden>
+ <div class="top flex">
+ <button id="brand" class="panel flex" title="市政メニュー"><svg viewBox="0 0 44 44" width="42" height="42" fill="none"><circle cx="33" cy="9" r="5" fill="#ffbd77"/><path d="M4 27V16l7-4v15m4-2V6l8-4v24m4 1v-9l7 2v9" fill="#5ee2cd"/><path d="M2 30Q9 25 19 30T40 30M5 36Q12 32 20 36T37 36" stroke="#8cfff1" stroke-width="2.5" stroke-linecap="round"/></svg><span><strong id="name"></strong><small>CITYSCALE VR</small></span><i data-i="Menu"></i></button>
+ <button class="panel flex" id="stats"></button>
+ <div class="panel flex" id="control"></div>
+ </div>
+ <div id="overview">
+ <div id="goal" class="panel"></div>
+ <div id="maptools" class="panel"></div>
+ <div id="legend" class="panel" hidden></div>
+ <div id="dock">
+  <div class="panel" id="clock"></div>
+  <div id="tools" class="panel flex"></div>
+  <button id="walk" class="panel flex"><i data-i="Footprints"></i>街を歩く</button>
+ </div>
+ <div id="tip" class="panel" hidden></div>
+ </div>
+ <div id="walking" hidden>
+ <div class="panel" id="spot"></div>
+ <div class="panel flex" id="feet"></div>
+ <div id="reticle"></div>
+ </div>
+ <div id="notice" hidden></div>
+ <aside class="panel" hidden></aside>
+ <div id="fade"></div>
+</div>
+<dialog id="namebox" class="panel"><form id="naming"><h2>市の名前を決める</h2>
+<label for="namefield">市名を10文字以内で入力してください</label>
+<input id="namefield" type="text" maxlength="10" required placeholder="例　朝凪市" autocomplete="off">
+<p id="namemessage">市役所の看板、中央駅、車のナビにも表示されます。</p>
+<div class="flex"><button type="button" id="never" class="pill">キャンセル</button><button type="submit" class="primary pill">名前を決める</button></div></form></dialog>
+<script>/*FILES*/</script>
+<script>/*JS*/</script>
+<template id="credits">CREDITS</template>
+</body></html>

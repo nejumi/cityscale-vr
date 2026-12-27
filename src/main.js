@@ -1,0 +1,1907 @@
+import { language } from './locale.js'
+import { refreshLabels } from './sim.js'
+import { tr, lang, cash, yen, otherLanguage } from './i18n.js'
+import {
+  interiors,
+  connections,
+  railTrip,
+  railStep,
+  carStep,
+  findCar,
+  station,
+  stationNames,
+  vehiclePose,
+  caption
+} from './vehicles.js'
+import * as T from 'three'
+import { graphics, Batch } from './graphics.js'
+import { surroundings, cityModel, life, fidelity } from './models.js'
+import {
+  limit,
+  L,
+  key,
+  land,
+  area,
+  migrate,
+  gate,
+  cityName,
+  rand,
+  types,
+  tools,
+  now,
+  goals,
+  forecast,
+  district,
+  create,
+  assess,
+  tick,
+  at,
+  quote,
+  build,
+  zoned,
+  cap
+} from './sim.js'
+import { icon } from './icons.js'
+import { xrControls } from './xr.js'
+const $ = (x) => document.querySelector(x),
+  game = $('#game'),
+  V = T.Vector3,
+  pi = Math.PI,
+  num = (n) => Math.round(n).toLocaleString('ja-JP'),
+  sign = (n) => (n > 0 ? '+' : '') + num(n),
+  pct = (n) => Math.round(n * 100) + '%',
+  format = (n) => cash(n || 0, true)
+const button = (id, ic, title) =>
+  '<button id="' +
+  id +
+  '" class="icon" title="' +
+  title +
+  '" aria-label="' +
+  title +
+  '">' +
+  icon(ic) +
+  '</button>'
+const row = (l, r) => '<div class="row"><span>' + l + '</span><b>' + r + '</b></div>'
+const pill = (act, title) => '<button class="wide" data-do="' + act + '">' + title + '</button>'
+const meter = (p, col = 'var(--mint)') =>
+  '<div class="meter"><div style="background:' + col + ';width:' + pct(limit(p)) + '"></div></div>'
+const badge = (txt, plus) => '<span class="' + (plus ? 'plus' : 'minus') + '">' + txt + '</span>'
+const toolIcons = [
+  'MousePointer2',
+  'Road',
+  'House',
+  'Building2',
+  'Factory',
+  'Trees',
+  'Zap',
+  'Droplet',
+  'School',
+  'Hospital',
+  'BusFront',
+  'TrainFront',
+  'ArrowUpFromLine',
+  'Pickaxe'
+]
+const layerLabels = () => [
+  tr('街並み'),
+  tr('土地利用'),
+  tr('道路混雑'),
+  tr('地価'),
+  tr('公害'),
+  tr('鉄道圏'),
+  tr('接続')
+]
+// Keep existing slots readable across the move to Cityscale VR.
+let layerNames = layerLabels()
+const saveKey = 'shiomi-v1-',
+  get = (k) => {
+    try {
+      let r = JSON.parse(localStorage.getItem(saveKey + k))
+      if (
+        r?.v === 1 &&
+        (r.map?.[gate] || r.map?.['-13,0']) &&
+        Object.values(r.map).some((a) => a.t === 'hall')
+      )
+        return migrate(r)
+    } catch {}
+  }
+let c = get('auto') || create(),
+  s = assess(c),
+  undo = [],
+  tool = 'look',
+  tab = '',
+  layer = 0,
+  sel = null,
+  hover = null,
+  speed = 1,
+  month = 0,
+  walk = false,
+  ride = -1,
+  sunset = false,
+  mute = false,
+  xr = false,
+  ptr = null,
+  hide = false,
+  t = 0,
+  elapsed = 0,
+  showTip = false,
+  snap = null,
+  desk = false
+let plan = null,
+  probable = null,
+  pausedSpeed = 0
+let renderer,
+  world,
+  built,
+  blocks,
+  vr,
+  fleet,
+  city,
+  dome,
+  light,
+  U,
+  wheel,
+  mat,
+  shadowBake,
+  highlight,
+  map,
+  grid,
+  hall,
+  signs = []
+const camera = new T.PerspectiveCamera(48, 1, 0.14, 2450),
+  scene = new T.Scene(),
+  rig = new T.Group()
+scene.add(rig)
+rig.add(camera)
+const ray = new T.Raycaster(),
+  ground = new T.Plane(new V(0, 1, 0), 0),
+  vec = new V()
+const fly = { x: 13, z: -13, dist: 362, yaw: -0.59, pitch: 0.502 }
+let view = { ...fly },
+  foot = { x: 0, z: 0, yaw: 0, pitch: 0 },
+  held = {}
+const audio = new Audio(window.files.city)
+audio.loop = true
+audio.volume = 0.3
+function sound() {
+  if (vehicle) {
+    let x = loops[vehicle.kind]
+    if (mute) x.pause()
+    else if (x.paused) x.play().catch(() => {})
+  }
+  if (mute) audio.pause()
+  else if (audio.paused) audio.play().catch(() => {})
+}
+let toastId
+function notify(msg) {
+  if (xr) {
+    vr.message(msg)
+    return
+  }
+  let e = $('#notice')
+  e.hidden = false
+  e.textContent = msg
+  clearTimeout(toastId)
+  toastId = setTimeout(() => (e.hidden = true), 2800)
+}
+function save(slot = 'auto') {
+  try {
+    localStorage.setItem(saveKey + slot, JSON.stringify(c))
+    return true
+  } catch {
+    notify(tr('保存できませんでした。ストレージを確認してください'))
+    return false
+  }
+}
+function planes() {
+  for (let o of signs) {
+    world.remove(o.mesh)
+    o.tex.dispose()
+    o.mesh.material.dispose()
+    o.mesh.geometry.dispose()
+  }
+  signs = []
+  function panel(x, y, z, w, h, angle, mode) {
+    let can = document.createElement('canvas')
+    can.width = 1024
+    can.height = Math.round((1024 * h) / w)
+    let tex = new T.CanvasTexture(can)
+    tex.colorSpace = T.SRGBColorSpace
+    tex.anisotropy = 4
+    let mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex }))
+    mesh.position.set(x + hall.x * L, y, z + hall.z * L)
+    mesh.rotation.y = angle
+    world.add(mesh)
+    signs.push({ mesh, can, tex, mode })
+  }
+  panel(0.08, 2.85, -0.42, 5.42, 2.34, 0, 'stats')
+  panel(-5.64, 3.69, -0.441, 3.4, 0.67, 0, 'door')
+  panel(5.72, 2.31, -0.79, 4.88, 2.42, pi, 'rail')
+  panel(-0.71, 1.49, -5.271, 0.89, 0.48, pi, 'desk')
+  panel(-0.71, 1.51, -5.187, 0.32, 0.12, 0, 'seal')
+  panel(0.54, 0.56, -4.4, 1.17, 0.226, 0, 'seal')
+  panel(-5.4, 2.08, 8.74, 3, 1.1, pi, 'exit')
+}
+let named = '',
+  newCity = false
+const prefix = () => c.name.replace(/市$/, '') || c.name
+function setTitle() {
+  if (named === c.name) return
+  named = c.name
+  stationNames(prefix())
+  U.signs.value.paint(named)
+  document.title = 'Cityscale VR — ' + named
+  $('#name').textContent = named
+  $('#name').style.fontSize = Array.from(named).length > 5 ? '14px' : '19px'
+}
+function localizePage() {
+  $('#brand').title = tr('市政メニュー')
+  $('#walk').lastChild.textContent = tr('街を歩く')
+  $('#naming h2').textContent = tr('市の名前を決める')
+  $('#naming label').textContent = tr('市名を10文字以内で入力してください')
+  $('#namefield').placeholder = tr('例　朝凪市')
+  $('#never').textContent = tr('キャンセル')
+  $('#naming [type=submit]').textContent = tr('名前を決める')
+  $('#loader p').textContent = tr('街を読み込んでいます')
+}
+function switchLanguage() {
+  language(lang === 'ja' ? 'en' : 'ja')
+  refreshLabels()
+  layerNames = layerLabels()
+  localizePage()
+  named = ''
+  $('#notice').hidden = true
+  s = assess(c)
+  readouts()
+  ui()
+  vr?.refresh()
+}
+function askName(isNew) {
+  newCity = isNew
+  held = {}
+  $('#namefield').value = isNew ? tr('潮見市') : c.name
+  $('#namemessage').textContent = tr('市役所の看板、中央駅、車のナビにも表示されます。')
+  $('#namebox').showModal()
+  $('#namefield').select()
+}
+function readouts() {
+  setTitle()
+  for (let { can, tex, mode } of signs) {
+    let g = can.getContext('2d'),
+      w = can.width,
+      h = can.height
+    const fill = (c, x, y, a, b) => {
+      g.fillStyle = c
+      g.fillRect(x, y, a, b)
+    }
+    fill('#153442', 0, 0, w, h)
+    fill('#55d8c6', 0, 0, w, 9)
+    function label(s, x, y, size, color = 'white') {
+      g.fillStyle = color
+      g.font = size + 'px ' + (lang === 'ja' ? 'JP, sans-serif' : 'Arial, JP, sans-serif')
+      g.fillText(s, x, y, g.textAlign === 'center' ? 976 : x === 46 ? (y === 82 ? 632 : 945) : 265)
+    }
+    if (mode === 'seal') {
+      g.textAlign = 'center'
+      label(c.name, 512, h * 0.65, h * 0.4, '#ffdf99')
+    } else if (mode === 'door' || mode === 'exit') {
+      g.textAlign = 'center'
+      label(
+        mode === 'door' ? tr('市 長 執 務 室') : prefix() + tr('市役所　正面玄関'),
+        512,
+        h * 0.52,
+        h * 0.38,
+        '#ffe1a5'
+      )
+      label(
+        mode === 'door' ? 'O F F I C E   O F   T H E   M A Y O R' : 'C I T Y   H A L L',
+        512,
+        h * 0.82,
+        h * 0.14
+      )
+    } else {
+      let rail = mode === 'rail',
+        finance = mode === 'desk'
+      label(
+        rail ? tr('汐風線　運行報告') : finance ? tr('市長決裁　月次予算') : c.name + tr('　市政だより'),
+        46,
+        82,
+        53
+      )
+      label(now(c.m), 723, 79, 37, '#98c4ca')
+      let items = rail
+        ? [
+            tr('鉄道通勤　') + num(s.riders) + tr('人'),
+            tr('運賃　') + c.fare + tr('円　　毎時 ') + c.freq + tr(' 本'),
+            tr('営業収支　') + format(s.fareIncome - s.railCost)
+          ]
+        : finance
+          ? [
+              tr('税収　') + cash(s.income - s.fareIncome),
+              tr('歳出　') + cash(s.expenses + s.debt),
+              tr('当月収支　') + format(s.netCash)
+            ]
+          : [
+              tr('人口　') + num(s.pop) + tr('人　　　満足度　') + s.happiness + '%',
+              tr('月間収支　') + format(s.netCash),
+              tr('次の目標　') + (goals[c.medal]?.[0] || tr('全目標達成'))
+            ]
+      items.forEach((v, i) =>
+        label(v, 46, 116 + (h - 130) * ((i + 0.7) / 3), i === 2 ? 38 : 46, i === 0 ? '#75e5cc' : '#e4f0ef')
+      )
+    }
+    tex.needsUpdate = true
+  }
+}
+let shadowX = Infinity,
+  shadowZ = 0,
+  eco = false,
+  fps = 0
+function detail(eye, lite) {
+  let x = walk ? eye.x : xr ? -world.position.x / world.scale.x : view.x,
+    z = walk ? eye.z : xr ? eye.z - 1.5 / world.scale.x : view.z
+  if (!walk && xr) {
+    let center = world.worldToLocal(new V(0.1, world.position.y, -1.52))
+    x = center.x
+    z = center.z
+  }
+  if (Math.hypot(shadowX - x, shadowZ - z) > 165) {
+    shadowX = x
+    shadowZ = z
+    fidelity(x, z, walk, lite, true, view.dist, xr && eco)
+    world.remove(city)
+    shadowBake(city, x, z)
+    world.add(city)
+  }
+  fidelity(x, z, walk, lite, false, view.dist, xr && eco)
+}
+function rebuild() {
+  let model = cityModel(c, s, mat, built)
+  built = model.mesh
+  blocks = model.blocks
+  city.add(built)
+  let a = Object.values(c.map).find((b) => b.t === 'hall')
+  if (hall !== a) {
+    hall = a
+    U.civic.value.set(a.x * L, a.z * L)
+    planes()
+  }
+  // World local coordinates also define the fixed solar shadow projection.
+  shadowX = Infinity
+  if (walk && ride === -1 && !valid(foot.x, foot.z)) enter('hall')
+}
+function refresh(rebuildCity = true, recalc = true) {
+  if (recalc) s = assess(c)
+  if (rebuildCity) rebuild()
+  fleet.setup(c, s)
+  layers()
+  readouts()
+  ui()
+  vr?.refresh()
+  save()
+}
+function layers() {
+  if (map) {
+    world.remove(map)
+    map.geometry.dispose()
+    map.material.dispose()
+    map = null
+  }
+  grid.visible = !walk && (tool !== 'look' || layer !== 0)
+  if (layer === 0 || walk) return
+  let b = new Batch()
+  for (let [k, a] of Object.entries(c.map)) {
+    let m = s.info[k],
+      color
+    if (layer === 1) color = new T.Color(types[a.station ? 'rail' : a.t][3])
+    else if (layer === 6) color = new T.Color(m.ok ? 0x47e6bb : 0xfd694c)
+    else {
+      if (layer === 2 && a.t !== 'road') continue
+      let v = layer === 2 ? m.cong : layer === 3 ? limit(m.value / 67) : layer === 4 ? m.pollution : m.rail
+      color = new T.Color(layer === 3 || layer === 5 ? 0x486fb0 : 0x36e4a4).lerp(
+        new T.Color(layer === 3 || layer === 5 ? 0xffdb65 : 0xfe4124),
+        v
+      )
+    }
+    let h = Math.max(0.24, ...(blocks.get(k) || []).map((b) => b.h + 0.4))
+    b.floor(a.x * L, h, a.z * L, 22, 22, color.getHex())
+  }
+  let g = b.geo(),
+    A = g.attributes.tint,
+    cols = []
+  for (let i = 0; i < A.count; i++) {
+    let p = new T.Color(A.getX(i), A.getY(i), A.getZ(i)).convertSRGBToLinear()
+    cols.push(p.r, p.g, p.b)
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
+  map = new T.Mesh(
+    g,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.77,
+      depthWrite: false,
+      depthTest: false,
+      side: T.DoubleSide
+    })
+  )
+  map.renderOrder = 45
+  world.add(map)
+}
+function groundHit(rc, roof = false) {
+  let p = rc.ray.intersectPlane(ground, vec)
+  if (!p) return null
+  let x = p.x,
+    z = p.z
+  if (roof) {
+    let found = rc
+      .intersectObjects(
+        built.children.filter((m) => m.visible),
+        false
+      )
+      .find((a) => a.point.y > 0.08)
+    if (found) {
+      x = found.point.x
+      z = found.point.z
+    }
+  }
+  return { x: Math.round(x / L), z: Math.round(z / L), wx: x, wz: z }
+}
+function point(e, roof = false) {
+  ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, camera)
+  return groundHit(ray, roof)
+}
+function mark(p) {
+  hover = p
+  if (!p || walk || !land(p.x, p.z)) {
+    highlight.visible = false
+    return
+  }
+  const { x, z } = p
+  highlight.visible = true
+  highlight.position.set(x * L, 0.18, z * L)
+  highlight.material.color.set(
+    typeof quote(c, x, z, tool) === 'string' ? '#fb7154' : tool === 'look' ? '#d2fff1' : types[tool][3]
+  )
+}
+function remember() {
+  undo.push(JSON.stringify(c))
+  if (undo.length > 20) undo.shift()
+}
+function act(p, more = false) {
+  if (tab === 'plan') return notify(tr('先に施策を決裁するか閉じてください'))
+  if (!p) return
+  let { x, z } = p
+  if (tool === 'look') {
+    if (!land(x, z)) return
+    sel = { x, z }
+    if (!xr) panel('inspect')
+    else vr.message(inspectText())
+    return
+  }
+  if (quote(c, x, z, tool) === 0 || typeof quote(c, x, z, tool) === 'number') {
+    if (!more) remember()
+    build(c, x, z, tool)
+    refresh()
+    mark(p)
+    if (!more) {
+      let m = s.info[key(x, z)]
+      notify(
+        m && !m.ok
+          ? tr('未接続です。西の市外道路までつないでください')
+          : tool === 'rail' && !s.tracks.some((t) => [t.a, t.b].includes(at(c, x, z)))
+            ? tr('直線道路上にもう1駅設置すると開通します')
+            : zoned(tool) || tool === 'up'
+              ? tr('区画を指定しました。月末に開発を判定します')
+              : types[tool][0] + tr('　完了')
+      )
+    }
+    return true
+  } else if (!more) notify(quote(c, x, z, tool))
+}
+function pick(t) {
+  if (tab === 'plan') panel('')
+  tool = t
+  tab = ''
+  sel = null
+  layers()
+  ui()
+  vr?.refresh()
+  if (t !== 'look') tip(t)
+}
+function tip(t) {
+  let el = $('#tip'),
+    [title, cost, , color, desc] = types[t]
+  el.hidden = t === 'look' && !showTip
+  el.innerHTML =
+    '<b style="color:' +
+    color +
+    '">' +
+    title +
+    (cost ? '　' + cash(cost) + (t === 'up' ? (lang === 'ja' ? '〜' : '+') : '') : '') +
+    '</b>' +
+    desc
+}
+function inspectText() {
+  if (!sel) return ''
+  let a = at(c, sel.x, sel.z),
+    m = s.info[key(sel.x, sel.z)]
+  if (!a) return tr('空き地　道路沿いから開発できます')
+  return (
+    types[a.station ? 'rail' : a.t][0] +
+    '　' +
+    (m.ok ? tr('地価 ') + cash(m.value) + (lang === 'ja' ? '　' : ' · ') : tr('未接続　')) +
+    (zoned(a.t)
+      ? a.n + ' / ' + cap(a) + tr(' 人')
+      : a.t === 'road'
+        ? tr('通勤車両 ') + num(m.flow) + tr(' 台')
+        : tr('緑地 ') + pct(m.green))
+  )
+}
+function valid(x, z) {
+  let X = Math.round(x / L),
+    Z = Math.round(z / L)
+  if (x > 179.42 && x < 221.4 && Math.abs(z) < 38.53) {
+    if (x < 180.5 && Math.abs(z) > 11.58) return false
+    if (Math.abs(x - 201) < 6.64 && Math.abs(Math.abs(z) - 30) < 5) return false
+    return true
+  }
+  if (!land(X, Z)) return false
+  for (let [u, v] of [
+    [x - 0.37, z],
+    [x + 0.37, z],
+    [x, z - 0.37],
+    [x, z + 0.37]
+  ])
+    if (!land(Math.round(u / L), Math.round(v / L))) return false
+  return !(blocks.get(key(X, Z)) || []).some(
+    (b) => Math.abs(x - b.x) < b.w + 0.29 && Math.abs(z - b.z) < b.d + 0.29
+  )
+}
+function teleport(x, z) {
+  if (!valid(x, z)) {
+    notify(tr('道や広場など、空いている場所を指定してください'))
+    return false
+  }
+  ride = -1
+  foot.x = x
+  foot.z = z
+  return true
+}
+function enter(which) {
+  if (tab === 'plan') panel('')
+  let X = hall.x * L,
+    Z = hall.z * L
+  const options = {
+    hall: [X, Z + 17.68, 0],
+    office: [X - 3.75, Z - 2.36, -0.775],
+    seat: [X + 0.04, Z - 6.62, 2.87],
+    bay: [184, 10, -0.85],
+    shops: [L * 3 + 9.7, 36, -0.87],
+    lobby: [X, Z + 6.4, 0]
+  }
+  let [x, z, yaw] = options[which] || [which.x * L, which.z * L + 11.3, 0]
+  if (!valid(x, z)) {
+    if (typeof which === 'string') {
+      if (which === 'hall') return enter('lobby')
+      return notify(tr('その場所は建設済みです。別の場所を選んでください'))
+    }
+    let spot = [
+      [0, 0],
+      [0, 10.9],
+      [10.9, 0],
+      [0, -10.9],
+      [-10.9, 0]
+    ].find(([u, v]) => valid(which.x * L + u, which.z * L + v))
+    if (!spot) return notify(tr('付近に歩ける場所がありません'))
+    x = which.x * L + spot[0]
+    z = which.z * L + spot[1]
+  }
+  unload()
+  walk = true
+  ride = -1
+  tab = ''
+  held = {}
+  foot = {
+    x,
+    z,
+    yaw,
+    pitch: which === 'hall' ? 0.206 : which === 'lobby' ? 0.16 : which === 'seat' ? -0.144 : 0
+  }
+  mark(null)
+  layers()
+  ui()
+  vr?.change()
+}
+function leave() {
+  unload()
+  if (tab === 'plan') panel('')
+  walk = false
+  ride = -1
+  tab = ''
+  held = {}
+  document.exitPointerLock?.()
+  layers()
+  ui()
+  vr?.change()
+}
+let vehicle = null,
+  showInterior
+const loops = { car: new Audio(window.files.car), rail: new Audio(window.files.rail) }
+for (let a of Object.values(loops)) {
+  a.loop = true
+  a.preservesPitch = false
+  a.volume = 0
+}
+function unload() {
+  vehicle = null
+  ride = -1
+  for (let a of Object.values(loops)) a.pause()
+}
+function board(v) {
+  if (!v) return notify(tr('乗車できる道路や鉄道が見つかりません'))
+  if (tab === 'plan') panel('')
+  unload()
+  vehicle = v
+  walk = true
+  ride = v.index ?? -2
+  held = {}
+  tab = ''
+  desk = false
+  foot = { x: v.x, z: v.z, yaw: v.kind === 'car' ? 0.062 : -1.08, pitch: v.kind === 'car' ? -0.222 : -0.032 }
+  const a = loops[v.kind]
+  if (!mute) a.play().catch(() => {})
+  mark(null)
+  layers()
+  ui()
+  vr?.change()
+}
+function originate() {
+  return vehicle || (walk ? foot : { x: 0, z: 0 })
+}
+function train(i = 0) {
+  board(railTrip(s, originate(), i))
+}
+function drive() {
+  board(findCar(c, s, walk ? originate() : { x: hall.x * L, z: hall.z * L + 16 }))
+}
+function disembark() {
+  const v = vehicle
+  if (!v) return
+  if (v.kind === 'rail' && v.clock > 0 && !v.arrived) {
+    v.exit = !v.exit
+    notify(v.exit ? tr('次の駅で降ります') : tr('降車予約を解除しました'))
+    return
+  }
+  if (v.kind === 'car' && Math.abs(v.speed) > 0.5) {
+    v.stop = true
+    return
+  }
+  let x = v.x,
+    z = v.z,
+    angle = v.yaw
+  const dx = v.kind === 'car' ? Math.cos(angle) : v.dz,
+    dz = v.kind === 'car' ? -Math.sin(angle) : v.dx
+  let off = v.kind === 'car' ? 3.55 : 9
+  for (let n of [1, -1, 0]) {
+    let X = x + n * off * dx,
+      Z = z + n * off * dz
+    if (valid(X, Z)) {
+      unload()
+      foot = { x: X, z: Z, yaw: angle, pitch: 0 }
+      tab = ''
+      held = {}
+      ui()
+      vr?.change()
+      return
+    }
+  }
+  enter('hall')
+}
+function steer(dt, input) {
+  let v = vehicle
+  if (!v) return
+  if (v.kind === 'car') {
+    carStep(v, c, dt, v.stop ? { brake: true } : input)
+    if (v.stop && Math.abs(v.speed) < 0.04) disembark()
+  } else {
+    railStep(v, dt)
+    if (v.exit && v.arrived && v.door > 0.99) disembark()
+  }
+  if (!vehicle) return
+  foot.x = v.x
+  foot.z = v.z
+  let a = loops[v.kind],
+    car = v.kind === 'car',
+    k = limit(Math.abs(v.speed) / 14)
+  if (!mute) {
+    a.volume = car ? 0.28 + 0.62 * k : 0.74 * Math.min(1, k * 3.1)
+    a.playbackRate = car ? 0.62 + k * 1.01 : 0.72 + 0.46 * k
+  }
+}
+function drivingPose() {
+  return vehicle ? vehiclePose(vehicle) : null
+}
+function chairView() {
+  return Math.abs(foot.x - hall.x * L - 0.04) < 0.36 && Math.abs(foot.z - hall.z * L + 6.56) < 0.35
+}
+function place() {
+  let dx = foot.x - hall.x * L,
+    dz = foot.z - hall.z * L
+  desk = Math.abs(dx) < 9.5 && dz < -0.55 && dz > -9
+  if (vehicle) {
+    desk = false
+    return caption(vehicle, xr)
+  }
+  if (desk)
+    return Math.hypot(dx - 0.5, dz + 5) < 3.45
+      ? tr('市長執務室　｜　机で市政を開く　') + (xr ? tr('A ボタン') : tr('E キー'))
+      : tr('市長執務室　｜　窓側の机で市政を確認')
+  if (Math.abs(dx) < 9.5 && dz >= -0.55 && dz < 9) return tr('市庁舎ロビー　｜　受付の左奥が市長執務室です')
+  if (Math.abs(dx) < 9 && dz >= 9 && dz < 23)
+    return (
+      tr('市庁舎前　｜　中央の玄関から入れます　') +
+      (xr ? tr('左スティックで移動') : tr('WASD で移動・ドラッグで見回す'))
+    )
+  let a = at(c, Math.round(foot.x / L), Math.round(foot.z / L))
+  let msg =
+    a?.t === 'road'
+      ? tr('通勤車両 ') + num(s.info[key(a.x, a.z)].flow) + tr(' 台')
+      : a
+        ? inspectLocal(a)
+        : tr('未開発地')
+  if (foot.x > 161 && Math.abs(foot.z) < 55) return tr('海岸遊歩道　｜　汐風線みなと公園駅前')
+  return (
+    (foot.x > 126 ? tr('みなと公園') : foot.x < -117 ? tr('西工業団地') : prefix() + tr('中央')) +
+    '　｜　' +
+    msg
+  )
+}
+function inspectLocal(a) {
+  let m = s.info[key(a.x, a.z)]
+  return (
+    types[a.t][0] +
+    tr('　地価 ') +
+    cash(m.value) +
+    (lang === 'ja' ? '円　公害 ' : ' · Pollution ') +
+    pct(m.pollution)
+  )
+}
+function moveFoot(dx, dz) {
+  if (ride !== -1) return
+  if (valid(foot.x + dx, foot.z)) foot.x += dx
+  if (valid(foot.x, foot.z + dz)) foot.z += dz
+}
+function move(dt) {
+  let u = (held.KeyD || held.ArrowRight ? 1 : 0) - (held.KeyA || held.ArrowLeft ? 1 : 0),
+    v = (held.KeyS || held.ArrowDown ? 1 : 0) - (held.KeyW || held.ArrowUp ? 1 : 0)
+  if (vehicle) {
+    steer(dt, { turn: u, gas: Math.max(-v, 0), reverse: Math.max(v, 0), brake: held.Space || held.ShiftLeft })
+    return
+  }
+  let yaw = walk ? foot.yaw : view.yaw,
+    d = (dt * (walk ? (held.ShiftLeft ? 5 : 2.68) : view.dist * 0.51)) / Math.max(1, Math.hypot(u, v))
+  let dx = (Math.cos(yaw) * u + Math.sin(yaw) * v) * d,
+    dz = (Math.cos(yaw) * v - Math.sin(yaw) * u) * d
+  if (walk) moveFoot(dx, dz)
+  else {
+    view.x += dx
+    view.z += dz
+    view.yaw += dt * ((held.KeyE ? 1 : 0) - (held.KeyQ ? 1 : 0))
+  }
+}
+function setCam() {
+  let desired = vehicle ? 78 : walk ? 69 : 48
+  camera.near = vehicle ? 0.04 : 0.14
+  if (camera.fov !== desired) {
+    camera.fov = desired
+    camera.updateProjectionMatrix()
+  }
+  view.z = limit(view.z, -608, 608)
+  view.x = limit(view.x, -940, 238)
+  if (walk) {
+    camera.position.set(foot.x, chairView() ? 1.39 : 1.72, foot.z)
+    camera.rotation.set(foot.pitch, foot.yaw, 0, 'YXZ')
+    if (vehicle) {
+      camera.position.copy(drivingPose())
+      camera.rotation.set(foot.pitch, vehicle.yaw + foot.yaw, 0, 'YXZ')
+    }
+  } else {
+    const { x, z, yaw, dist, pitch } = view,
+      r = Math.cos(pitch) * dist
+    camera.position.set(x + r * Math.sin(yaw), dist * Math.sin(pitch) + 5, z + r * Math.cos(yaw))
+    camera.lookAt(x, 5, z)
+  }
+  camera.updateMatrixWorld()
+}
+function ui() {
+  const metric = (ic, label, n, u, cl = '') =>
+    '<div class="metric"><small>' +
+    icon(ic) +
+    label +
+    '</small><b class="' +
+    cl +
+    '">' +
+    n +
+    '<em>' +
+    u +
+    '</em></b></div>'
+  $('#stats').innerHTML =
+    metric('Users', tr('人口'), num(s.pop), tr('人')) +
+    metric('Wallet', tr('資金'), cash(c.money), '', c.money < 0 ? 'minus' : '') +
+    metric('ChartLine', tr('月間収支'), format(s.netCash), '', s.netCash >= 0 ? 'plus' : 'minus') +
+    metric('Smile', tr('満足度'), s.happiness, '%')
+  $('#stats').title = tr('市政・予算を開く')
+  $('#control').innerHTML =
+    '<button type="button" class="language" id="language" data-do="language" aria-label="' +
+    tr('言語') +
+    ' · ' +
+    otherLanguage() +
+    '">' +
+    otherLanguage() +
+    '</button>' +
+    button('finance', 'ChartColumnIncreasing', tr('市政・予算 (B)')) +
+    button('light', sunset ? 'Sun' : 'Sunset', tr('昼・夕景 (T)')) +
+    button('audio', mute ? 'VolumeX' : 'Volume2', tr('環境音')) +
+    button('save', 'Save', tr('セーブ・新規開発')) +
+    button('help', 'CircleHelp', tr('操作ガイド (?)')) +
+    '<button id="xr" title="' +
+    tr('VRで開く') +
+    '">' +
+    icon('Glasses') +
+    ' VR</button>'
+  $('#walking').hidden = !walk
+  $('#overview').hidden = walk
+  $('#clock').innerHTML =
+    '<div class="flex"><strong>' +
+    now(c.m) +
+    '</strong><small>' +
+    (speed ? speed + '×' : tr('停止')) +
+    '</small></div><div class="speeds flex">' +
+    [0, 1, 3, 8]
+      .map(
+        (n) =>
+          '<button data-speed="' +
+          n +
+          '" class="' +
+          (speed === n ? 'sel' : '') +
+          '" title="' +
+          (n ? n + tr('倍速') : tr('停止')) +
+          '">' +
+          (n === 0 ? icon('Pause') : n === 1 ? icon('Play') : n + '×') +
+          '</button>'
+      )
+      .join('') +
+    '</div>'
+  $('#goal').innerHTML =
+    '<header>' +
+    icon('Flag', 15) +
+    (tr('都市目標') + '</header>' + '<b>') +
+    (goals[c.medal]?.[0] || tr('全目標達成')) +
+    '</b>' +
+    meter(c.medal === 1 ? s.happiness / 75 : s.pop / [2500, 1, 4000, 6000, 1][c.medal]) +
+    '<div class="rci">' +
+    ['r', 'c', 'i']
+      .map(
+        (k, i) =>
+          '<div title="' +
+          tr('需要 ') +
+          pct(s.demand[i]) +
+          '"><span>' +
+          types[k][0] +
+          '</span>' +
+          meter(s.demand[i], types[k][3]) +
+          '</div>'
+      )
+      .join('') +
+    '</div>'
+  $('#goal').title = tr('需要と都市目標　クリックで市政を確認')
+  $('#maptools').innerHTML =
+    button('north', 'Compass', tr('初期視点 (Home)')) +
+    button('zoomIn', 'Plus', tr('拡大')) +
+    button('zoomOut', 'Minus', tr('縮小')) +
+    '<hr>' +
+    button('layers', 'Layers', tr('表示レイヤー (L)')) +
+    button('railway', 'TrainFront', tr('鉄道経営')) +
+    button('back', 'Undo2', tr('同じ月の工事を戻す'))
+  $('#legend').hidden = !layer
+  $('#legend').innerHTML =
+    '<b>' +
+    layerNames[layer] +
+    '</b><div>' +
+    [
+      '',
+      tr('緑 住宅　青 商業　黄 工業'),
+      tr('緑 空いている　赤 混雑'),
+      tr('青 安い　黄 高い'),
+      tr('緑 良好　赤 公害'),
+      tr('青 圏外　黄 駅に近い'),
+      tr('緑 接続　赤 未接続')
+    ][layer] +
+    ('</div>' + '<button data-do="layer0">' + tr('表示を戻す') + '</button>')
+  $('#tools').innerHTML = tools
+    .map(
+      (k, i) =>
+        ([2, 5, 10, 12].includes(i) ? '<div class="sep"></div>' : '') +
+        '<button data-tool="' +
+        k +
+        '" class="tool ' +
+        (k === tool ? 'sel' : '') +
+        '" style="--ic:' +
+        types[k][3] +
+        '">' +
+        icon(toolIcons[i]) +
+        '<span>' +
+        types[k][0] +
+        '</span></button>'
+    )
+    .join('')
+  tip(tool)
+  $('#feet').innerHTML = (
+    vehicle
+      ? [
+          ['off', 'Footprints', tr('降りる')],
+          ['ride', 'TrainFront', tr('行先')],
+          ['drive', 'Car', tr('運転')],
+          ['forward', 'Eye', tr('視線を戻す')],
+          ['leave', 'Map', tr('上空へ')]
+        ]
+      : [
+          ['leave', 'Map', tr('上空へ')],
+          ['hall', 'Landmark', tr('市庁舎')],
+          ['shops', 'Building2', tr('商店街')],
+          ['bay', 'Trees', tr('海辺')],
+          ['ride', 'TrainFront', tr('電車')],
+          ['drive', 'Car', tr('運転')],
+          ['pin', 'MapPinned', tr('定点視察')],
+          ['seat', 'Landmark', tr('市長席')],
+          ['plan', 'ChartColumnIncreasing', tr('政策試算')]
+        ]
+  )
+    .map(([k, ic, txt]) => '<button data-do="' + k + '">' + icon(ic) + txt + '</button>')
+    .join('')
+  $('#spot').textContent = place()
+  panel(tab, true)
+}
+function chart(i) {
+  if (!c.history.length) return '<p>' + tr('月末から収支と人口の推移を記録します。') + '</p>'
+  let a = c.history.map((v) => v[i]).concat([i === 0 ? s.pop : s.netCash]),
+    min = Math.min(0, ...a),
+    max = Math.max(1, ...a)
+  let y = (v) => Math.round(66 - ((v - min) / (max - min)) * 61)
+  return (
+    '<svg viewBox="0 0 300 74" width="100%" height="74"><path stroke="#bdd8ea42" d="M0 ' +
+    y(0) +
+    'H300"/><polyline fill="none" stroke="#61e9cb" stroke-width="2.6" points="' +
+    a.map((v, j) => [(j * 298) / Math.max(a.length - 1, 1), y(v)].join(',')).join(' ') +
+    '"/></svg>'
+  )
+}
+function stepper(k, label, val) {
+  return (
+    '<div class="row"><span>' +
+    label +
+    '</span><span><button data-do="dn' +
+    k +
+    '">−</button>　<b>' +
+    val +
+    '</b>　<button data-do="up' +
+    k +
+    '">＋</button></span></div>'
+  )
+}
+function panel(k, steady = false) {
+  if (plan && k !== 'plan') {
+    plan = null
+    probable = null
+    speed = pausedSpeed
+    queueMicrotask(ui)
+  }
+  tab = k
+  let e = $('aside'),
+    old = steady ? e.scrollTop : 0
+  e.hidden = !k
+  if (!k) return
+  let html = '',
+    title = c.name,
+    ic = 'Landmark'
+  if (k === 'lines') {
+    title = tr('汐風線　乗車案内')
+    ic = 'TrainFront'
+    let list = connections(s, originate())
+    html =
+      '<p>' +
+      tr(
+        '近くの駅から順に表示しています。行き先を選ぶと車内に移動し、自動で発車します。走行中に「降りる」を押すと到着時に降ります。'
+      ) +
+      '</p>' +
+      (!list.length ? '<p>' + tr('直線道路上に駅を2つ以上配置してください。') + '</p>' : '') +
+      list
+        .map(({ a, b, d }, i) =>
+          pill(
+            'board' + i,
+            station(a) + tr(' 発　') + station(b) + (tr(' 行き ') + '<small>') + Math.round(d) + ' m</small>'
+          )
+        )
+        .join('')
+  } else if (k === 'plan') {
+    title = tr('市長決裁　政策試算')
+    ic = 'ChartSpline'
+    if (!plan) {
+      pausedSpeed = speed
+      speed = 0
+      plan = { tax: c.tax.slice(), fare: c.fare, freq: c.freq }
+      probable = forecast(c)
+      queueMicrotask(ui)
+    }
+    const next = forecast(c, plan)
+    html = '<p>' + tr('時計を止めています。現在の区画と供給計画のまま、今後12カ月を試算します。') + '</p>'
+    html +=
+      [tr('住宅税'), tr('商業税'), tr('工業税')].map((v, i) => stepper(i, v, plan.tax[i] + '%')).join('') +
+      stepper('F', tr('片道運賃'), yen(plan.fare)) +
+      stepper('N', tr('毎時の本数'), plan.freq + tr('本'))
+    html += '<h3>' + tr('1年後　現状維持 / 改定案') + '</h3>'
+    for (let [v, name, unit, sgn] of [
+      ['pop', tr('人口'), tr('人'), 1],
+      ['jobs', tr('雇用枠'), tr('人'), 1],
+      ['sat', tr('満足度'), '%', 1],
+      ['money', tr('資金'), '', 1],
+      ['rail', tr('鉄道月収支'), '', 1],
+      ['riders', tr('鉄道通勤'), tr('人'), 1],
+      ['peak', tr('期間最大混雑度'), '%', -1]
+    ]) {
+      let m = v === 'peak' ? 100 : 1
+      html += row(
+        name,
+        (['money', 'rail'].includes(v) ? cash(probable[v]) : num(probable[v] * m)) +
+          ' / ' +
+          badge(
+            ['money', 'rail'].includes(v) ? cash(next[v]) : num(next[v] * m) + unit,
+            sgn * (next[v] - probable[v]) >= 0
+          )
+      )
+    }
+    if (next.low < 0 || next.supply < 1)
+      html +=
+        '<div class="banner">' +
+        (next.low < 0 ? tr('期間中に資金がマイナスになります。') : '') +
+        (next.supply < 1 ? tr('電力または水道が不足する見込みです。') : '') +
+        '</div>'
+    html += pill('approve', tr('この案で決裁する')) + pill('cancel', tr('変更せずに戻る'))
+  } else if (k === 'pin') {
+    ic = 'MapPinned'
+    title = tr('定点視察')
+    html =
+      '<p>' +
+      tr('今いる場所と景観の向き、周囲3区画の状態を記録します。開発後も同じ視点から比べられます。') +
+      '</p>'
+    if (walk && ride === -1)
+      html += pill('mark', tr('今の地点を記録する　') + '<small>' + tr('直近3件') + '</small>')
+    for (let [i, a] of (c.pins || []).entries()) {
+      let current = district(c, s, a.x, a.z)
+      html += '<h3>' + now(a.m) + '　' + (a.x + 40) + '−' + (a.z + 26) + (tr(' 地区') + '</h3>')
+      for (let [j, l] of [
+        tr('人口'),
+        tr('雇用枠'),
+        tr('最大混雑度'),
+        tr('平均地価'),
+        tr('住み心地'),
+        tr('公害')
+      ].entries())
+        html += row(
+          l,
+          (j === 3 ? cash(a.d[j]) : num(a.d[j])) +
+            ' / ' +
+            (j === 3 ? cash(current[j]) : num(current[j])) +
+            [tr('人'), tr('人'), '%', '', '%', '%'][j] +
+            '　(' +
+            (j === 3 ? format(current[j] - a.d[j]) : sign(current[j] - a.d[j])) +
+            ')'
+        )
+      html += pill('visit' + i, tr('同じ視点に戻る'))
+    }
+  } else if (['budget', 'rail', 'city'].includes(k)) {
+    title = tr('市政と経営')
+    html =
+      '<div class="tabs">' +
+      [
+        ['city', tr('都市概況')],
+        ['budget', tr('予算・税率')],
+        ['rail', tr('汐風線')]
+      ]
+        .map(
+          ([v, n]) => '<button class="' + (v === k ? 'sel' : '') + '" data-do="' + v + '">' + n + '</button>'
+        )
+        .join('') +
+      '</div>'
+    html += pill('plan', icon('ChartSpline') + tr('1年後の政策効果を試算'))
+    if (k === 'budget') {
+      html +=
+        '<h3>' +
+        tr('月次予算　') +
+        now(c.m) +
+        '</h3>' +
+        row(tr('税収'), cash(s.income - s.fareIncome)) +
+        row(tr('運賃収入'), cash(s.fareIncome)) +
+        row(tr('インフラ・施設維持費'), format(-s.expenses + s.railCost)) +
+        row(tr('駅・列車の運行費'), format(-s.railCost)) +
+        row(tr('起債返済'), format(-s.debt)) +
+        row(tr('差引'), badge(format(s.netCash), s.netCash >= 0)) +
+        chart(1) +
+        ('<h3>' +
+          tr('税率の調整') +
+          '</h3>' +
+          '<p>' +
+          tr('増税で税収は増えますが、翌月以降の需要が下がります。税率は5〜18%です。') +
+          '</p>')
+      html += [tr('住宅'), tr('商業'), tr('工業')]
+        .map((v, i) => stepper(i, v + '　' + cash(s.revenue[i]), c.tax[i] + '%'))
+        .join('')
+      html +=
+        '<h3>' +
+        tr('地方債') +
+        '</h3>' +
+        (c.loan
+          ? row(tr('返済残り'), c.loan + tr('カ月 × 180万'))
+          : pill('debt', tr('4,000万円を調達　') + '<small>' + tr('24カ月 × 180万返済') + '</small>'))
+    } else if (k === 'rail') {
+      html +=
+        '<h3>' +
+        tr('高架鉄道　') +
+        s.tracks.length +
+        (tr(' 区間') + '</h3>') +
+        row(tr('通勤利用'), num(s.riders) + tr('人')) +
+        row(tr('みなと公園への観光客'), num(s.tourists) + tr('人')) +
+        row(tr('月間運賃収入'), format(s.fareIncome)) +
+        row(tr('維持・運行費'), format(-s.railCost)) +
+        row(tr('営業収支'), badge(format(s.fareIncome - s.railCost), s.fareIncome >= s.railCost)) +
+        ('<h3>' + tr('運行計画') + '</h3>') +
+        stepper('F', tr('片道運賃'), yen(c.fare)) +
+        stepper('N', tr('毎時の本数'), c.freq + tr('本')) +
+        row(tr('道路の最大混雑度'), pct(s.traffic)) +
+        ('<p>' +
+          tr(
+            '駅を同じ直線道路に2つ以上設置すると、隣り合う駅の間に高架線が開通。住宅と職場が両駅の近くにあると通勤客が移ります。東端の海辺に駅を置くと観光客が来ます。'
+          ) +
+          '</p>') +
+        pill('stations', tr('駅の徒歩圏を表示')) +
+        pill('ride', icon('TrainFront') + tr('電車に乗る'))
+    } else {
+      html +=
+        '<div class="banner">' +
+        s.issues.join('<br>') +
+        '</div>' +
+        row(tr('人口　直近24カ月'), num(s.pop) + tr('人')) +
+        chart(0) +
+        row(tr('空き地 / 陸地全体'), num(area - Object.keys(c.map).length) + ' / ' + num(area) + tr('区画')) +
+        row(tr('観光需要 / 産業景気'), pct(s.climate.travel) + ' / ' + pct(s.climate.demand)) +
+        row(tr('雇用枠 / 通勤者'), num(s.jobs) + ' / ' + num(s.trips)) +
+        row(tr('バス / 鉄道で通勤'), num(s.byBus) + ' / ' + num(s.riders)) +
+        row(tr('平均通勤距離'), s.commute + ' m') +
+        row(tr('最大混雑度'), pct(s.traffic)) +
+        ('<h3>' + tr('供給と開発') + '</h3>')
+      for (let [l, v, m] of [
+        [tr('電力'), s.electric, s.power],
+        [tr('上水道'), s.aqua, s.water]
+      ])
+        html += row(l, v + ' / ' + m) + meter(v / Math.max(1, m), m < v ? '#ffa17e' : 'var(--mint)')
+      html +=
+        row(tr('季節需要　電力 / 水道'), pct(s.climate.power) + ' / ' + pct(s.climate.water)) +
+        row(tr('建設資材 / 月間供給'), c.stock + ' / +' + s.materials) +
+        ('<p>' + tr('基礎輸入は毎月2、工業生産で追加。新築に2、建て替えに5・8・11消費します。') + '</p>') +
+        pill('layers', icon('Layers') + tr('都市データを地図に表示')) +
+        ('<h3>' + tr('都市目標　各1,000万円') + '</h3>') +
+        goals.map(([l], i) => row(l, i < c.medal ? tr('達成') : i === c.medal ? tr('挑戦中') : '')).join('')
+    }
+  } else if (k === 'inspect' && sel) {
+    const { x, z } = sel,
+      a = at(c, x, z),
+      m = s.info[key(x, z)]
+    title = (a ? types[a.station ? 'rail' : a.t][0] : tr('空き地')) + '　' + (x + 40) + '−' + (z + 26)
+    ic = 'ScanSearch'
+    if (a) {
+      html +=
+        '<p>' +
+        types[a.station ? 'rail' : a.t][4] +
+        '</p>' +
+        row(tr('市外との道路接続'), m.ok ? tr('接続済み') : badge(tr('未接続'), false))
+      if (zoned(a.t)) {
+        let cost = quote(c, x, z, 'up')
+        html +=
+          row(tr('密度 / 開発上限'), a.l + ' / ' + (a.max || a.l)) +
+          row(a.t === 'r' ? tr('入居者') : tr('雇用枠'), a.n + ' / ' + cap(a)) +
+          meter(a.n / Math.max(1, cap(a))) +
+          row(tr('入居・雇用の見込み'), m.target + tr(' 人')) +
+          (a.l < (a.max || 0)
+            ? '<p>' +
+              tr('開発待ちです。供給率60%超と道路接続、資材') +
+              (2 + a.l * 3) +
+              (tr('が必要です。建て替え時は入居率56%以上、需要22%超も条件です。') + '</p>')
+            : '')
+        if (typeof cost === 'number') html += pill('upgrade', tr('開発上限を引き上げる　') + cash(cost))
+      }
+      if (a.t === 'road')
+        html +=
+          row(tr('通勤車両'), num(m.flow) + tr(' 台')) +
+          row(tr('混雑度'), pct(m.cong)) +
+          (a.station ? row(tr('乗降する通勤客'), (m.riders || 0) + tr('人')) : '')
+      html += row(tr('地価'), cash(m.value)) + row(tr('住み心地'), pct(m.score))
+      for (let [l, n] of [
+        [tr('緑地'), 'green'],
+        [tr('医療'), 'care'],
+        [tr('教育'), 'edu'],
+        [tr('公害'), 'pollution'],
+        [tr('鉄道'), 'rail']
+      ])
+        html += row(l, pct(m[n])) + meter(m[n], n === 'pollution' ? '#ffa587' : 'var(--mint)')
+    }
+    html += pill('site', icon('Footprints') + tr('ここを歩く'))
+  } else if (k === 'layers') {
+    title = tr('地図の表示')
+    ic = 'Layers'
+    html = layerNames.map((n, i) => pill('layer' + i, n + (i === layer ? '　✓' : ''))).join('')
+  } else if (k === 'help') {
+    title = tr('遊び方')
+    ic = 'CircleHelp'
+    html =
+      '<p>' +
+      tr(
+        '左上の市名から「市名を変更」または N キーで街に名前を付けられます。まずは住宅用地を選び、道路に面した空き地をクリック。月末に着工して、翌月から住民が増えます。左上の棒は住宅・商業・工業の需要です。'
+      ) +
+      '</p>' +
+      '<h3>' +
+      tr('上空での操作') +
+      '</h3>' +
+      '<p>' +
+      tr(
+        'ドラッグまたは WASD で移動、右ドラッグで回転と傾き、ホイールでズーム。道路は空き地からドラッグして延長できます。調査で建物をクリックし、開発上限や地価を確認。撤去は駅、道路の順です。'
+      ) +
+      '</p>' +
+      '<p>' +
+      tr(
+        'Space で一時停止、B で予算、L で地図、T で夕景、H で表示切替、V で街歩き、Esc で戻る。工事の取り消しは同じ月の間だけです。'
+      ) +
+      '</p>' +
+      '<h3>' +
+      tr('歩く・市庁舎') +
+      '</h3>' +
+      '<p>' +
+      tr(
+        'WASD とドラッグで移動・見回し。Shift で早歩き。市庁舎の正面から入り、受付の左奥に進むと執務室です。執務室で E を押すと1年後の政策効果を試算。R で電車の行先選択、C で車の運転。W で加速、S で減速・後退、左右は A / D、Space はブレーキ。F で降車、G で視線を戻します。'
+      ) +
+      '</p>' +
+      '<h3>' +
+      'Quest 3S' +
+      '</h3>' +
+      '<p>' +
+      tr(
+        '左スティックで移動。右スティック左右で30°旋回、上下で模型の大きさを調整。右グリップで地図を切替。左トリガーで指した区画に降ります。右トリガーで決定、街歩き中は空き地へ移動。視察パネルから電車や車に乗れます。車は右トリガーで加速、左トリガーで減速・後退、左スティック左右で操舵、A で降車。A で市庁舎前に降りる、室内では市政を開く。B で上空へ。X でパネルを開閉。Y で停止・再開。'
+      ) +
+      '</p>' +
+      pill('office', tr('市長執務室へ')) +
+      pill('save', tr('セーブ・新規開発'))
+  } else if (k === 'confirm' || k === 'borrow') {
+    title = k === 'borrow' ? tr('地方債を発行') : tr('現在の街を入れ替え')
+    html =
+      k === 'borrow'
+        ? '<p>' +
+          tr('4,000万を受け取り、毎月180万を24カ月間返済します。総返済額は4,320万です。') +
+          '</p>' +
+          pill('bond', tr('発行する'))
+        : '<p>' +
+          tr('現在の自動保存が置き換わります。入れ替え前の街は復元用に1件保存します。') +
+          '</p>' +
+          pill('yes', tr('入れ替える'))
+    html += pill('save', tr('キャンセル'))
+  } else {
+    title = tr('都市メニュー')
+    html =
+      pill('language', tr('言語') + ' / ' + otherLanguage()) +
+      pill('rename', icon('Landmark') + (tr('市名を変更　') + '<small>') + c.name + '</small>') +
+      pill('city', icon('ChartLine') + tr('都市概況・予算・鉄道')) +
+      pill('hall', icon('Landmark') + tr('市庁舎へ')) +
+      pill('office', icon('Users') + tr('市長執務室へ')) +
+      pill('pin', icon('MapPinned') + tr('定点視察')) +
+      pill('help', icon('CircleHelp') + tr('操作ガイド')) +
+      ('<h3>' + tr('このブラウザーに自動保存') + '</h3>')
+    for (let i of [1, 2, 3]) {
+      let v = get(i)
+      html +=
+        '<div class="row"><span>' +
+        (v ? v.name + '　' + now(v.m) : tr('記録 ') + i) +
+        '</span><span><button data-do="record' +
+        i +
+        ('">' + tr('保存') + '</button>' + ' ') +
+        (v ? '<button data-do="load' + i + ('">' + tr('読込') + '</button>') : '') +
+        '</span></div>'
+    }
+    if (get('backup')) html += pill('loadbackup', tr('入れ替え前に戻す'))
+    html +=
+      '<h3>' +
+      tr('新しい街で始める') +
+      '</h3>' +
+      pill('fresh', tr('モデル都市から開発')) +
+      pill('empty', tr('更地から開発　') + '<small>' + tr('市庁舎と市外道路のみ') + '</small>') +
+      ('<details>' +
+        '<summary>' +
+        tr('クレジット') +
+        '</summary>' +
+        '<pre style="font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere">') +
+      $('#credits').innerHTML +
+      '</pre></details>'
+  }
+  e.innerHTML = '<h2>' + icon(ic, 22) + title + button('close', 'X', tr('閉じる')) + '</h2>' + html
+  e.scrollTop = old
+}
+function policy(id) {
+  if (!plan) undo = []
+  let obj = plan || c
+  let step = id.startsWith('up') ? 1 : -1,
+    k = id.slice(2)
+  if (k === 'F') obj.fare = limit(obj.fare + step * 20, 80, 400)
+  else if (k === 'N') obj.freq = limit(obj.freq + step, 1, 10)
+  else obj.tax[+k] = limit(obj.tax[+k] + step, 5, 18)
+  if (plan) return panel('plan', true)
+  refresh(false)
+}
+function zoom(f) {
+  view.dist = limit(view.dist * f, 58, 1670)
+}
+function back() {
+  if (tab) return panel('')
+  if (hide) {
+    hide = false
+    $('#ui').hidden = false
+    return
+  }
+  if (walk) return leave()
+  if (tool !== 'look') pick('look')
+  else if (layer) {
+    layer = 0
+    layers()
+    ui()
+  }
+}
+function rollback() {
+  if (plan) return panel('')
+  if (undo.length) {
+    let pins = c.pins
+    c = JSON.parse(undo.pop())
+    c.pins = pins
+    refresh()
+    notify(tr('工事を取り消しました'))
+  } else notify(tr('今月の取り消せる工事はありません'))
+}
+function action(k) {
+  if (k === 'language') return switchLanguage()
+  if (k === 'plan' || k === 'pin') return panel(tab === k ? '' : k)
+  if (k === 'approve' && plan) {
+    c.tax = plan.tax
+    c.freq = plan.freq
+    c.fare = plan.fare
+    undo = []
+    panel('budget')
+    refresh(false)
+    return notify(tr('政策案を決裁しました。今月から適用します'))
+  }
+  if (k === 'cancel') return panel('')
+  if (k === 'mark' && walk) {
+    let x = Math.round(foot.x / L),
+      z = Math.round(foot.z / L)
+    c.pins = [{ x, z, pose: { ...foot }, m: c.m, d: district(c, s, x, z) }, ...(c.pins || [])].slice(0, 3)
+    save()
+    return panel('pin')
+  }
+  if (k.startsWith('visit')) {
+    let a = c.pins[+k.slice(-1)]
+    if (!valid(a.pose.x, a.pose.z)) return notify(tr('建物があるため、この場所には戻れません'))
+    enter('hall')
+    foot = { ...a.pose }
+    ui()
+    return
+  }
+  if (['help', 'save', 'city', 'budget', 'rail', 'layers'].includes(k)) return panel(tab === k ? '' : k)
+  if (['hall', 'bay', 'shops', 'office', 'lobby', 'seat'].includes(k)) return enter(k)
+  if (k === 'site') return enter(at(c, sel.x, sel.z)?.t === 'hall' ? 'hall' : sel)
+  if (k === 'ride') return panel('lines')
+  if (k.startsWith('board')) return train(+k.slice(5))
+  if (k === 'off') return disembark()
+  if (k === 'drive') return drive()
+  if (k === 'forward' && vehicle) {
+    foot.yaw = vehicle.kind === 'car' ? 0 : -1.13
+    foot.pitch = vehicle.kind === 'car' ? -0.222 : 0
+    return
+  }
+  if (k === 'leave') return leave()
+  if (k === 'upgrade') {
+    let p = sel
+    tool = 'up'
+    act(p)
+    tool = 'look'
+    ui()
+    return
+  }
+  if (k === 'debt') return panel('borrow')
+  if (k === 'bond' && !c.loan) {
+    c.money += 4000
+    c.loan = 24
+    undo = []
+    tab = 'budget'
+    refresh(false)
+    return
+  }
+  if (k.startsWith('up') || k.startsWith('dn')) return policy(k)
+  if (k.startsWith('layer') || k === 'stations') {
+    layer = k === 'stations' ? 5 : +k.slice(-1)
+    tab = ''
+    if (walk) leave()
+    layers()
+    ui()
+    return
+  }
+  if (k.startsWith('record')) {
+    let n = k.slice(-1)
+    if (get(n) && !confirm(tr('記録 ') + n + tr(' を上書きしますか？'))) return
+    if (save(n)) notify(tr('記録 ') + n + tr(' に保存しました'))
+    panel('save')
+    return
+  }
+  if (k === 'rename') return askName(false)
+  if (k === 'fresh' || k === 'empty' || k.startsWith('load')) {
+    snap = k.startsWith('load') ? get(k.slice(4)) : create(k === 'empty')
+    if (!k.startsWith('load')) return askName(true)
+    return panel('confirm')
+  }
+  if (k === 'yes' && snap) {
+    unload()
+    save('backup')
+    c = snap
+    snap = null
+    undo = []
+    tab = ''
+    walk = false
+    ride = -1
+    speed = 0
+    month = 0
+    tool = 'look'
+    layer = 0
+    view = { ...fly }
+    if (Object.keys(c.map).length < 42) {
+      view.x = -185
+      view.dist = 255
+    }
+    refresh()
+    notify(tr('街を開きました。再生ボタンで時間が進みます'))
+    return
+  }
+}
+function tickMonth() {
+  let old = Object.values(c.map)
+    .map((a) => a.l)
+    .join('')
+  s = tick(c, s)
+  undo = []
+  if (c.news) notify(c.news)
+  else if ((s.supply < 1 || s.bad || s.netCash < 0) && c.m % 3 === 1) notify(s.issues[0])
+  refresh(
+    old !==
+      Object.values(c.map)
+        .map((a) => a.l)
+        .join(''),
+    false
+  )
+}
+function pause(n = speed ? 0 : 1) {
+  if (tab === 'plan') return notify(tr('試算中は時間が停止します'))
+  speed = n
+  ui()
+  vr?.refresh()
+}
+function toggleLight() {
+  sunset = !sunset
+  ui()
+  vr?.refresh()
+}
+function controls() {
+  $('#never').onclick = () => $('#namebox').close()
+  $('#naming').onsubmit = (e) => {
+    e.preventDefault()
+    let name = cityName($('#namefield').value)
+    if (!name) {
+      $('#namemessage').textContent = tr('ひらがな・カタカナ・漢字・英数字などで入力してください')
+      return
+    }
+    $('#namebox').close()
+    if (newCity) {
+      snap.name = name
+      panel('confirm')
+    } else {
+      c.name = name
+      undo = []
+      readouts()
+      save()
+      panel('')
+      notify(name + tr(' に改名しました'))
+    }
+  }
+  for (let n of document.querySelectorAll('[data-i]')) n.innerHTML = icon(n.dataset.i)
+  $('#ui').addEventListener('click', (e) => {
+    let b = e.target.closest('button,#goal')
+    if (!b) return
+    let { tool: t, do: k, speed: n } = b.dataset
+    if (t) return pick(t)
+    if (k) return action(k)
+    if (n != null) return pause(+n)
+    const fn = {
+      xr: () => {
+        panel('')
+        vr.start()
+      },
+      brand: () => action('save'),
+      stats: () => action('city'),
+      finance: () => action('budget'),
+      goal: () => action('city'),
+      light: toggleLight,
+      audio: () => {
+        mute = !mute
+        sound()
+        ui()
+      },
+      save: () => action('save'),
+      help: () => action('help'),
+      walk: () => enter('hall'),
+      north: () => (view = { ...fly }),
+      layers: () => action('layers'),
+      railway: () => action('rail'),
+      back: rollback,
+      zoomIn: () => zoom(0.81),
+      zoomOut: () => zoom(1.22),
+      close: () => panel('')
+    }
+    fn[b.id]?.()
+  })
+  document.addEventListener('pointerdown', sound)
+  $('#tools').onmouseover = (e) => {
+    let b = e.target.closest('button')
+    if (b) {
+      showTip = true
+      tip(b.dataset.tool)
+    }
+  }
+  $('#tools').onmouseleave = () => {
+    showTip = false
+    tip(tool)
+  }
+  game.oncontextmenu = (e) => e.preventDefault()
+  game.onwheel = (e) => {
+    if (!walk) zoom(Math.exp(e.deltaY * 0.00145))
+    e.preventDefault()
+  }
+  game.onpointerdown = (e) => {
+    if (xr) return
+    game.setPointerCapture(e.pointerId)
+    ptr = { x: e.clientX, y: e.clientY, dist: 0, rot: e.button === 2 || e.shiftKey }
+    if (!walk && tool === 'road' && !ptr.rot) {
+      let p = point(e)
+      if (p && quote(c, p.x, p.z, tool) === 40) {
+        ptr.road = p
+        act(p)
+      }
+    }
+  }
+  game.onpointermove = (e) => {
+    if (xr) return
+    if (!ptr) {
+      if (!walk) mark(tool === 'look' ? null : point(e))
+      return
+    }
+    let x = e.clientX - ptr.x,
+      y = e.clientY - ptr.y
+    ptr.dist += Math.hypot(x, y)
+    ptr.x = e.clientX
+    ptr.y = e.clientY
+    if (ptr.road) {
+      let p = point(e)
+      if (!p) return
+      let q = ptr.road
+      while (q.x !== p.x || q.z !== p.z) {
+        let axis = Math.abs(q.x - p.x) > Math.abs(q.z - p.z) ? 'x' : 'z'
+        q[axis] += Math.sign(p[axis] - q[axis])
+        if (!land(q.x, q.z)) break
+        act(q, true)
+      }
+      mark(p)
+    } else if (walk) {
+      foot.yaw -= x * 0.0045
+      foot.pitch = limit(foot.pitch - y * 0.004, -1.35, 1.35)
+    } else if (ptr.rot) {
+      view.yaw -= x * 0.006
+      view.pitch = limit(view.pitch + y * 0.004, 0.19, 1.48)
+    } else {
+      let k = view.dist * 0.0011
+      view.x -= (Math.cos(view.yaw) * x + Math.sin(view.yaw) * y) * k
+      view.z -= (Math.cos(view.yaw) * y - Math.sin(view.yaw) * x) * k
+    }
+  }
+  game.onpointerup = (e) => {
+    if (ptr && ptr.dist < 5 && !ptr.road && !walk) {
+      if (ptr.rot) back()
+      else act(point(e, ['look', 'up', 'del'].includes(tool)))
+    }
+    ptr = null
+  }
+  game.onpointercancel = () => (ptr = null)
+  game.onpointerleave = () => {
+    if (!ptr) mark(null)
+  }
+  window.onkeydown = (e) => {
+    if ($('#namebox').open || xr || e.metaKey || e.ctrlKey || e.altKey) return
+    let k = e.code
+    held[k] = true
+    if (k === 'Space') e.preventDefault()
+    if (e.repeat) return
+    sound()
+    if (k === 'Escape') back()
+    if (k === 'KeyH') {
+      $('#ui').hidden = hide = !hide
+    }
+    if (k === 'KeyV') walk ? leave() : enter('hall')
+    if (k === 'KeyE' && walk) action(desk ? 'plan' : 'budget')
+    if (k === 'KeyB') action('budget')
+    if (k === 'KeyT') toggleLight()
+    if (k === 'KeyL' && !walk) action('layer' + ((layer + 1) % layerNames.length))
+    if (k === 'Home') view = { ...fly }
+    if (k === 'KeyZ' && !walk) rollback()
+    if (k === 'Space' && !vehicle) pause()
+    if (k === 'KeyF' && vehicle) disembark()
+    if (k === 'KeyC' && !vehicle) drive()
+    if (k === 'KeyR' && !vehicle) action('ride')
+    if (k === 'KeyN') askName(false)
+    if (k === 'KeyG' && vehicle) action('forward')
+    if (k === 'Slash') action('help')
+  }
+  window.onkeyup = (e) => delete held[e.code]
+  window.onblur = () => {
+    held = {}
+    ptr = null
+  }
+  window.onpagehide = () => save()
+}
+async function start() {
+  localizePage()
+  await document.fonts.load('580 20px JP')
+  renderer = new T.WebGLRenderer({
+    canvas: game,
+    antialias: true,
+    powerPreference: 'high-performance',
+    alpha: false
+  })
+  renderer.xr.enabled = true
+  renderer.xr.setReferenceSpaceType('local-floor')
+  renderer.xr.setFramebufferScaleFactor(0.8)
+  function resize() {
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
+    renderer.setSize(innerWidth, innerHeight, false)
+  }
+  resize()
+  window.onresize = resize
+  let g = await graphics(renderer)
+  ;({ mat, dome, U, bake: shadowBake } = g)
+  world = new T.Group()
+  city = new T.Scene()
+  let env = surroundings(mat)
+  wheel = env.wheel
+  wheel.position.set(201, 35, 0)
+  city.add(env.env)
+  scene.add(world)
+  world.add(city, dome, g.water, wheel)
+  fleet = life(world, U)
+  showInterior = interiors(scene, renderer, world)
+  grid = new T.GridHelper(1320, 55, 0xffffff, 0xffffff)
+  grid.material.opacity = 0.32
+  grid.material.transparent = true
+  grid.position.set(-360, 0.13, 0)
+  world.add(grid)
+  highlight = new T.Mesh(
+    new T.PlaneGeometry(23.3, 23.3).rotateX(-pi / 2),
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.49, depthTest: false, depthWrite: false })
+  )
+  highlight.renderOrder = 65
+  highlight.visible = false
+  world.add(highlight)
+  vr = xrControls({
+    switchLanguage,
+    meter: () => ({ fps, eco }),
+    quality: () => {
+      eco = !eco
+      renderer.xr.setFoveation(eco ? 1 : 0.78)
+      shadowX = Infinity
+    },
+    vehicle: () => vehicle,
+    drivingPose,
+    drive,
+    train,
+    disembark,
+    steer,
+    origin: originate,
+    cycle: () => {
+      layer = (layer + 1) % layerNames.length
+      layers()
+      return layerNames[layer]
+    },
+    renderer,
+    camera,
+    rig,
+    scene,
+    world,
+    view: () => view,
+    state: () => ({ walk, ride, c, s, speed, tool, hall, foot, place: place(), desk }),
+    notify,
+    act,
+    enter,
+    leave,
+    moveFoot,
+    teleport,
+    pick,
+    pause,
+    toggleLight,
+    policy,
+    rollback,
+    mark,
+    valid,
+    setXR: (on) => {
+      xr = on
+      $('#ui').hidden = on
+      tab = ''
+      hide = false
+      if (!on) {
+        rig.position.set(0, 0, 0)
+        rig.rotation.set(0, 0, 0)
+        camera.scale.setScalar(1)
+        world.position.set(0, 0, 0)
+        world.rotation.set(0, 0, 0)
+        world.scale.setScalar(1)
+        resize()
+        ui()
+      }
+    },
+    bindPlan: () => {
+      undo = []
+      refresh(false)
+    },
+    pinVR: () => {
+      let x = Math.round(foot.x / L),
+        z = Math.round(foot.z / L)
+      c.pins = [{ x, z, pose: { ...foot }, m: c.m, d: district(c, s, x, z) }, ...(c.pins || [])].slice(0, 3)
+      save()
+    },
+    visitVR: () => {
+      const p = c.pins?.[0]?.pose
+      if (p && valid(p.x, p.z)) {
+        enter('hall')
+        foot = { ...p }
+        vr.change()
+        return true
+      }
+      return false
+    },
+    getXY: (x, z) => ({ x: Math.round(x / L), z: Math.round(z / L), wx: x, wz: z })
+  })
+  controls()
+  refresh()
+  $('#ui').hidden = false
+  $('#loader').hidden = true
+  const dir = new V(),
+    up = new V(0, 1, 0),
+    mobile = /Quest|Android/.test(navigator.userAgent)
+  let last = performance.now(),
+    stamp = 0,
+    frames = 0,
+    since = 0,
+    count = 0
+  renderer.setAnimationLoop((ms) => {
+    if (xr) {
+      if (!since || ms - since > 2600) {
+        since = ms
+        count = 0
+      } else if (++count && ms - since >= 950) {
+        fps = Math.round((1000 * count) / (ms - since))
+        count = 0
+        since = ms
+      }
+    } else {
+      since = 0
+      fps = 0
+    }
+    let dt = limit((ms - last) * 0.001, 0, 0.09)
+    last = ms
+    t += dt
+    if (!$('#namebox').open) month += dt * speed
+    if (month >= 15) {
+      month -= 15
+      tickMonth()
+    }
+    elapsed += dt * (speed ? 1 : 0)
+    wheel.rotation.x = elapsed * 0.031
+    if (xr) vr.update(dt)
+    else {
+      if (!$('#namebox').open) move(dt)
+      setCam()
+    }
+    let eye = U.eye.value
+    if (xr) world.worldToLocal(rig.localToWorld(eye.copy(renderer.xr.getCamera().position)))
+    else eye.copy(camera.position)
+    if (walk) {
+      if (xr)
+        dir
+          .set(0, 0, -1)
+          .applyQuaternion(renderer.xr.getCamera().quaternion)
+          .applyAxisAngle(up, rig.rotation.y)
+      else camera.getWorldDirection(dir)
+    }
+    fleet.update(
+      elapsed,
+      s,
+      ride,
+      vehicle?.kind === 'car' ? vehicle : null,
+      eye,
+      walk ? dir : null,
+      xr || mobile,
+      xr && eco
+    )
+    detail(eye, xr || mobile)
+    dome.position.copy(eye)
+    U.time.value = t
+    U.sunset.value += (Number(sunset) - U.sunset.value) * Math.min(1, dt * 4)
+    U.fog.value = walk ? 0.00164 : 0.00103
+    audio.volume = vehicle ? 0.17 : walk ? (desk ? 0.17 : 0.7) : 0.19
+    if (walk && !xr && t - stamp > (vehicle ? 0.105 : 0.31)) {
+      stamp = t
+      $('#spot').textContent = place()
+    }
+    showInterior(vehicle, c, ms, xr || mobile)
+    renderer.render(scene, camera)
+    frames++
+  })
+  // Local QA access requires a #review launch.
+  if (location.hash === '#review')
+    window.qa = {
+      enter,
+      leave,
+      action,
+      pick,
+      tickMonth,
+      act,
+      pause,
+      teleport,
+      train,
+      drive,
+      vehicle: () => vehicle,
+      view: () => view,
+      foot: () => foot,
+      c: () => c,
+      s: () => s,
+      angle: (v) => Object.assign(walk ? foot : view, v),
+      state: () => ({
+        frames,
+        fps,
+        eco,
+        xr,
+        walk,
+        ride,
+        desk,
+        tab,
+        tool,
+        place: place(),
+        draw: renderer.info.render.calls,
+        tris: renderer.info.render.triangles
+      }),
+      vr
+    }
+}
+start().catch((e) => {
+  console.error(e)
+  $('#loader p').textContent = tr('起動できませんでした。Chrome で開き直してください。 ') + e.message
+})

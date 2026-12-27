@@ -1,0 +1,86 @@
+// Capture the playable build itself. Use the same physical camera for both languages.
+import { chromium } from 'playwright-core'
+import { resolve } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const lang = process.env.TEST_LOCALE || 'en-US'
+const names = process.argv.slice(2)
+mkdirSync('review', { recursive: true })
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--enable-unsafe-swiftshader']
+})
+try {
+  const p = await browser.newPage({ locale: lang, viewport: { width: 1600, height: 900 } })
+  const errors = []
+  p.on('pageerror', (e) => {
+    console.log(e.message)
+    errors.push(e.message)
+  })
+  await p.goto('file://' + resolve('dist/Cityscale-VR.html') + '#review')
+  await p.waitForFunction(() => window.qa?.state().frames > 2)
+  await p.evaluate(() => qa.pause(0))
+  for (let name of names) {
+    let [shot, mode] = name.split('-')
+    await p.evaluate(
+      ([name, mode]) => {
+        if (qa.state().walk) qa.leave()
+        if (qa.state().tab) document.querySelector('#close')?.click()
+        document.querySelector('#ui').hidden = mode !== 'ui'
+        const daylight = name !== 'gold' && name !== 'evening' && name !== 'sunset'
+        const light = document.querySelector('#light')
+        if (/Day|昼/.test(light.title) && light.dataset.sun !== String(!daylight)) {
+          if (!!window.isDusk === daylight) {
+            light.click()
+            window.isDusk = !daylight
+          }
+        }
+        qa.angle({ x: 13, z: -13, dist: 362, yaw: -0.59, pitch: 0.502 })
+        const sites = {
+          harbor: { dist: 282, x: 35, z: -12, pitch: 0.411, yaw: -0.901 },
+          lower: { dist: 268, x: 39, z: 1, pitch: 0.395, yaw: -0.63 },
+          day: { dist: 283, x: 24, z: -1, pitch: 0.443, yaw: -0.537 },
+          panorama: { dist: 290, x: 43, z: -18, pitch: 0.398, yaw: -1.104 },
+          bay: { dist: 200, x: 112, z: 2, pitch: 0.336, yaw: -0.955 },
+          sky: { dist: 299, x: 34, z: -6, pitch: 0.424, yaw: -0.58 },
+          gold: { dist: 283, x: 24, z: -1, pitch: 0.443, yaw: -0.537 },
+          sunset: { dist: 241, x: 46, z: -19, pitch: 0.28, yaw: -0.989 },
+          evening: { dist: 316, x: 40, z: -12, pitch: 0.48, yaw: -0.19 },
+          shore: { dist: 275, x: 26, z: 9, pitch: 0.271, yaw: 0.917 },
+          port: { dist: 233, x: 70, z: -21, pitch: 0.314, yaw: -1.319 },
+          high: { dist: 309, x: 17, z: 9, pitch: 0.536, yaw: -0.99 }
+        }
+        if (sites[name]) qa.angle(sites[name])
+        if (['hall', 'office', 'lobby', 'seat', 'shops'].includes(name)) qa.enter(name)
+        if (name === 'streets') {
+          qa.enter('hall')
+          qa.angle({ x: 76, z: 37, yaw: -0.28, pitch: 0.025 })
+        }
+        if (name === 'car') {
+          qa.enter('hall')
+          qa.drive()
+          qa.vehicle().speed = 7.8
+        }
+        if (name === 'train' || name === 'line') {
+          qa.train()
+          qa.vehicle().clock = qa.vehicle().travel * (name === 'line' ? 0.67 : 0.485)
+          qa.angle({ yaw: name === 'line' ? -1.795 : -1.19, pitch: 0.033 })
+        }
+        if (name === 'policy') {
+          qa.enter('seat')
+          qa.action('plan')
+        }
+        if (name === 'finance') qa.action('budget')
+      },
+      [shot, mode]
+    )
+    await p.waitForTimeout(['gold', 'evening', 'sunset'].includes(shot) ? 1650 : 780)
+    const path = 'review/' + lang.slice(0, 2) + '-' + name + '.jpg'
+    await p.screenshot({ path, quality: 94, timeout: 12000 })
+    console.log(path, await p.evaluate(() => qa.state().draw))
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}

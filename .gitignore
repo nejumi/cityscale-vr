@@ -1,0 +1,16 @@
+node_modules/
+dist/
+receiver/
+review/
+py/
+.venv/
+__pycache__/
+glyphs.txt
+*.log
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+*.zip
+*.tar.gz

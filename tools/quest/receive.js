@@ -1,0 +1,226 @@
+import { tr } from './i18n.js'
+import { $, bytes, digest, wait, format, screen, progress, reload, dial } from './shared.js'
+
+async function verified(data, size = bytes, expected = digest) {
+  if (!(data instanceof Uint8Array) || data.length !== size) return false
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+  return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') === expected
+}
+// The only thing stored is a copy of the verified bundle, local to this browser.
+function cache(op, data) {
+  return new Promise((resolve, reject) => {
+    // Preserve local game bundles from the previous name.
+    const req = indexedDB.open('shiomi-bay-local', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('package')
+    req.onerror = req.onblocked = () => reject(Error())
+    req.onsuccess = () => {
+      const db = req.result
+      const tx = db.transaction('package', op === 'get' ? 'readonly' : 'readwrite')
+      const store = tx.objectStore('package')
+      const query = op === 'put' ? store.put(data, 'current') : store[op]('current')
+      tx.oncomplete = () => resolve(query.result)
+      tx.onabort = () => reject(Error())
+      db.close()
+    }
+  })
+}
+function remove() {
+  screen(
+    tr('この端末から削除しますか？'),
+    tr('街の記録は残ります。遊ぶには Mac から再転送してください。'),
+    tr('戻る'),
+    reload,
+    tr('削除する'),
+    async () => {
+      try {
+        await cache('delete')
+        reload()
+      } catch {
+        screen(
+          tr('削除できませんでした'),
+          tr('ブラウザーの設定からこのサイトのデータを削除してください。'),
+          tr('戻る'),
+          reload
+        )
+      }
+    }
+  )
+}
+async function launch(data, save = false) {
+  screen(
+    tr('起動しています'),
+    save ? tr('このブラウザーにゲームを保存します。') : tr('読み込み中です。そのままお待ちください。')
+  )
+  if (save) {
+    try {
+      await cache('put', data)
+    } catch {
+      screen(
+        tr('保存できませんでした'),
+        tr('空き容量とブラウザーの設定を確認してください。今回は保存せずに遊べます。'),
+        tr('今回だけ遊ぶ'),
+        () => launch(data)
+      )
+      return
+    }
+  }
+  try {
+    await wait(80)
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
+    const html = await new Response(stream).text()
+    // Only reachable from verified(), including for locally stored data.
+    // Stay in the top-level HTTPS context for immersive WebXR.
+    document.open()
+    document.write(html)
+    document.close()
+  } catch {
+    screen(
+      tr('起動できませんでした'),
+      tr('ほかのタブを閉じ、ブラウザーを更新してください。'),
+      tr('戻る'),
+      reload
+    )
+  }
+}
+function begin() {
+  const random = crypto.getRandomValues(new Uint32Array(2))
+  const id = String(100000 + (random[0] % 900000))
+  const pin = String(random[1] % 10000).padStart(4, '0')
+  screen(tr('番号を準備中'), tr('しばらくお待ちください。'), null, null, tr('中止'), reload)
+  dial(
+    id,
+    () => {
+      screen(
+        tr('受け取り番号'),
+        tr('この10桁を Mac の送信画面に入力してください。番号は5分間有効です。'),
+        null,
+        null,
+        tr('中止'),
+        reload
+      )
+      $('#number').textContent = format(id + pin)
+      $('#number').hidden = false
+    },
+    (c, s) => {
+      let offset = 0,
+        finishing = false,
+        data
+      c.on('open', () => {
+        if (!s.active) return
+        screen(
+          tr('ゲームを受け取り中'),
+          tr('この画面を開いたままにしてください。'),
+          null,
+          null,
+          tr('中止'),
+          reload
+        )
+        progress(0)
+        data = new Uint8Array(bytes)
+        c.send('hello/' + digest + '/' + pin)
+      })
+      c.on('data', async (part) => {
+        if (finishing || !s.active) return
+        if (part === 'done' && offset === bytes) {
+          finishing = true
+          screen(tr('受け取り完了まであと少し'), tr('データが正しいか確認しています。'))
+          let ok = false
+          try {
+            ok = await verified(data)
+          } catch {}
+          if (!s.active) return
+          if (!ok) return s.error(tr('データが一致しません。ゲームは起動していません。'))
+          c.send('ok')
+          // A receipt may close the channel before the user's next click.
+          s.finish()
+          screen(
+            tr('Cityscale VR が届きました'),
+            tr('保存すると、次回はここから遊べます。起動後は「VR」を選んでください。'),
+            tr('保存して遊ぶ'),
+            () => launch(data, true),
+            tr('今回だけ遊ぶ'),
+            () => launch(data)
+          )
+          return
+        }
+        if (
+          !data ||
+          !(part instanceof ArrayBuffer) ||
+          !part.byteLength ||
+          part.byteLength > 16384 ||
+          offset + part.byteLength > bytes
+        )
+          return s.error(tr('データの形式が違います。Mac で送信用ファイルを確認してください。'))
+        data.set(new Uint8Array(part), offset)
+        offset += part.byteLength
+        if (offset % 262144 === 0 || offset === bytes) {
+          s.arm()
+          progress(offset)
+        }
+      })
+    }
+  )
+}
+async function init() {
+  if (!window.isSecureContext || !crypto.subtle || !window.DecompressionStream) {
+    screen(
+      tr('ブラウザーを確認してください'),
+      tr('最新の Quest ブラウザーで、https から始まる受け取りページを開いてください。')
+    )
+    return
+  }
+  try {
+    const data = await cache('get')
+    if (await verified(data)) {
+      screen(
+        tr('Cityscale VR を遊ぶ'),
+        tr('このブラウザーに保存済みです。Mac への接続は不要です。'),
+        tr('ゲームを開く'),
+        () => launch(data),
+        tr('ゲーム本体を削除'),
+        remove
+      )
+      return
+    }
+    const prior = (await verified(
+      data,
+      4706415,
+      '81e6d2498d5df3a39bc7a4298a36bdc1219c6d87cf4e5b0426b729b5fee5db78'
+    ))
+      ? '0.2'
+      : (await verified(data, 3769126, '260a1f10716e24d6dd987bf5b152055e8f65ee7a1b697e4b829df49e2759b916'))
+        ? '0.1'
+        : ''
+    if (prior) {
+      screen(
+        tr('Cityscale VR 0.3 への更新'),
+        tr(
+          'このブラウザーには旧版があります。街の記録を引き継いで遊べます。Mac で最新版の送信用ファイルを開いてください。'
+        ),
+        tr('受け取り番号を出す'),
+        begin,
+        tr('保存済みの旧版を開く') + ' (' + prior + ')',
+        () => launch(data)
+      )
+      return
+    }
+    if (data) {
+      screen(
+        tr('ゲームを更新しましょう'),
+        tr('保存版と新しいバージョンが異なります。Mac で最新の送信用ファイルを開いてください。'),
+        tr('受け取り番号を出す'),
+        begin,
+        tr('ゲーム本体を削除'),
+        remove
+      )
+      return
+    }
+  } catch {}
+  screen(
+    tr('Cityscale VR を受け取る'),
+    tr('Cityscale VR 0.3　Mac と同じ Wi-Fi に接続し、ここで発行した番号を Mac 側に入力してください。'),
+    tr('受け取り番号を出す'),
+    begin
+  )
+}
+init()

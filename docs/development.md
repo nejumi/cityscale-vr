@@ -1,0 +1,74 @@
+# Working on Cityscale VR
+
+[English](../README.md) · [日本語](../README.ja.md) · [遊び方](guide.md)
+
+## Build from source
+
+Use Node.js 22.12 or newer and npm. Run the commands below from the root of the checkout. The font, textures and audio are included.
+
+```sh
+npm ci
+npm test
+npm run quest
+```
+
+[The game packer](../tools/build.mjs) bundles the application, assets and notices into `dist/Cityscale-VR.html`. Open it directly in a desktop browser. For a faster edit loop, `npm run build` repeats just this step.
+
+[The transfer packer](../tools/quest/build.mjs) compresses that file and produces two more files.
+
+| File | Contents | Where to use it |
+| --- | --- | --- |
+| `dist/Cityscale-VR-Quest-Send.html` | Sender and compressed game | Local file on the sending computer |
+| `receiver/index.html` | Receiver, expected length and SHA-256 digest | HTTPS origin on the headset |
+
+Keep the pair together. Changes to the source, dependencies or compression implementation can change the digest. If you host a separate build, set the receiver hostname in the transfer packer before building. An existing city is stored under the browser origin where you play. Changing origins creates a separate set of saves.
+
+## Check a change
+
+The unit suite exercises the city economy, movement and translation catalogs. Use the dense map test to compare an ordinary month and a 12-month policy forecast at full occupancy.
+
+```sh
+node tools/stress.mjs
+```
+
+The browser tests require Google Chrome on the development machine. They open fresh Playwright contexts and use software WebGL when needed. Run them individually after rebuilding.
+
+```sh
+mkdir -p review
+node tools/desktop.mjs
+node tools/language.mjs
+TEST_LOCALE=en-US node tools/xrbuild.mjs
+node tools/transport.mjs
+```
+
+The IWER tests simulate a headset and controllers. They check input paths and state changes. To evaluate frame pacing and comfort, repeat on a physical headset in both graphics modes. Include a dense downtown, a train arriving at a station and a walk through City Hall.
+
+To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --directory receiver` in a separate terminal. Then run `node tools/transfertest.mjs` and `TEST_LOCALE=en-US node tools/transfertest.mjs`. These checks require an internet connection for signaling. They verify reception, storage and reopening in isolated browser contexts. Keep the test server limited to the receiver directory.
+
+## Follow one decision through the game
+
+![Comparing policy outcomes at the mayor’s desk](images/en-policy-ui.jpg)
+
+- [City simulation](../src/sim.js) computes service areas, commuting, demand, jobs, population and the monthly budget. Compare a forecast with advancing a copy of the same city for 12 months.
+- [Desktop controls](../src/main.js) and [WebXR](../src/xr.js) offer the same city to the player. Check both paths when adding a new action.
+- [Graphics](../src/graphics.js) sets up the camera, lighting and materials. [Models](../src/models.js) builds the city in chunks. [Vehicles](../src/vehicles.js) handles driving, the rail network and interiors.
+- [Screenshots](../tools/screenshots.mjs) captures the built game in Chrome at matching camera positions for both languages. Run `node tools/screenshots.mjs` and review the resulting images before committing.
+
+## Languages and type
+
+Keep Japanese source labels inside `tr()` and add their English translations in [the game catalog](../src/en.json) or [the transfer catalog](../tools/quest/en.json). Use [the locale module](../src/locale.js) for language selection. Keep city names as player data. Check narrow windows and in-world signs as well as the menus.
+
+When adding Japanese characters, install FontTools with Brotli support in a local virtual environment and rebuild the embedded font. Check changes to the font before repacking the game.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install fonttools brotli
+sh tools/font.sh
+```
+
+## Assets and notices
+
+The fictional city, building geometry and vehicle models are made for this game. [Art notes](../ART.txt) record the generation prompts for surface textures. OpenAI Sound supplied the ambient loops. [Credits](../credits.txt) include the Poly Haven sources for skies and ground textures, Three.js and Lucide notices. The font is distributed under the [SIL Open Font License](../OFL.txt). Both transfer pages carry the notices for [PeerJS](../tools/quest/lib/peerjs.txt) and [its dependencies](../tools/quest/lib/peerjs-deps.txt).
+
+![A street-level view of the city](images/streets.jpg)

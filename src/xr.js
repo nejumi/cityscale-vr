@@ -1,0 +1,733 @@
+import { tr, lang, cash, otherLanguage, yen } from './i18n.js'
+import { connections, station } from './vehicles.js'
+import * as T from 'three'
+import { types, tools, now, limit, land, L, key, forecast, district } from './sim.js'
+const V = T.Vector3,
+  P = Math.PI
+export function xrControls(app) {
+  const { scene, renderer, world, rig, camera, state } = app
+  let active = false,
+    scale = 0.0054,
+    angle = -0.36,
+    first = false,
+    focus = new V(0, 0, 0),
+    lastTurn = false,
+    old = {},
+    msg = '',
+    until = 0,
+    layout = [],
+    page = 0,
+    target = null,
+    anchor = 1.5,
+    spin = 0,
+    recenter = false,
+    next = 0,
+    show = true
+  let draft,
+    base,
+    projection,
+    prior,
+    offsetLine = 0,
+    seatOrigin = null
+  const can = document.createElement('canvas')
+  can.width = 1280
+  can.height = 850
+  const g = can.getContext('2d'),
+    tex = new T.CanvasTexture(can)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  const panel = new T.Mesh(
+    new T.PlaneGeometry(0.98, 0.651),
+    new T.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false })
+  )
+  panel.renderOrder = 105
+  panel.visible = false
+  rig.add(panel)
+  const beam = new T.Mesh(
+    new T.CylinderGeometry(0.002, 0.002, 1, 6),
+    new T.MeshBasicMaterial({ color: 0x64ffe1, depthTest: false, transparent: true, opacity: 0.76 })
+  )
+  beam.geometry.rotateX(P / 2)
+  beam.geometry.translate(0, 0, -0.5)
+  beam.renderOrder = 100
+  const dot = new T.Mesh(
+    new T.SphereGeometry(0.009, 10, 8),
+    new T.MeshBasicMaterial({ color: 0x89ffe1, depthTest: false, transparent: true })
+  )
+  dot.renderOrder = 108
+  beam.visible = dot.visible = false
+  scene.add(beam, dot)
+  const ctrls = []
+  for (let i = 0; i < 2; i++) {
+    const obj = renderer.xr.getController(i)
+    obj.addEventListener('connected', (e) => (obj.userData.hand = e.data.handedness))
+    obj.addEventListener('disconnected', () => (obj.userData.hand = ''))
+    obj.addEventListener('selectstart', () => {
+      if (active && obj === primary()) trigger()
+    })
+    ctrls.push(obj)
+    rig.add(obj)
+  }
+  const primary = () =>
+    ctrls.find((c) => c.visible && c.userData.hand === 'right') || ctrls.find((c) => c.visible)
+  function message(m) {
+    msg = m
+    until = performance.now() + 3200
+    if (!show && app.vehicle()) return
+    if (!show) {
+      show = true
+      locate()
+    }
+    refresh()
+  }
+  function locate() {
+    const cam = renderer.xr.getCamera()
+    const a = new V()
+    a.copy(cam.position)
+    let forward = new V()
+    forward.set(0, 0, -1).applyQuaternion(cam.quaternion)
+    const yaw = Math.atan2(-forward.x, -forward.z) + (state().walk ? 0 : 0.31)
+    panel.rotation.set(-0.065, yaw, 0, 'YXZ')
+    panel.position
+      .copy(a)
+      .add(new V(-Math.sin(yaw) * 1.19, state().walk ? -0.05 : 0.065, -Math.cos(yaw) * 1.19))
+  }
+  function finish(approve = false) {
+    if (!draft) return
+    if (approve) {
+      let c = state().c
+      c.tax = draft.tax
+      c.freq = draft.freq
+      c.fare = draft.fare
+    }
+    draft = null
+    page = 1
+    if (approve) app.bindPlan()
+    app.pause(prior)
+  }
+  function propose() {
+    if (draft) return
+    const { c, speed } = state()
+    prior = speed
+    draft = { tax: c.tax.slice(), fare: c.fare, freq: c.freq }
+    page = 3
+    base = projection = forecast(c)
+    app.pause(0)
+    refresh()
+  }
+  function amend(i, d) {
+    if (i < 3) draft.tax[i] = limit(draft.tax[i] + d, 5, 18)
+    else if (i === 3) draft.fare = limit(draft.fare + 20 * d, 80, 400)
+    else draft.freq = limit(draft.freq + d, 1, 10)
+    projection = forecast(state().c, draft)
+    refresh()
+  }
+  function refresh() {
+    if (!active) return
+    const { walk, s, c, speed, tool, place } = state()
+    let money = (n) => cash(n, true),
+      amount = (n) => (lang === 'ja' ? n : cash(n))
+    g.fillStyle = '#0e202e'
+    g.fillRect(0, 0, 1280, 850)
+    function text(x, y, t, size = 32, color = '#e7f3fa', max = 1190) {
+      g.textAlign = 'left'
+      g.fillStyle = color
+      g.font = size + 'px ' + (lang === 'en' ? 'Arial, JP, sans-serif' : 'JP, sans-serif')
+      g.fillText(t, x, y, max)
+    }
+    layout = []
+    function btn(x, y, w, h, label, fn, on = false, col = '#f2fafc') {
+      g.fillStyle = on ? '#267e71' : '#243f53'
+      g.beginPath()
+      g.roundRect(x, y, w, h, 12)
+      g.fill()
+      g.textAlign = 'center'
+      g.fillStyle = col
+      g.font = lang === 'en' ? '32px Arial,JP,sans-serif' : '34px JP,sans-serif'
+      g.fillText(label, x + w / 2, y + h / 2 + 12, w - 18)
+      layout.push({ x, y, w, h, fn })
+    }
+    btn(1056, 18, 190, 66, otherLanguage(), () => {
+      until = 0
+      app.switchLanguage()
+    })
+    text(35, 64, c.name, 48, '#6ff5d6', 174)
+    text(
+      226,
+      60,
+      now(c.m) +
+        tr('　人口 ') +
+        s.pop +
+        tr('人　資金 ') +
+        amount(c.money) +
+        tr('万　収支 ') +
+        money(s.netCash),
+      32,
+      '#f2f6fc',
+      800
+    )
+    text(
+      36,
+      119,
+      tr('満足度 ') +
+        s.happiness +
+        tr('%　電力 ') +
+        s.electric +
+        '/' +
+        s.power +
+        tr('　水道 ') +
+        s.aqua +
+        '/' +
+        s.water +
+        tr('　資材 ') +
+        c.stock +
+        '　' +
+        (speed ? speed + tr('倍速') : tr('停止中')),
+      30,
+      '#bcdae2'
+    )
+    ;[tr('開発'), tr('市政・鉄道'), tr('視察'), tr('閉じる (X)')].forEach((a, i) =>
+      btn(
+        32 + 307 * i,
+        150,
+        294,
+        78,
+        a,
+        () => {
+          if (draft) finish()
+          if (i === 3) show = false
+          else page = i
+          refresh()
+        },
+        page === i
+      )
+    )
+    if (page === 0) {
+      tools.forEach((t, i) => {
+        let [name, cost, , col] = types[t]
+        btn(
+          30 + (i % 5) * 246,
+          249 + Math.floor(i / 5) * 98,
+          234,
+          87,
+          name + (cost ? ' ' + amount(cost) : ''),
+          () => {
+            if (walk) app.leave()
+            app.pick(t)
+            page = 0
+            refresh()
+          },
+          tool === t,
+          col
+        )
+      })
+      btn(1014, 445, 234, 87, tr('取り消す'), app.rollback)
+      text(42, 594, types[tool][4], 34, '#aff1e4')
+      text(42, 653, tr('右トリガーで決定　左で移動　右で旋回・縮尺　A で市庁舎前へ'), 32)
+      text(
+        42,
+        707,
+        tr('左トリガーで現地へ　右グリップで地図　需要　住 ') +
+          Math.round(s.demand[0] * 100) +
+          tr('%　商 ') +
+          Math.round(s.demand[1] * 100) +
+          tr('%　工 ') +
+          Math.round(s.demand[2] * 100) +
+          '%',
+        30
+      )
+    } else if (page === 3 && draft) {
+      ;[tr('住宅税'), tr('商業税'), tr('工業税'), tr('運賃'), tr('毎時')].forEach((v, i) => {
+        let x = 34 + i * 244
+        text(
+          x,
+          296,
+          v + ' ' + (i < 3 ? draft.tax[i] + '%' : i === 3 ? yen(draft.fare) : draft.freq + tr('本')),
+          32,
+          '#e7f3fa',
+          228
+        )
+        btn(x, 318, 107, 82, '−', () => amend(i, -1))
+        btn(x + 114, 318, 107, 82, '＋', () => amend(i, 1))
+      })
+      text(
+        36,
+        455,
+        tr('1年後　現状維持 / 改定案　　人口 ') +
+          base.pop +
+          ' / ' +
+          projection.pop +
+          tr('人　　満足度 ') +
+          base.sat +
+          ' / ' +
+          projection.sat +
+          '%',
+        32
+      )
+      text(
+        36,
+        522,
+        tr('資金 ') +
+          amount(base.money) +
+          ' / ' +
+          amount(projection.money) +
+          tr('万　　最大混雑度 ') +
+          Math.round(base.peak * 100) +
+          ' / ' +
+          Math.round(projection.peak * 100) +
+          '%',
+        33,
+        '#78efca'
+      )
+      text(
+        36,
+        576,
+        tr('鉄道月収支 ') +
+          amount(base.rail) +
+          ' / ' +
+          amount(projection.rail) +
+          tr('万　　最低供給率 ') +
+          Math.round(base.supply * 100) +
+          ' / ' +
+          Math.round(projection.supply * 100) +
+          '%',
+        32
+      )
+      btn(
+        35,
+        612,
+        585,
+        93,
+        tr('この案で決裁する'),
+        () => {
+          finish(true)
+          message(tr('政策を決裁しました'))
+        },
+        true
+      )
+      btn(640, 612, 585, 93, tr('変更せず戻る'), () => finish())
+    } else if (page === 1) {
+      ;[tr('住宅税'), tr('商業税'), tr('工業税'), tr('運賃'), tr('毎時')].forEach((v, i) => {
+        let k = [0, 1, 2, 'F', 'N'][i],
+          x = 34 + i * 244
+        text(
+          x,
+          303,
+          v + ' ' + (i < 3 ? c.tax[i] + '%' : i === 3 ? yen(c.fare) : c.freq + tr('本')),
+          32,
+          '#e7f3fa',
+          228
+        )
+        btn(x, 336, 107, 92, '−', () => app.policy('dn' + k))
+        btn(x + 114, 336, 107, 92, '＋', () => app.policy('up' + k))
+      })
+      let { fps, eco } = app.meter()
+      text(38, 470, tr('描画　') + (fps || tr('計測中')) + (fps ? ' fps' : ''), 32, '#a5eacf', 370)
+      btn(
+        454,
+        414,
+        779,
+        67,
+        eco ? tr('軽量モード　標準に戻す') : tr('標準モード　軽量に切り替え'),
+        () => {
+          app.quality()
+          refresh()
+        },
+        eco
+      )
+      text(
+        39,
+        523,
+        tr('汐風線　通勤 ') +
+          s.riders +
+          tr('人　観光 ') +
+          s.tourists +
+          tr('人　鉄道収支 ') +
+          money(s.fareIncome - s.railCost),
+        34
+      )
+      text(
+        39,
+        565,
+        tr('歳入 ') +
+          amount(s.income) +
+          tr('万　歳出 ') +
+          amount(s.expenses + s.debt) +
+          tr('万　最大混雑度 ') +
+          Math.round(s.traffic * 100) +
+          '%',
+        33,
+        '#8be7de'
+      )
+      ;[0, 1, 3, 8].forEach((v, i) =>
+        btn(34 + i * 210, 588, 194, 96, v ? v + tr('倍速') : tr('一時停止'), () => app.pause(v), speed === v)
+      )
+      btn(876, 588, 362, 96, tr('1年後の政策試算'), propose)
+    } else if (page === 5) {
+      const lines = connections(s, app.origin())
+      if (!lines.length) text(45, 336, tr('同じ直線道路に高架駅を2つ以上設置してください。'), 34)
+      lines
+        .slice(offsetLine, offsetLine + 4)
+        .forEach((l, i) =>
+          btn(
+            35,
+            243 + i * 94,
+            1205,
+            85,
+            station(l.a) + tr(' 発　') + station(l.b) + tr(' 行き　　駅まで ') + Math.round(l.d) + ' m',
+            () => app.train(offsetLine + i)
+          )
+        )
+      btn(35, 628, 387, 89, tr('前の候補'), () => {
+        offsetLine = Math.max(0, offsetLine - 4)
+        refresh()
+      })
+      btn(435, 628, 387, 89, tr('次の候補'), () => {
+        if (offsetLine + 4 < lines.length) offsetLine += 4
+        refresh()
+      })
+      btn(835, 628, 402, 89, tr('視察へ戻る'), () => {
+        page = 2
+        refresh()
+      })
+    } else if (page === 4) {
+      const pin = c.pins?.[0]
+      text(38, 300, tr('定点視察　周辺3区画の記録と現在'), 40)
+      if (pin) {
+        let local = district(c, s, pin.x, pin.z)
+        text(
+          38,
+          375,
+          now(pin.m) +
+            tr('　人口 ') +
+            pin.d[0] +
+            ' / ' +
+            local[0] +
+            tr('人　　雇用 ') +
+            pin.d[1] +
+            ' / ' +
+            local[1] +
+            tr('人'),
+          34
+        )
+        text(
+          38,
+          441,
+          tr('最大混雑度 ') +
+            pin.d[2] +
+            ' / ' +
+            local[2] +
+            tr('%　　地価 ') +
+            amount(pin.d[3]) +
+            ' / ' +
+            amount(local[3]) +
+            tr('万　　公害 ') +
+            pin.d[5] +
+            ' / ' +
+            local[5] +
+            '%',
+          32
+        )
+        btn(35, 483, 581, 90, tr('同じ場所に戻る'), () => {
+          if (!app.visitVR()) message(tr('現在は建物があるため移動できません'))
+        })
+      }
+      if (walk && !app.vehicle())
+        btn(635, 483, 590, 90, tr('今の場所を記録する'), () => {
+          state().foot.yaw = spin
+          app.pinVR()
+          refresh()
+        })
+      else text(635, 521, tr('街に降りて記録できます'), 32)
+      btn(35, 593, 1180, 94, tr('視察に戻る'), () => {
+        page = 2
+        refresh()
+      })
+    } else {
+      ;[
+        [tr('市庁舎前'), 'hall'],
+        [tr('市長席'), 'seat'],
+        [tr('市長執務室'), 'office'],
+        [tr('商店街'), 'shops'],
+        [tr('海辺'), 'bay'],
+        [tr('上空'), 'sky']
+      ].forEach(([n, k], i) =>
+        btn(35 + (i % 3) * 407, 255 + Math.floor(i / 3) * 113, 391, 99, n, () =>
+          k === 'sky' ? app.leave() : app.enter(k)
+        )
+      )
+      btn(35, 492, 389, 94, tr('昼・夕景'), app.toggleLight)
+      btn(443, 492, 389, 94, tr('定点視察'), () => {
+        page = 4
+        refresh()
+      })
+      btn(850, 492, 389, 94, tr('VR 終了'), () => renderer.xr.getSession()?.end())
+      btn(35, 602, 389, 94, tr('電車に乗る'), () => {
+        offsetLine = 0
+        page = 5
+        refresh()
+      })
+      btn(443, 602, 389, 94, tr('車を運転'), app.drive)
+      btn(850, 602, 389, 94, app.vehicle() ? tr('降りる') : tr('市政を確認'), () => {
+        if (app.vehicle()) app.disembark()
+        else {
+          page = 1
+          refresh()
+        }
+      })
+    }
+    text(37, 796, performance.now() < until ? msg : walk ? place : s.issues[0], 32, '#ffcc90')
+    tex.needsUpdate = true
+  }
+  function change() {
+    if (!active) return
+    const { walk, foot } = state()
+    world.position.set(0, 0, 0)
+    world.scale.setScalar(1)
+    world.rotation.y = 0
+    rig.rotation.y = walk ? foot.yaw : 0
+    rig.position.set(0, 0, 0)
+    spin = rig.rotation.y
+    seatOrigin = null
+    camera.near = walk ? 0.055 : 0.022
+    camera.far = walk ? 2500 : 55
+    camera.updateProjectionMatrix()
+    if (walk) {
+      rig.position.set(foot.x, 0, foot.z)
+      page = 2
+      show = false
+      recenter = true
+    } else {
+      show = true
+      page = 0
+    }
+    refresh()
+    first = true
+    target = null
+  }
+  const rc = new T.Raycaster(),
+    origin = new V(),
+    dir = new V(),
+    axis = new V(0, 1, 0),
+    pt = new V(),
+    offset = new V()
+  function aim() {
+    let hand = primary()
+    target = null
+    beam.visible = dot.visible = !!hand
+    if (!hand) return
+    hand.getWorldPosition(origin)
+    hand.getWorldDirection(dir).negate()
+    rc.set(origin, dir)
+    let hit = show ? rc.intersectObject(panel, false)[0] : null,
+      d = 1.9
+    if (hit) {
+      let x = hit.uv.x * can.width,
+        y = (1 - hit.uv.y) * can.height
+      target = layout.find((m) => x >= m.x && y >= m.y && x < m.x + m.w && y < m.y + m.h) || { fn: () => {} }
+      d = hit.distance
+      app.mark(null)
+    } else {
+      let p = rc.ray.intersectPlane(new T.Plane(axis, -world.position.y), pt)
+      if (p) {
+        d = origin.distanceTo(p)
+        let local = world.worldToLocal(p.clone())
+        let m = app.getXY(local.x, local.z)
+        if ((land(m.x, m.z) || (state().walk && app.valid(local.x, local.z))) && (!state().walk || d < 36)) {
+          target = m
+          app.mark(m)
+        } else app.mark(null)
+      } else app.mark(null)
+    }
+    beam.position.copy(origin)
+    beam.quaternion.copy(hand.getWorldQuaternion(new T.Quaternion()))
+    beam.scale.z = Math.min(36, d)
+    dot.position.copy(origin).addScaledVector(dir, Math.min(36, d))
+    dot.material.color.set(target ? 0x65ffde : 0xff9978)
+  }
+  function trigger() {
+    if (!target || (draft && !target.fn)) return
+    if (target.fn) return target.fn()
+    if (state().walk && !app.vehicle()) {
+      if (app.teleport(target.wx, target.wz)) {
+        recenter = true
+        show = false
+      }
+    } else if (!app.vehicle()) app.act(target)
+  }
+  function update(dt) {
+    if (!active) return
+    let { walk, foot, s, c } = state()
+    const cam = renderer.xr.getCamera(),
+      head = cam.position.clone()
+    if (first) {
+      first = false
+      anchor = limit(head.y || 1.55, 0.85, 2)
+      locate()
+    }
+    let u = 0,
+      v = 0,
+      r = 0,
+      z = 0,
+      gas = 0,
+      reverse = 0
+    const transport = app.vehicle()
+    const press = (k, on, fn) => {
+      if (on && !old[k]) fn()
+      old[k] = on
+    }
+    const dead = (v) => (Math.abs(v) > 0.18 ? (Math.sign(v) * (Math.abs(v) - 0.18)) / 0.82 : 0)
+    for (let input of renderer.xr.getSession()?.inputSources || []) {
+      let pad = input.gamepad
+      if (!pad) continue
+      let [a, b] = pad.axes.slice(-2).map(dead)
+      if (input.handedness === 'left') {
+        u = a || 0
+        v = b || 0
+        reverse = pad.buttons[0]?.value || 0
+        press('drop', pad.buttons[0]?.pressed, () => {
+          if (!walk && target && !target.fn && !draft) app.enter(target)
+        })
+        press('x', pad.buttons[4]?.pressed, () => {
+          if (draft) finish()
+          show = !show
+          if (show) {
+            locate()
+            refresh()
+          }
+        })
+        press('y', pad.buttons[5]?.pressed, () => {
+          if (!draft) app.pause()
+        })
+      } else {
+        r = a || 0
+        z = b || 0
+        gas = pad.buttons[0]?.value || 0
+        press('overlay', pad.buttons[1]?.pressed, () => {
+          if (!walk && !draft) message(tr('地図　') + app.cycle())
+        })
+        press('a', pad.buttons[4]?.pressed, () => {
+          if (draft) return
+          if (transport) {
+            app.disembark()
+            return
+          }
+          if (!walk) app.enter('hall')
+          else {
+            page = 1
+            show = true
+            locate()
+            if (state().desk) propose()
+            else refresh()
+          }
+        })
+        press('b', pad.buttons[5]?.pressed, () => {
+          if (draft) finish()
+          else if (walk) app.leave()
+          else if (show) show = false
+          else {
+            show = true
+            page = 0
+            locate()
+            refresh()
+          }
+        })
+      }
+    }
+    if (walk !== state().walk || transport !== app.vehicle()) return
+    let turn = Math.abs(r) > 0.63 && !lastTurn ? (Math.sign(r) * P) / 6 : 0
+    lastTurn = Math.abs(r) > 0.37
+    if (transport) {
+      app.steer(dt, {
+        turn: u,
+        gas: show ? 0 : gas,
+        reverse: show ? 0 : reverse,
+        brake: show || Math.abs(v) > 0.77
+      })
+      if (!app.vehicle()) return
+      if (!seatOrigin) seatOrigin = head.clone()
+      spin -= turn
+      const body = transport.yaw + spin
+      rig.rotation.y = body
+      rig.position.copy(app.drivingPose()).sub(seatOrigin.clone().applyAxisAngle(axis, body))
+      if (turn) locate()
+    } else if (walk) {
+      let hd = new V(0, 0, -1).applyQuaternion(cam.quaternion).applyAxisAngle(axis, spin)
+      hd.y = 0
+      hd.normalize()
+      let local = head.clone()
+      local.y = 0
+      if (recenter) {
+        offset.copy(local)
+        recenter = false
+      }
+      let physical = local.clone().sub(offset).applyAxisAngle(axis, spin)
+      let k = dt * 1.85
+      app.moveFoot(physical.x + k * (-hd.z * u - hd.x * v), physical.z + k * (hd.x * u - hd.z * v))
+      offset.copy(local)
+      spin -= turn
+      rig.rotation.y = spin
+      local.applyAxisAngle(axis, spin)
+      rig.position.set(foot.x - local.x, Math.max(0, 1.45 - anchor), foot.z - local.z)
+      if (turn) locate()
+    } else {
+      angle += turn
+      scale = limit(scale * Math.exp(-z * dt), 0.00136, 0.017)
+      let shift = new V(u, 0, v).applyAxisAngle(axis, -angle).multiplyScalar((dt * 0.6) / scale)
+      focus.add(shift)
+      focus.x = limit(focus.x, -940, 238)
+      focus.z = limit(focus.z, -608, 608)
+      world.rotation.y = angle
+      world.scale.setScalar(scale)
+      world.position
+        .copy(focus)
+        .applyAxisAngle(axis, angle)
+        .multiplyScalar(-scale)
+        .add(new V(0.1, anchor - 0.7, -1.52))
+    }
+    world.updateMatrixWorld()
+    rig.updateMatrixWorld()
+    panel.visible = show
+    if (show && performance.now() > next) {
+      refresh()
+      next = performance.now() + 950
+    }
+    if (transport && !show) {
+      target = null
+      beam.visible = dot.visible = false
+    } else aim()
+  }
+  async function start() {
+    if (!navigator.xr || !window.isSecureContext)
+      return app.notify(tr('Quest で受け取りページから起動し、VR を選んでください'))
+    try {
+      let session = await navigator.xr.requestSession('immersive-vr', {
+        requiredFeatures: ['local-floor'],
+        optionalFeatures: ['bounded-floor']
+      })
+      session.addEventListener('end', () => {
+        if (draft) finish()
+        active = false
+        panel.visible = beam.visible = dot.visible = false
+        camera.near = 0.14
+        camera.far = 2450
+        camera.fov = 48
+        camera.updateProjectionMatrix()
+        app.setXR(false)
+        app.mark(null)
+      })
+      await renderer.xr.setSession(session)
+      renderer.xr.setFoveation(app.meter().eco ? 1 : 0.78)
+      active = true
+      old = {}
+      if (state().ride !== -1 && app.vehicle()?.kind === 'car') app.vehicle().speed = 0
+      camera.position.set(0, 0, 0)
+      camera.rotation.set(0, 0, 0)
+      app.setXR(true)
+      change()
+    } catch (e) {
+      app.notify(tr('VR を開始できません。Quest で許可を確認してください　') + e.name)
+    }
+  }
+  return { update, change, start, refresh, message }
+}
