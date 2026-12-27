@@ -1,3 +1,4 @@
+import { crossing, harbor } from './harbor.js'
 import { walkways, stroll } from './sidewalk.js'
 import { pedestrian, clothing, shirts } from './people.js'
 import { assignFleet, driveFleet } from './traffic.js'
@@ -590,6 +591,7 @@ function makeChunk(minX, minZ, c, mat, s) {
         for (let [i, [u, v]] of dirs.entries())
           if (!land(x + u, z + v)) {
             if ((x === 7 && z === 0 && u === 1) || (x === xmin && z === 0 && u === -1)) continue
+            far.wall(12 * u, -1.6, 12 * v, 24, 1.76, pi / 2 - (i * pi) / 2, 0x989990)
             b.wall(12 * u, -3, 12 * v, 24, 3.19, pi / 2 - (i * pi) / 2, 0x9b9b91, 2, 5, 1)
             b.box(11.86 * u, 0.08, 11.86 * v, u ? 0.34 : 24, 0.32, u ? 24 : 0.34, grey)
             b.box(11.86 * u, 1, 11.86 * v, u ? 0.1 : 24, 0.12, u ? 24 : 0.1, iron)
@@ -607,23 +609,28 @@ function makeChunk(minX, minZ, c, mat, s) {
 }
 export function surroundings(mat) {
   let b = new Batch()
+  // Low bay + common terrain + close bay share one contiguous index buffer.
+  // Slide the draw range at viewing distance. No second draw call or buffer upload.
+  harbor(b, tree, false)
+  const common = b.index.length
   // Ridges rise behind the bay. The outer district recedes into sea haze.
   for (let s = 0; s < 3; s++) {
-    let R = 1280 + 216 * s
+    let R = 1280 + 216 * s,
+      slices = [192, 112, 80][s]
     let pt = (i, j) => {
-      let a = (i * pi) / 128,
+      let a = ((i % slices) * pi * 2) / slices,
         r = R + j * 90 + 46 * Math.sin(a * 14) + 23 * Math.cos(a * 8 + 1.7)
       let h =
         128 +
         46 * Math.sin(7 * a + s) +
         22 * Math.sin(19 * a) +
         39 * s +
-        14 * rand(i, s) +
+        14 * rand(i % slices, s) +
         23 * Math.sin(a * 4)
       return [r * Math.cos(a) - 50, j === 1 ? h : j === 2 ? h * 0.62 : -6, r * Math.sin(a)]
     }
-    for (let i = 0; i < 256; i++)
-      for (let j = 0; j < 3; j++)
+    for (let i = 0; i < slices; i++)
+      for (let j = 0; j < (s === 0 ? 3 : 1); j++)
         b.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), [0x48736c, 0x4a6a74, 0x7394a5][s], 8)
   }
   // A distant strip of suburbs beyond the northern and western development boundaries.
@@ -636,26 +643,7 @@ export function surroundings(mat) {
       h = 6 + rand(j, 8) ** 3 * 59
     b.box(x, -1, z, 18, h, 19, 0xb7cbd2, j % 3 ? 11 : 10, 1, h / 14)
   }
-  // Cable-stayed sea crossing
-  b.move(352, -178)
-  b.box(0, 15, 0, 18, 3.75, 978, 0xaebac2)
-  for (let side of [-1, 1]) {
-    b.box(side * 8.8, 18.75, 0, 0.4, 1.12, 978, cream)
-    for (let k = -8; k <= 6; k++) b.box(6 * side, -2, 63 * k, 3.25, 17, 5.8, 0xbfc8ca)
-    for (let z of [0, 247]) {
-      b.beam([side * 11, 0, z], [side * 3.75, 100, z], 3.15, white, 4, 1.97)
-      b.box(0, 89, z, 10, 3, 3, cream)
-      for (let s of [-1, 1])
-        for (let j = 1; j <= 11; j++)
-          b.beam(
-            [side * (4 + 0.17 * j), 99 - j * 2, z],
-            [side * 8.7, 18, z + s * (j * 9.65 + 9)],
-            0.22,
-            white,
-            4
-          )
-    }
-  }
+  crossing(b)
   b.move(201, 0)
   for (let i of [-1, 1]) {
     b.box(0, 0.17, 39 * i, 43, 0.95, 0.16, iron)
@@ -663,7 +651,18 @@ export function surroundings(mat) {
     bench(b, -9, 23 * i, 0.18)
     for (let k of [-1, 1]) tree(b, 16 * k, 22 * i, 6, 0.6, 0.17)
   }
-  b.box(21, 0.17, 0, 0.15, 0.96, 78, iron)
+  // Railings and the closed boarding gate leave a view of the marina.
+  for (let s of [-1, 1]) {
+    const mid = s > 0 ? 24 : -16.5
+    const length = s > 0 ? 30 : 45
+    b.box(21, 0.16, mid, 0.22, 0.13, length, iron)
+    b.box(21, 1.08, mid, 0.15, 0.09, length, iron)
+    for (let y of [0.49, 0.74]) b.box(21, y, mid, 0.035, 0.035, length, 0xb5bfc1)
+    for (let k = 0; k <= length; k += 3) b.box(21, 0.23, mid - length / 2 + k, 0.079, 0.89, 0.079, iron)
+    b.box(21, 0.17, 7.5 + s * 1.5, 0.28, 1.08, 0.27, teal)
+    b.box(21, 1.25, 7.5 + s * 1.5, 0.29, 0.16, 0.28, white)
+    b.box(21, 0.34, 7.5 + s * 0.75, 0.093, 0.76, 1.46, teal)
+  }
   b.floor(-21, 0.182, 0, 2.4, 23.7, cream, 2, 4)
 
   b.box(0, -2, 0, 43, 2.15, 79, 0xb9b6a9)
@@ -686,19 +685,8 @@ export function surroundings(mat) {
     b.box(0, 0, j * 30, 12, 3.85, 9, white, 31)
     pitched(b, 0, j * 30, 13, 10, 4, teal)
   }
-  for (let i = 0; i < 50; i++) {
-    let x = 202 + rand(i, 78) * 114,
-      z = -106 + rand(67, i) * 92
-    b.move(x, z)
-    b.box(0, -1.45, 0, 2.6, 0.99, 6, white)
-    b.box(0, -0.46, 0, 1.9, 0.69, 2.6, slate)
-    b.box(0, 0, 0, 0.1, 7, 0.1, grey)
-    if (i % 4 === 1) b.quad([0, 0.45, -0.16], [0, 0.45, -3.1], [0, 6.93, -0.16], [0, 6.93, -0.16], cream)
-  }
-  for (let k = 0; k < 4; k++) {
-    b.move(207 + 30 * k, -55)
-    b.box(0, -1.5, 0, 3, 1.15, 109, 0x97795c)
-  }
+  const extra = b.index.length
+  harbor(b, tree, true)
   let wheel = new Batch()
   for (let i = 0; i < 36; i++) {
     let a = (2 * pi * i) / 36,
@@ -711,7 +699,11 @@ export function surroundings(mat) {
     }
     wheel.beam(p(-2.018, a, 31), p(1, a, 31), 0.12, iron, 6)
   }
-  return { env: b.cityMesh(mat), wheel: wheel.mesh(mat) }
+  const env = b.cityMesh(mat),
+    end = b.index.length
+  env.userData.range = (near) => env.geometry.setDrawRange(near ? common : 0, near ? end - common : extra)
+  env.userData.range(false)
+  return { env, wheel: wheel.mesh(mat) }
 }
 export function fleet(batch, n, colors, paint) {
   const geo = batch.geo()

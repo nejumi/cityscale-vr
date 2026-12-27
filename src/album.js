@@ -44,6 +44,11 @@ export function album(c, trail) {
   return (
     summary +
     ride +
+    (count === 6
+      ? '<button class="wide boarding" data-do="cruise">' + tr('港をめぐる遊覧船に乗る') + '</button>'
+      : count >= rideThreshold
+        ? '<p>' + tr('6個で遊覧船に乗れるよ！') + '</p>'
+        : '') +
     '<p>' +
     tr('絵を選んで出発！ 目印に近づくとスタンプが押されるよ。') +
     '</p><div class="seals">' +

@@ -1,3 +1,4 @@
+import { excursionBoat, launch, sail } from './cruise.js'
 import { boardKey } from './bus-art.js'
 import { busDashboard, busOverlay, busRunChange } from './bus-display.js'
 import { survey, applySurvey, plannable } from './planning.js'
@@ -168,6 +169,8 @@ let renderer,
   light,
   U,
   wheel,
+  ferry,
+  bayRange,
   mat,
   shadowBake,
   highlight,
@@ -376,14 +379,20 @@ function detail(eye, lite) {
     x = center.x
     z = center.z
   }
+  const bayDistance = Math.hypot(x - 265, z + 45)
+  const closeBay = walk
+    ? bayDistance < 225 || vehicle?.kind === 'boat'
+    : bayDistance < 195 && (!lite ? view.dist < 395 : !eco)
   if (Math.hypot(shadowX - x, shadowZ - z) > 165) {
     shadowX = x
     shadowZ = z
     fidelity(x, z, walk, lite, true, view.dist, xr && eco)
     world.remove(city)
+    bayRange(true)
     shadowBake(city, x, z)
     world.add(city)
   }
+  bayRange(closeBay)
   fidelity(x, z, walk, lite, false, view.dist, xr && eco)
 }
 function rebuild() {
@@ -723,6 +732,7 @@ function enter(which) {
     office: [X - 3.75, Z - 2.36, -0.775],
     seat: [X + 0.04, Z - 6.62, 2.87],
     bay: [184, 10, -0.85],
+    dock: [218, 10, -pi / 2],
     marina: [185, -20, -pi / 2],
     shops: [L * 3 + 9.7, 36, -0.87],
     lobby: [X, Z + 6.4, 0]
@@ -800,8 +810,8 @@ function board(v) {
   foot = {
     x: v.x,
     z: v.z,
-    yaw: v.kind === 'car' ? 0.062 : v.kind === 'wheel' ? 0 : -1.08,
-    pitch: v.kind === 'car' ? -0.222 : v.kind === 'wheel' ? -0.16 : -0.032
+    yaw: v.kind === 'car' ? 0.062 : v.kind === 'rail' ? -1.08 : 0,
+    pitch: v.kind === 'car' ? -0.222 : v.kind === 'wheel' ? -0.16 : v.kind === 'boat' ? -0.054 : -0.032
   }
   const a = loops[v.kind]
   if (a && !mute) a.play().catch(() => {})
@@ -829,6 +839,7 @@ function drive() {
 function disembark() {
   const v = vehicle
   if (!v) return
+  if (v.kind === 'boat') return enter('dock')
   if (v.kind === 'wheel') return enter('bay')
   if (v.kind === 'rail' && v.clock > 0 && !v.arrived) {
     v.exit = !v.exit
@@ -872,6 +883,8 @@ function steer(dt, input) {
     if (v.stop && Math.abs(v.speed) < 0.04) disembark()
   } else if (v.kind === 'wheel') {
     wheelStep(v, dt)
+  } else if (v.kind === 'boat') {
+    sail(v, dt)
   } else {
     const arrived = v.arrived
     railStep(v, dt)
@@ -885,7 +898,7 @@ function steer(dt, input) {
   if (!vehicle) return
   foot.x = v.x
   foot.z = v.z
-  if (v.kind === 'wheel') return
+  if (v.hold !== undefined) return
   let a = loops[v.kind],
     car = v.kind === 'car',
     k = limit(Math.abs(v.speed) / 14)
@@ -1053,6 +1066,11 @@ function stampTour() {
   clearTimeout(sealTimer)
   sealTimer = setTimeout(() => (toast.hidden = true), 4200)
 }
+function takeCruise() {
+  if (stampCount(c) < 6) return notify(tr('6個で遊覧船に乗れるよ！'))
+  $('#collected').hidden = true
+  board(launch())
+}
 function spinWheel() {
   if (stampCount(c) < rideThreshold) return notify(stampStatus(c))
   $('#collected').hidden = true
@@ -1201,7 +1219,7 @@ function ui() {
     .join('')
   tip(tool)
   $('#feet').innerHTML = (
-    vehicle?.kind === 'wheel'
+    vehicle?.hold !== undefined
       ? [
           ['off', 'Footprints', tr('降りる')],
           ['hold', 'Pause', vehicle.hold ? tr('動かす') : tr('眺める')],
@@ -1883,9 +1901,10 @@ function action(k) {
   )
     return handleLetter(k)
   if (k === 'album') return panel(tab === k ? '' : k)
+  if (k === 'cruise') return takeCruise()
   if (k === 'wheel') return spinWheel()
   if (k === 'light') return toggleLight()
-  if (k === 'hold' && vehicle?.kind === 'wheel') {
+  if (k === 'hold' && vehicle?.hold !== undefined) {
     vehicle.hold = !vehicle.hold
     ui()
     vr?.refresh()
@@ -2320,6 +2339,10 @@ async function start() {
   wheel = env.wheel
   wheel.position.set(201, 35, 0)
   city.add(env.env)
+  bayRange = env.env.userData.range
+  ferry = excursionBoat().cityMesh(mat)
+  ferry.geometry.rotateY(pi).translate(232, -0.35, 10)
+  world.add(ferry)
   scene.add(world)
   world.add(city, dome, g.water, wheel)
   marker = wayfinder(world)
@@ -2474,6 +2497,7 @@ async function start() {
     }
     if (vehicle?.kind === 'wheel') wheelPhase = vehicle.phase
     else if (speed) wheelPhase = (wheelPhase + dt * 0.031) % (2 * pi)
+    ferry.visible = vehicle?.kind !== 'boat'
     wheel.rotation.x = wheelPhase
     updateSeats(wheelPhase, vehicle?.kind === 'wheel' ? vehicle.seat : -1)
     stampTour()
@@ -2501,6 +2525,9 @@ async function start() {
     detail(eye, xr || mobile)
     dome.position.copy(eye)
     U.time.value = t
+    const cruising = vehicle?.kind === 'boat' && !vehicle.hold
+    if (cruising) U.wake.value.set(vehicle.x, vehicle.z, Math.sin(vehicle.yaw), Math.cos(vehicle.yaw))
+    U.wash.value = cruising ? Math.min(1, vehicle.speed * 0.2) : 0
     U.trafficTime.value = elapsed
     U.sunset.value += (Number(sunset) - U.sunset.value) * Math.min(1, dt * 4)
     U.fog.value = walk ? 0.00164 : 0.00103

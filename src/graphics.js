@@ -117,6 +117,8 @@ export async function graphics(renderer) {
   set('civic', new T.Vector2(24, 48))
   set('time', 0)
   set('trafficTime', 0)
+  set('wake', new T.Vector4())
+  set('wash', 0)
   set('sunset', 0)
   set('eye', new V())
   set('fog', 0.00125)
@@ -367,6 +369,10 @@ export async function graphics(renderer) {
         `
  varying vec3 p;
  uniform sampler2D street;
+ uniform vec4 wake;
+ uniform float wash;
+ uniform highp sampler2DShadow depth;
+ uniform mat4 lightVP;
  void main(){
  vec3 r=p-eye;float dist=length(r);r=normalize(r);vec2 uv=p.xz*vec2(.006,.03);
  vec2 a=texture2D(street,uv+time*.006).rg-.36;
@@ -377,6 +383,20 @@ export async function graphics(renderer) {
  vec3 c=mix(mix(vec3(.035,.345,.426),vec3(.145,.265,.35),sunset),sky(ref),.15+f*.68);
  c+=.02*sin(.2*p.z+.37*p.x+a.x*2.+time*.5)*vec3(.14,.45,.7);
  c+=vec3(1.,.84,.63)*pow(max(0.,dot(ref,normalize(vec3(.58,.72,.36)))),200.)*.8;
+ // Reuse the surface roughness for broken, diverging trails along the hull.
+ if(wash>.02&&dist<38.){
+   vec2 delta=p.xz-wake.xy;
+   float aft=dot(delta,wake.zw)+5.3;
+   float side=abs(dot(delta,vec2(wake.w,-wake.z)));
+   float channel=abs(side-.89-.32*aft+(a.x+b.y)*1.3);
+   float foam=1.-smoothstep(.14,.65+.06*max(aft,0.),channel);
+   foam*=smoothstep(.2,2.6,aft)*(1.-smoothstep(5.,29.,aft));
+   c=mix(c,vec3(.76,.89,.89),wash*foam*clamp(.47+a.x-b.x,.12,.9));
+ }
+ // Reuse the city bake. Darken the water below the bridge and pontoons.
+ vec3 q=(lightVP*vec4(p,1.)).xyz*.5+.5;
+ float fade=1.-smoothstep(.44,.5,max(abs(q.x-.5),abs(q.y-.5)));
+ if(fade>0.)c*=1.-.38*fade*(1.-texture(depth,q));
  gl_FragColor=vec4(mix(c,haze(),smoothstep(450.,1460.,dist)),1.);
  }`
     })
@@ -413,7 +433,13 @@ export class Batch {
       this.colors.push((col >> 16) / 255, ((col >> 8) & 255) / 255, (col & 255) / 255, k)
     }
     this.uv.push(0, 0, u, 0, u, v, 0, v)
-    this.index.push(start, start + 1, start + 2, start, start + 2, start + 3)
+    this.index.push(start, start + 1, start + 2)
+    // Caps and pitched gables sometimes use only the first triangle.
+    if (
+      !(d[0] === c[0] && d[1] === c[1] && d[2] === c[2]) &&
+      !(d[0] === a[0] && d[1] === a[1] && d[2] === a[2])
+    )
+      this.index.push(start, start + 2, start + 3)
   }
   floor(x, y, z, w, d, col, k = 0, scale = 5) {
     let l = x - w / 2,

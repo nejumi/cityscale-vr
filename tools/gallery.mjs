@@ -31,7 +31,8 @@ try {
         if (qa.state().walk) qa.leave()
         if (qa.state().tab) document.querySelector('#close')?.click()
         document.querySelector('#ui').hidden = mode !== 'ui'
-        const daylight = name !== 'gondola' && name !== 'gold' && name !== 'evening' && name !== 'sunset'
+        const daylight =
+          name !== 'glow' && name !== 'gondola' && name !== 'gold' && name !== 'evening' && name !== 'sunset'
         const light = document.querySelector('#light')
         if (/Day|昼/.test(light.title) && light.dataset.sun !== String(!daylight)) {
           if (!!window.isDusk === daylight) {
@@ -113,6 +114,22 @@ try {
             qa.angle({ yaw: -0.18, pitch: -0.224 })
           }
         }
+        const legs = {
+          glow: [54, 0.98, 0.115],
+          dock: [0, 0, -0.1],
+          span: [33, 0.17, 0.08],
+          beacon: [47, 0.58, 0.1],
+          bayview: [91, 0.78, 0.014],
+          cruise: [104, 0.04, 0.027],
+          moorings: [136, -0.12, 0.02]
+        }
+        if (legs[name]) {
+          qa.c().stamps = { hall: 0, desk: 0, park: 0, bay: 0, rail: 0, car: 0 }
+          qa.action('cruise')
+          const [clock, yaw, pitch] = legs[name]
+          Object.assign(qa.vehicle(), { clock, hold: true })
+          qa.angle({ yaw, pitch })
+        }
         if (name === 'stamp') qa.action('tour-park')
         if (name === 'mail') qa.action('letters')
         if (name === 'proposal') {
@@ -123,7 +140,7 @@ try {
       },
       [shot, mode]
     )
-    await p.waitForTimeout(['gold', 'gondola', 'evening', 'sunset'].includes(shot) ? 1650 : 780)
+    await p.waitForTimeout(['glow', 'gold', 'gondola', 'evening', 'sunset'].includes(shot) ? 1650 : 780)
     const path = 'review/' + lang.slice(0, 2) + '-' + name + '.jpg'
     await p.screenshot({ path, quality: 94, timeout: 12000 })
     console.log(path, await p.evaluate(() => qa.state().draw))

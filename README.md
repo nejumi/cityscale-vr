@@ -59,6 +59,12 @@ Press **M** or choose **Manage → City mail** in VR. A request comes from a spe
 
 The tour has no timer and costs the city nothing. A new town can earn a ticket with City Hall, the mayor’s desk, the pier and a drive. Add a park and a railway to complete the set.
 
+| Pass the lighthouse at sunset | Return to the marina |
+| --- | --- |
+| ![The red and white lighthouse from the foredeck at dusk](docs/images/glow.jpg) | ![The observation wheel, yachts and city from the water](docs/images/moorings.jpg) |
+
+With all six stamps, choose **Take a harbor cruise**. The boat leaves from the wheel, passes under the bridge and circles the lighthouse. Pause anywhere to take a look. Press **F** on desktop or **A** in VR to return to the pier.
+
 ## Play on a computer
 
 Use Node.js 22.12+ and npm. Run these commands in the repository root.
@@ -109,4 +115,4 @@ Want to see a larger town? Run `node tools/campaign.mjs` after setup. Import `re
 - [Rendering](src/graphics.js) and [city models](src/models.js) use district batches, simpler distant buildings, instanced traffic and cached shadows. [Vehicle models](docs/vehicles.jpg) share a texture atlas.
 - [Testing and asset credits](docs/development.md) include browser checks, a dense-city stress test, translation notes and third-party notices.
 
-The simulation groups residents by lot. Trains connect stations along straight roads. Commuters can change lines and use a seat on every segment they ride. Buses are visible and carry commuters in the simulation. You can drive a car, take a train and unlock the Ferris wheel. The enterable building is City Hall. WebXR controls have been exercised with an emulator. Performance on a physical Quest 3S remains unverified.
+The simulation groups residents by lot. Trains connect stations along straight roads. Commuters can change lines and use a seat on every segment they ride. Buses are visible and carry commuters in the simulation. You can drive a car, take a train and unlock the Ferris wheel and harbor cruise. The enterable building is City Hall. WebXR controls have been exercised with an emulator. Performance on a physical Quest 3S remains unverified.

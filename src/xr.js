@@ -792,11 +792,19 @@ export function xrControls(app) {
         n >= rideThreshold ? app.spinWheel : () => message(stampStatus(c)),
         n >= rideThreshold
       )
-      btn(642, 622, 595, 85, app.trail() ? tr('案内をやめる') : tr('視察へ戻る'), () => {
-        if (app.trail()) app.beginTrip('stop')
-        page = 2
-        refresh()
-      })
+      if (n === 6) btn(642, 622, 380, 85, tr('港をめぐる遊覧船に乗る'), () => app.action('cruise'), true)
+      btn(
+        n === 6 ? 1036 : 642,
+        622,
+        n === 6 ? 201 : 595,
+        85,
+        app.trail() ? tr('案内をやめる') : tr('視察へ戻る'),
+        () => {
+          if (app.trail()) app.beginTrip('stop')
+          page = 2
+          refresh()
+        }
+      )
     } else if (page === 12) {
       const { entries, total, origin } = tripChoices(s, app.origin(), departure, offsetStop, 4)
       text(
@@ -950,7 +958,7 @@ export function xrControls(app) {
         )
       )
       btn(35, 492, 389, 94, tr('昼・夕景'), app.toggleLight)
-      if (app.vehicle()?.kind === 'wheel')
+      if (app.vehicle()?.hold !== undefined)
         btn(443, 492, 389, 94, app.vehicle().hold ? tr('動かす') : tr('眺める'), () => app.action('hold'))
       else
         btn(443, 492, 389, 94, tr('定点視察'), () => {

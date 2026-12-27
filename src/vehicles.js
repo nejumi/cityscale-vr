@@ -1,3 +1,4 @@
+import { excursionBoat, sailingLabel } from './cruise.js'
 import { coachGraphics, decal } from './rail-art.js'
 import { network, runningTime } from './transit.js'
 import { gondolaInterior, wheelLabel } from './wheel.js'
@@ -208,6 +209,7 @@ export function vehiclePose(v) {
   return pos
 }
 export function caption(v, xr = false) {
+  if (v.kind === 'boat') return sailingLabel(v, xr)
   if (v.kind === 'wheel') return wheelLabel(v, xr)
   if (v.kind === 'car')
     return (
@@ -808,7 +810,7 @@ function sedan(parent) {
 export function interiors(scene, renderer, world) {
   const train = new T.Group(),
     auto = new T.Group()
-  let show, dashboard, mirrors, cabin
+  let show, dashboard, mirrors, cabin, deck
   train.visible = auto.visible = false
   scene.add(train, auto)
 
@@ -834,9 +836,15 @@ export function interiors(scene, renderer, world) {
       scene.add(cabin)
     }
     if (cabin) cabin.visible = v?.kind === 'wheel'
-    if (v?.kind === 'wheel') {
-      cabin.position.set(v.x, v.y, v.z)
-      cabin.rotation.y = v.yaw
+    if (v?.kind === 'boat' && !deck) {
+      deck = mesh(excursionBoat(true))
+      scene.add(deck)
+    }
+    if (deck) deck.visible = v?.kind === 'boat'
+    if (cabin?.visible || deck?.visible) {
+      const interior = deck?.visible ? deck : cabin
+      interior.position.set(v.x, v.y, v.z)
+      interior.rotation.y = v.yaw
       return
     }
     if (!v) return

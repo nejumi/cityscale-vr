@@ -47,3 +47,9 @@ In the same dense scene after these changes, the city model used 238,004 triangl
 ## Route signs and viaducts
 
 The stop signs reuse two cells of the existing city atlas. Signs redraw after a network, frequency, city name or language change. Each bus carries its line ID in the motion buffer and displays it on one extra quad. Girder shadows, formwork ties and the striped pier bases reuse the street shader and an existing texture. For version 0.6 the dense stereo overview measured 238,772 triangles and 58 calls in standard mode and 198,048 and 52 in light mode. The standard train view measured 120,808 triangles across 50 calls. Geometry and instance buffers in the overview measured 35,276,892 bytes.
+
+## The harbor
+
+Distant boats, shared terrain and detailed boats occupy consecutive ranges in a single indexed mesh. Sliding the draw range switches the outer section without rebuilding the coastline. The close passenger deck is created at first boarding, with 3,064 triangles. The water reuses the baked solar depth map for shadows and the existing surface noise for the wake.
+
+The initial version of this harbor pushed the dense stereo overview to 241,034 triangles. With the distance switch, reduced ridge detail and fewer degenerate faces, the same shot measured 227,918 triangles in 58 calls, or 189,394 in 52 calls in light mode. The City Hall view measured 85,990 in 38 calls. The train interior and exterior together took 114,822 in 50 calls. Overview geometry and instance arrays occupied 35,353,344 bytes.
