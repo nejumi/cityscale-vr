@@ -2094,6 +2094,11 @@ async function start() {
   highlight.renderOrder = 65
   highlight.visible = false
   world.add(highlight)
+  function quality() {
+    eco = !eco
+    renderer.xr.setFoveation(eco ? 1 : 0.78)
+    shadowX = Infinity
+  }
   vr = xrControls({
     get,
     save,
@@ -2104,11 +2109,7 @@ async function start() {
     action,
     trail: () => trail,
     meter: () => ({ fps, eco }),
-    quality: () => {
-      eco = !eco
-      renderer.xr.setFoveation(eco ? 1 : 0.78)
-      shadowX = Infinity
-    },
+    quality,
     vehicle: () => vehicle,
     drivingPose,
     drive,
@@ -2262,6 +2263,29 @@ async function start() {
   // Local QA access requires a #review launch.
   if (location.hash === '#review')
     window.qa = {
+      quality,
+      meshInfo: () => {
+        const stats = {
+          buffers: 0,
+          textures: renderer.info.memory.textures,
+          geometries: renderer.info.memory.geometries
+        }
+        const seen = new Set()
+        const arrayBytes = (a) => {
+          if (a && !seen.has(a)) {
+            seen.add(a)
+            stats.buffers += a.byteLength
+          }
+        }
+        scene.traverse((o) => {
+          if (o.geometry) {
+            for (let attr of Object.values(o.geometry.attributes)) arrayBytes(attr.array)
+            arrayBytes(o.geometry.index?.array)
+            arrayBytes(o.instanceMatrix?.array)
+          }
+        })
+        return stats
+      },
       enter,
       leave,
       action,

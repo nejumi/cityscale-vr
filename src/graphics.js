@@ -132,7 +132,7 @@ export async function graphics(renderer) {
  varying vec3 p,n;
  varying vec2 v;
  void main(){
-   n=normal;v=uv;p=position;hue=tint;
+   n=normal;v=uv;p=position;hue=vec4(tint.rgb*(1./255.),tint.a);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`
   const skyFn = `
@@ -395,6 +395,22 @@ export class Batch {
       g.setAttribute(name, new T.Float32BufferAttribute(array, n))
     g.setIndex(this.index)
     return g
+  }
+  cityMesh(mat) {
+    // RGB is already 8-bit and the fourth channel is a material number.
+    // Keep positions and UVs at full precision for the 1.2 km map.
+    const g = new T.BufferGeometry()
+    const tint = new Uint8Array(this.colors.length)
+    for (let i = 0; i < tint.length; i++)
+      tint[i] = (i & 3) === 3 ? this.colors[i] : Math.round(this.colors[i] * 255)
+    const normals = new Int8Array(this.norm.length)
+    for (let i = 0; i < normals.length; i++) normals[i] = Math.round(this.norm[i] * 127)
+    g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3))
+    g.setAttribute('normal', new T.BufferAttribute(normals, 3, true))
+    g.setAttribute('tint', new T.BufferAttribute(tint, 4))
+    g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
+    g.setIndex(this.index)
+    return new T.Mesh(g, mat)
   }
   mesh(mat) {
     return new T.Mesh(this.geo(), mat)

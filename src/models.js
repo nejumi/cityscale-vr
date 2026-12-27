@@ -253,7 +253,18 @@ function road(b, c, a) {
     b.box(X + 0.6 * (1 - s), 6.3, Z - 0.6 * s, s ? 0.28 : 1.45, 0.18, s ? 1.45 : 0.28, cream, 5)
   }
 }
-function railway(b, c, s) {
+function railway(mat, c, s) {
+  const b = new Batch()
+  const ranges = []
+  // Store both sets of indices in one buffer and select a set per segment.
+  // The line stays continuous when its neighboring stations switch detail levels.
+  let start = 0
+  function section(cheap, rx = 12, rz = 12) {
+    const mid = b.index.length
+    cheap()
+    ranges.push({ start, mid, end: b.index.length, x: b.x, z: b.z, rx, rz, active: -1 })
+    start = b.index.length
+  }
   let aligned = new Set()
   for (let tr of s.tracks) {
     const { a, dx, dz, len } = tr,
@@ -272,6 +283,22 @@ function railway(b, c, s) {
       for (let k of [-1, 1]) box(x, 0, 5.5 * k, 0.89, H, 0.88, 0xb5b3ad)
       box(x, H - 1.6, 0, 1.5, 0.75, 11.7, grey)
     }
+    section(
+      () => {
+        box(0, H - 1, 0, D, 1.25, 4.72, 0xabaeaf)
+        for (let i = 0; i < len; i += 3) {
+          let off = -D / 2 + L * (i + 0.5)
+          for (let k of [-1, 1]) {
+            const x = dx * off + dz * 5.5 * k,
+              z = dz * off + dx * 5.5 * k
+            b.wall(x, 0, z, 1.07, H, 0, 0xa1a6a6)
+            b.wall(x, 0, z, 1.07, H, pi * 0.5, 0xa1a6a6)
+          }
+        }
+      },
+      dx ? D / 2 : 6,
+      dz ? D / 2 : 6
+    )
     for (let t of [a, tr.b]) {
       if (aligned.has(key(t.x, t.z) + dx)) continue
       aligned.add(key(t.x, t.z) + dx)
@@ -299,6 +326,13 @@ function railway(b, c, s) {
             sign
           )
         }
+      section(() => {
+        box(0, H - 0.4, 0, 21, 1, 11.5, grey)
+        for (let q of [-1, 1]) {
+          box(0, H + 4.5, 3.86 * q, 22, 0.44, 4, 0xcee1e0)
+          box(8, 0, 6.7 * q, 3, H + 4.7, 2.34, 0x899ba4)
+        }
+      })
     }
   }
   for (let t of Object.values(c.map))
@@ -306,14 +340,52 @@ function railway(b, c, s) {
       b.move(t.x * L, t.z * L)
       b.box(6, 0, 0, 1.2, 5, 2, teal)
       b.wall(6, 3, 1.03, 3, 0.75, 0, white, 46)
+      section(() => b.wall(6, 0, 0, 2, 5, 0, teal))
     }
+  const mesh = b.cityMesh(mat),
+    g = mesh.geometry,
+    index = g.index
+  const saved = index.array.slice()
+  index.setUsage(T.DynamicDrawUsage)
+  if (!saved.length) mesh.visible = false
+  mesh.userData.sync = (x, z, radius, limit) => {
+    let dirty = false
+    for (const part of ranges) {
+      const dx = Math.max(0, Math.abs(x - part.x) - part.rx)
+      const dz = Math.max(0, Math.abs(z - part.z) - part.rz)
+      const d = dx * dx + dz * dz
+      const level = d > limit * limit ? 0 : d > radius * radius ? 1 : 2
+      if (level !== part.active) {
+        dirty = true
+        part.active = level
+      }
+    }
+    if (!dirty) return
+    let used = 0
+    for (const part of ranges) {
+      if (!part.active) continue
+      const slice =
+        part.active === 2 ? saved.subarray(part.start, part.mid) : saved.subarray(part.mid, part.end)
+      index.array.set(slice, used)
+      used += slice.length
+    }
+    g.setDrawRange(0, used)
+    mesh.visible = used > 0
+    if (used) {
+      index.clearUpdateRanges()
+      index.addUpdateRange(0, used)
+      index.needsUpdate = true
+    }
+  }
+  return mesh
 }
 // Spatial batches. Only touched districts and roads sharing an edge rebuild after a change.
 const chunks = new Map(),
   side = 6
 // Keep distant districts in a single vertex buffer. When a district switches
 // detail level, only the index list changes, never the vertex attributes.
-let distant = null
+let distant = null,
+  currentRail = null
 function makeDistant(mat) {
   let list = [...chunks.values()].filter((ch) => ch.low.geometry.index.count > 0)
   const geo = mergeGeometries(list.map((ch) => ch.low.geometry)),
@@ -337,6 +409,8 @@ function makeDistant(mat) {
         }
       geo.setDrawRange(0, count)
       mesh.visible = count > 0
+      index.clearUpdateRanges()
+      if (count) index.addUpdateRange(0, count)
       index.needsUpdate = true
     }
   }
@@ -344,7 +418,6 @@ function makeDistant(mat) {
 export function cityModel(c, s, mat, old) {
   if (old) {
     old.removeFromParent()
-    old.userData.rail.geometry.dispose()
   }
   const root = new T.Group(),
     blocks = new Map()
@@ -378,10 +451,20 @@ export function cityModel(c, s, mat, old) {
     distant.sync()
   }
   root.add(distant.mesh)
-  const track = new Batch()
-  railway(track, c, s)
-  root.userData.rail = track.mesh(mat)
-  root.add(root.userData.rail)
+  const railKey =
+    Object.values(c.map)
+      .filter((a) => a.station)
+      .map((a) => key(a.x, a.z))
+      .join(';') +
+    '|' +
+    s.tracks.map((t) => key(t.a.x, t.a.z) + ',' + t.dx + ',' + t.len).join(';')
+  if (!old || old.userData.railKey !== railKey) {
+    old?.userData.rail.geometry.dispose()
+    currentRail = railway(mat, c, s)
+  } else currentRail = old.userData.rail
+  root.userData.railKey = railKey
+  root.userData.rail = currentRail
+  root.add(currentRail)
   return { mesh: root, blocks }
 }
 export function fidelity(x, z, walking, lightweight = false, bake = false, zoom = 300, eco = false) {
@@ -399,6 +482,7 @@ export function fidelity(x, z, walking, lightweight = false, bake = false, zoom 
           ? 200
           : 370
   const edge = bake ? 490 : eco && walking ? 335 : walking ? (lightweight ? 490 : 720) : Infinity
+  currentRail.userData.sync(x, z, near + 20, edge)
   let changed = false
   for (let ch of chunks.values()) {
     let d = Math.hypot(
@@ -470,8 +554,8 @@ function makeChunk(minX, minZ, c, mat) {
           }
       }
   return {
-    hi: b.mesh(mat),
-    low: far.mesh(mat),
+    hi: b.cityMesh(mat),
+    low: far.cityMesh(mat),
     blocks,
     x: (minX + (side - 1) / 2) * L,
     z: (minZ + (side - 1) / 2) * L
@@ -583,7 +667,7 @@ export function surroundings(mat) {
     }
     wheel.beam(p(-2.018, a, 31), p(1, a, 31), 0.12, iron, 6)
   }
-  return { env: b.mesh(mat), wheel: wheel.mesh(mat) }
+  return { env: b.cityMesh(mat), wheel: wheel.mesh(mat) }
 }
 function pedestrian() {
   let b = new Batch()
@@ -618,23 +702,23 @@ export function fleet(batch, n, colors, paint) {
 }
 export function life(root, U) {
   const paint = bodyPaint(U.fleet.value, U)
-  const cars = fleet(
-    exterior('auto'),
-    60,
-    [0xffffff, 0xa1bbc2, 0x436998, 0xe28274, 0xf4f1e1, 0x45566c, 0xfdfdfd, 0xe0bc5e],
-    paint
-  )
-  const trains = fleet(exterior('rail'), 120, [white], paint),
+  const colors = [0xffffff, 0xa1bbc2, 0x436998, 0xe28274, 0xf4f1e1, 0x45566c, 0xfdfdfd, 0xe0bc5e]
+  const palette = colors.map((c) => new T.Color(c))
+  const cars = fleet(exterior('auto'), 60, colors, paint),
+    smallCars = fleet(exterior('auto', true), 60, colors, paint),
+    trains = fleet(exterior('rail'), 120, [white], paint),
+    smallTrains = fleet(exterior('rail', true), 120, [white], paint),
     bus = fleet(exterior('bus'), 6, [white], paint),
     people = fleet(pedestrian(), 100, [0xfffdfd, 0xfdb68e, 0x8095bc, 0xd57476, 0x6db9ba, 0xa89888])
-  root.add(cars, trains, bus, people)
+  const groups = [cars, smallCars, trains, smallTrains, bus, people]
+  root.add(...groups)
   let paths = [],
     tracks = [],
     freq,
     nBus
   const dummy = new T.Object3D()
-  let camera, forward, lite, ride
-  function put(m, x, y, z, angle, scale = 1) {
+  let camera, forward, lite, ride, carLimit, trainLimit
+  function put(m, x, y, z, angle, scale = 1, serial = 0) {
     if (forward) {
       const X = x - camera.x,
         Z = z - camera.z,
@@ -646,6 +730,13 @@ export function life(root, U) {
         X * forward.x + Z * forward.z + (y - camera.y) * forward.y < -10 - 0.2 * Math.sqrt(d2)
       )
         return
+    }
+    if (m === cars || m === trains) {
+      const d = (x - camera.x) ** 2 + (z - camera.z) ** 2 + (y - camera.y) ** 2
+      if (m === cars) {
+        if (d > carLimit) m = smallCars
+        m.setColorAt(m.count, palette[serial % palette.length])
+      } else if (d > trainLimit) m = smallTrains
     }
     dummy.position.set(x, y, z)
     dummy.rotation.y = angle
@@ -681,7 +772,9 @@ export function life(root, U) {
     forward = dir
     lite = lightweight
     ride = driver
-    for (let m of [cars, trains, bus, people]) m.count = 0
+    carLimit = (eco ? 67 : lite ? 98 : 158) ** 2
+    trainLimit = (eco ? 85 : lite ? 133 : 220) ** 2
+    for (let m of groups) m.count = 0
     for (let [i, { path, traffic }] of paths.entries()) {
       let max = path.length - 1
       function walk(t, m, foot = false) {
@@ -707,7 +800,15 @@ export function life(root, U) {
           turn += Math.atan2(nx * dz - nz * dx, nz * dz + nx * dx) * blend
         }
         if (driver && Math.hypot(x - driver.x, z - driver.z) < (m === bus ? 7.55 : 4.88)) return
-        put(m, x, 0.065 + (foot ? 0.035 * Math.sin(t * 108) : 0), z, turn, foot ? 0.94 + (i % 5) * 0.028 : 1)
+        put(
+          m,
+          x,
+          0.065 + (foot ? 0.035 * Math.sin(t * 108) : 0),
+          z,
+          turn,
+          foot ? 0.94 + (i % 5) * 0.028 : 1,
+          i
+        )
       }
       if (eco && i >= nBus && i % 2) continue
       walk(time * (0.32 - 0.18 * traffic) + i * 3.8462, i < nBus ? bus : cars)
@@ -733,9 +834,10 @@ export function life(root, U) {
         )
       tr.pos = pos
     }
-    for (let m of [cars, trains, bus, people]) {
+    for (let m of groups) {
       m.visible = m.count > 0
       if (m.visible) m.instanceMatrix.needsUpdate = true
+      if (m.visible && (m === cars || m === smallCars)) m.instanceColor.needsUpdate = true
     }
   }
   return { setup, update }

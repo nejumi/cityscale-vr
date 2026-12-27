@@ -1,0 +1,29 @@
+# Drawing a dense city
+
+[Development guide](development.md) · [Rendering test](../tools/dense-render.mjs)
+
+The same 2,311 developed lots, 22,775 residents, 545 commuter routes and 52 rail segments were used for each view. These are structural counts recorded in Chrome with an emulated stereo headset. The scene has an initial pause to keep traffic and the simulation consistent between runs. Triangle counts are totals for both views on the sampled frame. Draw calls include both eyes.
+
+| View | Triangles before | Triangles after | Calls before | Calls after |
+| --- | ---: | ---: | ---: | ---: |
+| City model | 358,216 | 267,608 | 60 | 60 |
+| City Hall entrance | 149,908 | 92,896 | 38 | 40 |
+| Train | 176,244 | 120,552 | 46 | 48 |
+| City model, light mode | 290,396 | 205,580 | 52 | 52 |
+| City Hall entrance, light mode | 140,528 | 80,544 | 36 | 38 |
+| Train, light mode | 154,832 | 97,220 | 44 | 46 |
+
+The geometry and instance transform arrays tracked by the test in the city model view took 65,937,380 bytes before and 39,517,208 bytes after. This excludes textures, driver allocations, CPU scratch space and framebuffers. Some views use two additional calls to draw a simpler fleet at a distance. The close-up vehicle models and the interiors remain intact.
+
+## How it works
+
+- City vertex buffers store colors and material IDs in unsigned bytes, and unit normals in normalized signed bytes. Positions and UV coordinates retain full precision.
+- The railway stores near and distant versions of each segment and station. Only the active index ranges are submitted. Construction elsewhere reuses the rail geometry while the track layout stays the same.
+- Distant cars and trains share the vehicle atlas with nearby traffic. Their meshes omit small rooftop equipment, mirrors and wheel details.
+- The monthly economy and passenger counts use the same inputs at either graphics setting.
+
+## Run a comparison
+
+Build with `npm ci` and `npm run build`. Run `node tools/dense-render.mjs sample` on a machine with Chrome. Look at the JSON summary and images under `review/`. Repeat with another label on the build you want to compare. For the original baseline, use commit `004efd8` with the same test harness, dense map fixture and review-only instrumentation.
+
+Counts can shift as the art and traffic evolve. The next hardware check should capture frame times and sustained performance on Quest 3S in the same three places, including a moving train, with both graphics presets. Emulator timing cannot establish device performance.

@@ -3,7 +3,7 @@ import { Batch } from './graphics.js'
 
 // Photographic UV coordinates are in pixels in the 1254 x 1254 atlas.
 // A section tapers the bodywork at the sill, shoulder and roof.
-export function exterior(type) {
+export function exterior(type, distant = false) {
   const b = new Batch(),
     rail = type === 'rail',
     auto = type === 'auto'
@@ -72,6 +72,50 @@ export function exterior(type) {
         0x13171a
       )
     }
+  }
+  if (distant) {
+    // Large surfaces still use the original atlas. Small body panels, mirrors,
+    // HVAC fins and individual wheels disappear once the vehicle is far away.
+    if (auto) {
+      const profile = [
+        [23, 1051, 0.91],
+        [223, 1007, 1],
+        [361, 948, 0.81],
+        [529, 958, 0.83],
+        [694, 1014, 0.94]
+      ]
+      for (let i = 1; i < profile.length; i++) {
+        const [u, v, w] = profile[i - 1],
+          [u2, v2, w2] = profile[i]
+        for (const q of [-1, 1])
+          side(q, [
+            [u, bottom, 0.94],
+            [u2, bottom, 0.94],
+            [u2, v2, w2],
+            [u, v, w]
+          ])
+        if (i === 3) b.floor(0, height(v), 0.5 * (pos(u) + pos(u2)), 2 * W * w, pos(u) - pos(u2), 0xebeef1)
+        else strip(i < 3 ? front : rear, pos(u), pos(u2), height(v), height(v2), w, w2, v, v2, i > 3)
+      }
+      strip(front, L / 2, L / 2, y0, height(1051), 0.94, 0.91, bottom, 1041)
+      strip(rear, -L / 2, -L / 2, y0, height(1014), 0.94, 0.94, bottom, 1018, true)
+    } else {
+      for (const q of [-1, 1]) {
+        const uv = q > 0 ? front : rear
+        side(q, [
+          [left, bottom],
+          [right, bottom],
+          [right, top],
+          [left, top]
+        ])
+        strip(uv, (q * L) / 2, (q * L) / 2, y0, H, 1, 1, uv[2], uv[3], q < 0)
+        b.wall(q * W * 0.84, 0.11, 0, L * 0.97, y0, (q * Math.PI) / 2, 0x313b40)
+      }
+      b.floor(0, H, 0, W * 2, L, 0xdbdedf)
+      b.floor(0, H + 0.03, 0, 1.55, 3.21, 0x8c999a)
+    }
+    b.floor(0, 0.008, 0, W * 1.87, L * 0.98, 0x292c30)
+    return b
   }
   if (auto) {
     // Glazed roof follows the windscreen in five cross-sections.

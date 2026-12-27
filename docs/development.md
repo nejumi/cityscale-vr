@@ -47,6 +47,8 @@ node tools/tour.mjs
 TEST_LOCALE=en-US node tools/xrtour.mjs
 ```
 
+[Dense-city rendering](performance.md) records stereo geometry costs, draw calls and memory measurements for the same map before and after the detail changes.
+
 The IWER tests simulate a headset and controllers. They check input paths and state changes. To evaluate frame pacing and comfort, repeat on a physical headset in both graphics modes. Include a dense downtown, a train arriving at a station and a walk through City Hall.
 
 To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --directory receiver` in a separate terminal. Then run `node tools/transfertest.mjs` and `TEST_LOCALE=en-US node tools/transfertest.mjs`. These checks require an internet connection for signaling. They verify reception, storage and reopening in isolated browser contexts. Keep the test server limited to the receiver directory.
