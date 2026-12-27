@@ -1,3 +1,4 @@
+import { readyToLift } from './crane.js'
 import { cargoXR, title as portTitle } from './port-display.js'
 import { drives, routeTitle } from './guidance.js'
 import { roadPage } from './roadworks.js'
@@ -1404,7 +1405,13 @@ export function xrControls(app) {
             return
           }
           if (!walk) app.enter('hall')
-          else {
+          else if (!show && app.atPort()) {
+            if (readyToLift(c)) return app.freightAction('game')
+            app.freightFile(true)
+            page = 18
+            show = first = true
+            refresh()
+          } else {
             page = 1
             show = true
             locate()

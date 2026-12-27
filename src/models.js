@@ -1,3 +1,4 @@
+import { freightCar, cargoRun, assignCargo } from './cargo-rail.js'
 import { hall } from './city-hall.js'
 import { crossing, harbor } from './harbor.js'
 import { walkways, stroll } from './sidewalk.js'
@@ -749,6 +750,8 @@ export function life(root, U) {
     town,
     walkers = [],
     trainsOnLine,
+    freightTrain,
+    distantFreight,
     lastUpdate = 0
   const dummy = new T.Object3D()
   let camera, forward, lite, ride, carLimit, trainLimit
@@ -757,7 +760,14 @@ export function life(root, U) {
       const X = x - camera.x,
         Z = z - camera.z,
         d2 = X * X + Z * Z
-      if (d2 > (m === people ? (lite ? 96 : 160) ** 2 : m === trains ? 420 ** 2 : (lite ? 200 : 345) ** 2))
+      if (
+        d2 >
+        (m === people
+          ? (lite ? 96 : 160) ** 2
+          : m === trains || m === freightTrain
+            ? 420 ** 2
+            : (lite ? 200 : 345) ** 2)
+      )
         return
       if (
         !(ride && d2 < 90 * 90) &&
@@ -765,12 +775,12 @@ export function life(root, U) {
       )
         return
     }
-    if (m === cars || m === trains) {
+    if (m === cars || m === trains || m === freightTrain) {
       const d = (x - camera.x) ** 2 + (z - camera.z) ** 2 + (y - camera.y) ** 2
       if (m === cars) {
         if (d > carLimit) m = smallCars
         m.setColorAt(m.count, palette[serial % palette.length])
-      } else if (d > trainLimit) m = smallTrains
+      } else if (d > trainLimit) m = m === freightTrain ? distantFreight : smallTrains
     }
     if (m === people) {
       const d2 = (x - camera.x) ** 2 + (z - camera.z) ** 2 + (y - camera.y) ** 2
@@ -787,6 +797,15 @@ export function life(root, U) {
   }
   function setup(c, s) {
     trainsOnLine = corridors(s.tracks, L)
+    if (c.freight) {
+      assignCargo(trainsOnLine.lines, s)
+      if (!freightTrain && s.cargo.loads) {
+        freightTrain = fleet(freightCar(), 120, [white], paint)
+        distantFreight = fleet(freightCar(true), 120, [white], paint)
+        groups.push(freightTrain, distantFreight)
+        root.add(freightTrain, distantFreight)
+      }
+    }
     paths = assignFleet(c, s, paths)
     town = c
     walkers = walkways(c, paths, walkers)
@@ -822,11 +841,13 @@ export function life(root, U) {
       if (riding === i) continue
       const line = lines[i],
         { x, z, dx, dz } = line
-      const cycle = (time + 12 + ((i * 31.37) % line.seconds)) % (2 * line.seconds)
+      const clock = time + 12 + ((i * 31.37) % line.seconds)
+      const cycle = clock % (2 * line.seconds)
+      const cargo = cargoRun(line, Math.floor(clock / (2 * line.seconds)), town.freq)
       const pos = trainOffset(line, cycle)
       for (let j of [-6.14, 6.14])
         put(
-          trains,
+          cargo ? freightTrain : trains,
           x + dx * (pos + j),
           dx ? 7.1 : 14.1,
           z + dz * (pos + j),

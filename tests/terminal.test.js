@@ -93,3 +93,33 @@ test('all six manifests, incorrect placements, inputs during travel and variable
   }
   assert.equal(layouts.size, 6)
 })
+import { assignCargo, freightCar, cargoRun } from '../src/cargo-rail.js'
+import { corridors } from '../src/transit.js'
+test('freight and passenger timetables share a single train on each continuous corridor', () => {
+  const c = create()
+  assert(commitPort(c, portQuote(c, assess(c))))
+  for (const frequency of [2, 4, 7, 9, 10]) {
+    c.freq = frequency
+    const s = assess(c)
+    const { lines } = corridors(s.tracks, 24)
+    assignCargo(lines, s)
+    for (const l of lines) {
+      const n = Math.ceil(s.cargo.loads / 6)
+      assert.equal(l.freight, n)
+      assert.equal(
+        Array.from({ length: frequency + n }, (_, i) => cargoRun(l, i, frequency)).filter(Boolean).length,
+        n
+      )
+    }
+  }
+  for (const far of [true, false]) {
+    const m = freightCar(far)
+    assert(m.index.length / 3 <= (far ? 90 : 640))
+    assert(m.pos.every(Number.isFinite))
+    for (let i = 0; i < m.pos.length; i += 3) {
+      assert(Math.abs(m.pos[i]) < 1.54)
+      assert(m.pos[i + 1] >= 0 && m.pos[i + 1] <= 3.7)
+      assert(Math.abs(m.pos[i + 2]) < 6.14)
+    }
+  }
+})

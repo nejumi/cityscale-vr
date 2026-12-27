@@ -73,6 +73,22 @@ try {
   await snap('light-hall')
   await p.evaluate(() => qa.leave())
   await snap('light-overview')
+  // Keep the benchmark city's population constant for the new-build comparison.
+  // Only the last training view bypasses the 100-unit milestone.
+  await p.evaluate(() => qa.action('port-confirm'))
+  assert(await p.evaluate(() => qa.s().cargo.loads > 0))
+  await snap('light-port')
+  await p.evaluate(() => qa.quality())
+  await snap('port')
+  await p.evaluate(() => qa.enter('wharf'))
+  await snap('wharf')
+  await p.evaluate(() => {
+    qa.c().freight.shipped = 100
+    qa.action('port-game')
+    q.quaternion.set(Math.sin(-0.224), 0, 0, Math.cos(-0.224))
+  })
+  await snap('crane')
+  assert.equal(await p.evaluate(() => qa.vehicle()?.kind), 'crane')
   assert.deepEqual(errors, [])
   for (const v of Object.values(results)) assert(v.tris > 1000)
   assert(results['light-overview'].tris < results.overview.tris)

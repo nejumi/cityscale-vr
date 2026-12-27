@@ -24,11 +24,13 @@ function chain(c, start) {
 }
 export function routeTitle(info) {
   return (
-    (info.category === 'waterfront'
-      ? tr('海辺')
-      : info.category === 'end'
-        ? tr('いちばん遠い道')
-        : types[info.category][0]) +
+    (info.category === 'pier'
+      ? tr('南ふ頭')
+      : info.category === 'waterfront'
+        ? tr('海辺')
+        : info.category === 'end'
+          ? tr('いちばん遠い道')
+          : types[info.category][0]) +
     '　' +
     (info.x + 40) +
     '−' +
@@ -65,6 +67,7 @@ export function drives(c, v) {
     }
   }
   if (min <= 16) add('waterfront', bay, bay)
+  if (c.freight) add('pier', c.map['6,8'], c.map['6,8'])
   for (const b of order) {
     if (b === start) continue
     for (const [dx, dz] of dirs) {

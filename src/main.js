@@ -1054,6 +1054,15 @@ function drivingPose() {
 function chairView() {
   return Math.abs(foot.x - hall.x * L - 0.45) < 0.36 && Math.abs(foot.z - hall.z * L + 6.56) < 0.35
 }
+function atPort() {
+  return !!(
+    walk &&
+    !vehicle &&
+    c.freight &&
+    ((Math.abs(foot.x - 144) < 13 && Math.abs(foot.z - 192) < 13) ||
+      (foot.x >= 155.56 && dockPath(foot.x, foot.z)))
+  )
+}
 function place() {
   let dx = foot.x - hall.x * L,
     dz = foot.z - hall.z * L
@@ -1114,7 +1123,15 @@ function place() {
       : a
         ? inspectLocal(a)
         : tr('未開発地')
-  if (c.freight && foot.x > 148 && foot.z > 179) return tr('南ふ頭　｜　貨物の出荷予定 ') + s.cargo.loads
+  if (atPort())
+    return (
+      tr('南ふ頭　｜　貨物の出荷予定 ') +
+      s.cargo.loads +
+      '　' +
+      (xr ? 'A' : 'E') +
+      '　' +
+      (readyToLift(c) ? tr('クレーンで積み込み') : portTitle())
+    )
   if (foot.x > 161 && Math.abs(foot.z) < 55) return tr('海岸遊歩道　｜　汐風線みなと公園駅前')
   return (
     (foot.x > 126 ? tr('みなと公園') : foot.x < -117 ? tr('西工業団地') : prefix() + tr('中央')) +
@@ -2188,6 +2205,10 @@ function freightAction(cmd) {
     a.base = null
   } else if (cmd === 'compare') {
     a.year = portYear(c, a.q)
+    if (speed && a.year) {
+      pause(0)
+      notify(tr('一時停止'))
+    }
   } else {
     const [k, delta] = cmd.split('-')
     editSettings(a.choice, k, delta === 'more' ? 1 : -1)
@@ -2650,7 +2671,8 @@ function controls() {
       $('#ui').hidden = hide = !hide
     }
     if (k === 'KeyV') walk ? leave() : enter('hall')
-    if (k === 'KeyE' && walk) action(desk ? 'plan' : 'budget')
+    if (k === 'KeyE' && walk)
+      action(atPort() ? (readyToLift(c) ? 'port-game' : 'freight') : desk ? 'plan' : 'budget')
     if (k === 'KeyO' && !vehicle) action('freight')
     if (k === 'KeyJ' && !vehicle) action('traffic')
     if (k === 'KeyB') action('budget')
@@ -2741,6 +2763,7 @@ async function start() {
     shadowX = Infinity
   }
   vr = xrControls({
+    atPort,
     freightAction,
     freightFile,
     pickModel,

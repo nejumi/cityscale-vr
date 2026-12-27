@@ -52,6 +52,9 @@ try {
     right: () => click('crane-right'),
     exit: () => p.keyboard.press('f')
   })
+  await p.keyboard.press('e')
+  assert.equal(await p.evaluate(() => qa.vehicle().kind), 'crane')
+  await p.keyboard.press('f')
   await p.reload()
   await p.waitForFunction(() => window.qa?.state().frames > 2)
   assert.equal(await p.evaluate(() => qa.c().freight.shifts), 1)

@@ -120,3 +120,27 @@ test('compass uses north as zero and both solid cabin batches stay within their 
     assert(b.norm.every(Number.isFinite))
   }
 })
+import { portQuote, commitPort } from '../src/port-project.js'
+test('after construction the assisted trip to South Pier ends by the pedestrian gate', () => {
+  const c = create()
+  assert(commitPort(c, portQuote(c, assess(c))))
+  const w = begin(c),
+    cars = assignFleet(c, assess(c)),
+    list = drives(c, w)
+  assert.equal(list.length, 12)
+  assert(
+    assist(
+      c,
+      w,
+      list.find((o) => o.category === 'pier')
+    )
+  )
+  for (let t = 0; t < 180 && !w.arrived; t += 0.04) {
+    assistStep(w, 0.04, { gas: 1 }, t, cars)
+    driveFleet(cars, t, 0.04, w)
+    assert(fits(c, w.x, w.z, w.yaw))
+  }
+  assert(w.arrived)
+  const p = sidewalkExit(c, w, () => true)
+  assert(Math.abs(p.x - 144) < 13 && Math.abs(p.z - 192) < 13)
+})

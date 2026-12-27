@@ -28,4 +28,6 @@ await checkPanel(async ({ p, snap, press, point }) => {
     right: () => stick(1),
     exit: () => press('right', 'a-button')
   })
+  await press('right', 'a-button')
+  assert.equal(await p.evaluate(() => qa.vehicle()?.kind), 'crane')
 })

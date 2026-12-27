@@ -58,6 +58,9 @@ try {
         if (
           [
             'terminal',
+            'corridor',
+            'motors',
+            'cargo',
             'freighter',
             'wharf',
             'ships',
@@ -79,6 +82,16 @@ try {
             if (name === 'route') qa.action('port-map')
             else qa.angle({ x: 222, z: 245, dist: 129, pitch: 0.41, yaw: 1.15 })
           }
+        }
+        if (['corridor', 'motors', 'cargo'].includes(name)) {
+          qa.enter('wharf')
+          qa.angle(
+            name === 'motors'
+              ? { x: 158.72, z: 194.56, yaw: 0.65, pitch: 0.695 }
+              : name === 'cargo'
+                ? { x: -76, z: 12.37, yaw: 1.09, pitch: 0.28 }
+                : { x: -81.6, z: 13.72, yaw: 0.88, pitch: 0.384 }
+          )
         }
         if (name === 'crane' || name === 'control') {
           for (let i = 0; i < 15 && qa.c().freight.shipped < 100; i++) qa.tickMonth()

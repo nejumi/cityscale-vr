@@ -303,7 +303,15 @@ export function bodyPaint(atlas, U) {
  }
  void main(){
   vec3 base=color.rgb;
-  if(color.a>11.5){
+  if(color.a==7.){
+    float panel=fract(coord.x*20.);
+    float rib=1.-smoothstep(.16,.28,abs(panel-.31));
+    float trim=smoothstep(.46,.48,max(abs(coord.x-.5),abs(coord.y-.5)));
+    base*=.833+.176*rib-.17*trim;
+    if(coord.x<.19&&coord.x>.056&&coord.y>.61&&coord.y<.83)base=mix(base,vec3(.94,.9,.81),.89);
+  }else if(color.a==6.){
+    base=mix(vec3(1.,.92,.72),vec3(.91,.13,.053),braking);
+  }else if(color.a>11.5){
     base=vec3(.083,.102,.119)+vec3(.95,.57,.076)*numberLed(coord,braking);
   }else if(color.a>8.){
     vec3 skin=texture2D(atlas,coord).rgb;
