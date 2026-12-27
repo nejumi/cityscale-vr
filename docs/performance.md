@@ -109,7 +109,7 @@ Both columns use the updated houses, flowers, jets and birds. Counts can vary wi
 
 ## Fireworks from the pier
 
-The first viewing creates an instanced ribbon mesh, one additive pass for the bridge and halos, and a batch of lanterns. All three are hidden outside playback. A shared uniform colors the water and the night sky. There is no new reflection camera, shadow pass or full-screen bloom. The same star buffers are reused until the page is closed. The GPU evaluates drag, wind and gravity from the show clock. The CPU only changes the instance attributes when a shell enters or leaves the active set or the player changes quality.
+The first viewing creates an instanced ribbon mesh, one additive pass for the bridge and halos, and a batch of lanterns. The ribbons are hidden outside playback. The bridge and lanterns are also available for night walks. A shared uniform colors the water and the night sky. There is no new reflection camera, shadow pass or full-screen bloom. The same star buffers are reused until the page is closed. The GPU evaluates drag, wind and gravity from the show clock. The CPU only changes the instance attributes when a shell enters or leaves the active set or the player changes quality.
 
 On the initial city, frame 41.1 seconds into the local show, [the stereo controller test](../tools/xrfestival.mjs) measured 69,606 triangles in 16 draws at standard quality, and 59,622 in 16 at light quality. Repeated player launches share the cap of 1,190 instances at standard quality and 714 at light quality. The ribbons still incur transparent overdraw. Check the GPU frame time on hardware during the finale.
 
@@ -120,3 +120,18 @@ On the initial city, frame 41.1 seconds into the local show, [the stereo control
 With all 2,311 lots developed, the same emulated stereo overview used 33,047,952 bytes of vertex, index and instance arrays, down from 37,033,280 before packing and detail culling. The standard overview fell from 198,974 to 197,306 triangles in 44 draws. Light mode fell from 157,670 to 156,966 in 38 draws. These are submitted geometry and array sizes, not measurements of headset performance or total GPU memory.
 
 Run `node tools/materials.mjs` to compare nine frozen views against full precision. Across the sampled school, hospital, houses, City Hall and other views, the largest observed channel change was 3 out of 255. Run `node tools/stress.mjs` separately for the economy. A Mac Node.js run measured a 14.24 ms median monthly update for 22,775 initial residents, with the same population and cash after twelve months as the forecast.
+
+## A night drive
+
+Road materials encode the orientation of each lamp. The [lighting shader](../src/after-dark.js) adds a pool under it, plus a pair of beams that follow the player’s car. They approximate light on nearby surfaces and do not cast individual shadows. The display uses the existing vehicle atlas for window and lamp masks. The bridge batch includes the rotating lighthouse beam. Nine pairs of lanterns share a single instanced shape. Beyond 128 m only the glow remains.
+
+The same dense city and pose gave the following results with IWER. Each entry counts both eyes. A frame in the cabin can also involve an intermittent mirror refresh.
+
+| View | Day draws | Night draws | Day triangles | Night triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Standard overview | 44 | 46 | 197,810 | 198,434 |
+| Light overview | 38 | 40 | 157,218 | 157,842 |
+| Driver | 40 | 42 | 83,466 | 84,090 |
+| Train | 36 | 38 | 86,794 | 87,418 |
+
+The overview used 33,109,104 bytes of geometry arrays by day and 33,222,944 at night. Instancing and the distance cutoff reduced a night driving sample from 91,074 to 84,090 triangles. The revised fireworks finale at 41.1 seconds took 16 draws and 69,614 triangles, or 59,630 in light mode. These counters omit fragment shader time, transparent overdraw and thermal effects.

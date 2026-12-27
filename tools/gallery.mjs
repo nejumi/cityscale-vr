@@ -31,15 +31,11 @@ try {
         if (qa.state().walk) qa.leave()
         if (qa.state().tab) document.querySelector('#close')?.click()
         document.querySelector('#ui').hidden = mode !== 'ui'
-        const daylight =
-          name !== 'glow' && name !== 'gondola' && name !== 'gold' && name !== 'evening' && name !== 'sunset'
-        const light = document.querySelector('#light')
-        if (/Day|昼/.test(light.title) && light.dataset.sun !== String(!daylight)) {
-          if (!!window.isDusk === daylight) {
-            light.click()
-            window.isDusk = !daylight
-          }
-        }
+        const night = name.startsWith('night')
+        if (night) name = name.slice(5)
+        const wanted = night ? 2 : Number(['glow', 'gondola', 'gold', 'evening', 'sunset'].includes(name))
+        for (let i = 0; i < 2 && qa.lights().mode !== wanted; i++) document.querySelector('#light').click()
+        if (qa.lights().mode !== wanted) throw Error('Failed to set time of day')
         qa.angle({ x: 13, z: -13, dist: 362, yaw: -0.59, pitch: 0.502 })
         const sites = {
           harbor: { dist: 282, x: 35, z: -12, pitch: 0.411, yaw: -0.901 },
@@ -100,6 +96,10 @@ try {
         }
         if (sites[name]) qa.angle(sites[name])
         if (['hall', 'office', 'lobby', 'seat', 'miniature', 'shops'].includes(name)) qa.enter(name)
+        if (name === 'moon') {
+          qa.enter('bay')
+          qa.angle({ x: 219.52, z: 0.34, yaw: -1.233, pitch: 0.157 })
+        }
         if (name === 'streets') {
           qa.enter('hall')
           qa.angle({ x: 76, z: 37, yaw: -0.28, pitch: 0.025 })
@@ -289,6 +289,7 @@ try {
       },
       [shot, mode]
     )
+    if (shot.startsWith('night')) await p.waitForFunction(() => qa.lights().night > 0.995)
     await p.waitForTimeout(['glow', 'gold', 'gondola', 'evening', 'sunset'].includes(shot) ? 1650 : 780)
     if (shot === 'fireworks') {
       await p.waitForTimeout(1060)

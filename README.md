@@ -38,6 +38,16 @@ A **viewpoint** remembers what the neighborhood was like. Save one near a busy r
 
 Drag an area with **Housing**, **Retail** or **Industry**. Compare the cost, road access and initial capacity before you build. In VR, choose **Plan an area** and point at two opposite corners with the right trigger. **Z** or **Undo** reverses the whole project within the same month.
 
+## The last train home
+
+Press **T** twice from daylight, or choose **Explore → Day / Dusk / Night** twice in VR. Take the train through lit neighborhoods, drive to the harbor and look for the moon between the bridge towers. One more press brings the sun back. The city calendar stays on its own clock.
+
+![A grid of amber streetlights leads from downtown to the illuminated wheel and bridge](docs/images/nightday.jpg)
+
+| Follow the headlights | Watch the lighthouse sweep the bay |
+| --- | --- |
+| ![A car’s dashboard, navigation display and headlight beams at night](docs/images/en-nightfront.jpg) | ![A night cruise past the striped lighthouse under the moon](docs/images/nightbeacon.jpg) |
+
 ## A school within reach
 
 A crowded school and a distant one call for different investments. On the map, orange homes have a school nearby with too few places. A new wing can help. Red homes lie beyond its reach. Look for land closer to those families.
@@ -58,7 +68,7 @@ Press **Y** or open **Manage → Schools & hospitals** in VR. Check how many peo
 | --- | --- |
 | ![A local fireworks booking with expected attendance, cost, and closing city funds](docs/images/en-fest-ui.jpg) | Press **G** on foot or on the map, or choose **Manage → Harbor fireworks** in VR. The local show fits the starting city. Compare August with the earliest possible date. Extra rail seats can bring more people to the waterfront, but a shortage of water can still limit attendance. |
 
-Select **Review booking**, approve the cost and advance to the end of the event month. Choose **Watch from the pier**. Press **Space** or the **right trigger** to launch a heart, rings or a shower of gold. **F** or **A** returns you to the pier in daylight or at sunset. Replaying the show has no effect on the treasury.
+Select **Review booking**, approve the cost and advance to the end of the event month. Choose **Watch from the pier**. Press **Space** or the **right trigger** to launch a heart, rings or a shower of gold. **F** or **A** returns you to the pier with your previous lighting. Replaying the show has no effect on the treasury.
 
 ## A walk to the fountain
 
@@ -177,6 +187,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 | Car navigation | I, then hold W to drive | **Explore → Car navigation**, right trigger to drive |
 | Freight | O for dispatch and construction | **Manage → Rail loads → Rail freight & port** |
 | Manage | B for budget, E in the office | **Manage** tab |
+| Day, dusk and night | T | **Explore → Day / Dusk / Night** |
 | Schools & hospitals | Y on foot or on the map | **Manage → Schools & hospitals** |
 | Fireworks | G on foot or on the map, Space to launch, F to finish | **Manage → Harbor fireworks**, right trigger to launch, A to finish |
 | Pause or resume | Space outside a vehicle or show | Y |
@@ -184,7 +195,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.13.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.13.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.14.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.14.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
@@ -198,6 +209,8 @@ The hosted receiver accepts only the matching build. For a modified game, config
 Open the city menu and choose **Export** to keep a portable JSON file. Use **Import** in another browser to preview the name, budget and stamps before switching cities. The language setting stays on each device. In VR, **Manage → City saves** lets you switch between local slots. File selection is available outside immersive mode.
 
 Want to see a larger town? Run `node tools/campaign.mjs` after setup. Import `review/Cityscale-Grown-City.json` to visit the result of a complete playthrough with the starting budget. Run `node tools/charter.mjs` for a second save, `review/Cityscale-Gold-City.json`, with 7,005 residents and the gold crest. Save your own city first.
+
+![Moonlight over the bridge, from beside the paper lanterns on the promenade](docs/images/nightmoon.jpg)
 
 ## Project notes
 

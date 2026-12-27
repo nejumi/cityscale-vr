@@ -131,6 +131,10 @@ node tools/materials.mjs
 
 [The extended campaign](../tools/charter.mjs) buys four schools, three hospitals and one hospital extension for a combined 8,340 budget units. It validates all eight projections, plays twelve months with a save and reload halfway through, and exports a city with the gold crest. The browser check earns the award using the month button and inspects the emblem and lobby after reload. The materials check compares close views with and without packed texture coordinates.
 
+## After dark
+
+Press T twice from daylight to see the night view. Run `node tools/xrnight.mjs` to cycle the three states, board a car, check its headlights and restore daylight with emulated controllers. The desktop festival test returns to a night walk after replay. Use `node tools/dense-render.mjs midday` and `node tools/dense-render.mjs dark --night` for matching desktop and stereo views.
+
 ## Harbor fireworks
 
 [Booking and turnout](../src/harbor-fest.js) reserve evening capacity on every rail segment used, then limit attendance by room at the venue, access, spare power and spare water. [The booking desk](../src/festival-plan.js) advances a copy of the city to the scheduled month and shares that forecast across all three sizes. The player prepays once. The month-end ledger credits sponsors and vendors once. A saved booking carries the month and size, and the most recent result unlocks a replay without touching the city ledger.

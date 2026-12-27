@@ -23,6 +23,8 @@ for (const locale of ['en-US', 'ja-JP']) {
   shots.push('mail-ui', 'proposal-ui', 'dispatch-ui', 'loads-ui', 'busfleet-ui', 'artery-ui', 'project-ui')
   shots.push('miniature', 'mayor', 'medal')
   const show = lang === 'en' ? ['fest-ui', 'fireworks'] : ['fest-ui']
+  const views = ['nightfront']
+  if (lang === 'en') views.push('nightday', 'nightbeacon', 'nightmoon')
   const port = ['route-ui', 'crane']
   if (lang === 'en') port.unshift('pond', 'homes', 'terminal', 'corridor')
   if (!process.argv.includes('--reuse'))
@@ -39,6 +41,10 @@ for (const locale of ['en-US', 'ja-JP']) {
       env: { ...process.env, TEST_LOCALE: locale },
       stdio: 'inherit'
     })
+    execFileSync(process.execPath, ['tools/gallery.mjs', ...views], {
+      env: { ...process.env, TEST_LOCALE: locale },
+      stdio: 'inherit'
+    })
     execFileSync(process.execPath, ['tools/charter-view.mjs'], {
       env: { ...process.env, TEST_LOCALE: locale },
       stdio: 'inherit'
@@ -50,11 +56,14 @@ for (const locale of ['en-US', 'ja-JP']) {
     })
     copyFileSync('review/bus-front.jpg', 'review/' + lang + '-bus.jpg')
   }
-  shots.push('bus', 'crest', ...port, ...show)
+  shots.push('bus', 'crest', ...port, ...show, ...views)
   for (const shot of shots) {
     let single = [
       'day',
       'fireworks',
+      'nightday',
+      'nightbeacon',
+      'nightmoon',
       'streets',
       'gold',
       'gondola',
@@ -65,7 +74,14 @@ for (const locale of ['en-US', 'ja-JP']) {
       'pond',
       'homes'
     ].includes(shot)
-    const width = shot === 'fireworks' ? 1440 : shot === 'day' ? 1600 : shot.includes('-ui') ? 1280 : 960
+    const width =
+      shot === 'fireworks'
+        ? 1440
+        : shot === 'day' || shot === 'nightday'
+          ? 1600
+          : shot.includes('-ui')
+            ? 1280
+            : 960
     const path = 'docs/images/' + (single ? '' : lang + '-') + shot + '.jpg'
     await sharp('review/' + lang + '-' + shot + '.jpg')
       .resize({ width })
