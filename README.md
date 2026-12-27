@@ -254,6 +254,12 @@ Open the city menu and choose **Export** to keep a portable JSON file. Use **Imp
 
 Want to see a larger town? Run `node tools/campaign.mjs` after setup. Import `review/Cityscale-Grown-City.json` to visit the result of a complete playthrough with the starting budget. Run `node tools/charter.mjs` for a second save, `review/Cityscale-Gold-City.json`, with 7,005 residents and the gold crest. Save your own city first.
 
+## A year after the gold crest
+
+![South Pier and the new elevated line, with the wheel and apartment towers behind them](docs/images/harbor-year.jpg)
+
+Run `node tools/harbor-city.mjs`. Import `review/Cityscale-Harbor-City.json` for a December 2041 city with 6,967 residents. Three wind farms and two efficient plants kept the lights on through the summer. The port shipped 216 units, and 2,489 people came to the regional fireworks. Try **O → Load the ship**, or **G → Watch from the pier**. You can replay the show without charging the city again.
+
 ![Moonlight over the bridge, from beside the paper lanterns on the promenade](docs/images/nightmoon.jpg)
 
 ## Project notes

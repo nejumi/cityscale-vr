@@ -130,6 +130,10 @@ Serve `receiver/` on loopback port 5241 after `npm run quest`. Run `node tools/t
 
 [Container trains](../src/cargo-rail.js) take turns with the commuter trains on active corridors. The visible round trips illustrate the service mix. They do not advance the city's inventory. [Training](../src/crane.js) records completed manifests and uses the same three shape cues in both languages. It never awards resources. [Tests](../tests/terminal.test.js) check all six layouts, the visitor path, shape mismatch handling, save validation, mesh sizes and train assignments.
 
+## A playable harbor after the campaign
+
+[The harbor year](../tools/harbor-city.mjs) starts with the normal charter award, converts five power plants, opens the freight terminal, schedules the regional festival and runs 12 more monthly closes. It checks the electricity balance, city funds and crane access, then round-trips the save. Run `node tools/harbor-city.mjs` followed by `node tools/harbor-view.mjs` to check the import and both activities in Chrome. Use `TEST_LOCALE=en-US` for the English screenshots.
+
 ## Planning for a summer peak
 
 [Power dispatch](../src/power.js) pools generation from connected lots. Conventional and efficient plants supply a fixed amount. A wind plant uses the current calendar month, can take up to 80 surplus renewable units per turn, keeps 90% rounded down and stores up to 156. If generation is short, the same site can release up to 80 units. Only the monthly close commits charge to the lots. Repeated inspection, loading a save or looking at a map never charges the battery.

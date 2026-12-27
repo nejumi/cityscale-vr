@@ -253,6 +253,12 @@ Chrome で **`dist/Cityscale-VR.html`** を開きます。建物の素材や音�
 
 大きく育った街を見たいときは、セットアップ後に `node tools/campaign.mjs` を実行すると、初期資金から都市目標を4つ達成した街の記録 `review/Cityscale-Grown-City.json` ができます。`node tools/charter.mjs` なら、さらに人口7,005人で金の市章を獲得した `review/Cityscale-Gold-City.json` ができます。自分の街を保存してから読み込んでください。
 
+## 金の市章を獲得した翌年
+
+![南ふ頭と新しい高架線の奥に広がる住宅街と観覧車](docs/images/harbor-year.jpg)
+
+`node tools/harbor-city.mjs` を実行し、`review/Cityscale-Harbor-City.json` を読み込むと、2041年12月、人口6,967人の街を訪ねられます。風力3カ所と高効率発電所2カ所で夏を乗り切り、年間216の貨物を出荷しました。広域花火大会の来場者は2,489人です。**O →「クレーンで積み込み」** と **G →「海辺で花火を見る」** を試してみましょう。花火をもう一度見ても、市の予算は減りません。
+
 ![ちょうちんのある遊歩道から見る月夜の大橋](docs/images/nightmoon.jpg)
 
 ## さらに詳しく
