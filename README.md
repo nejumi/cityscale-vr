@@ -75,6 +75,8 @@ The hosted receiver accepts only the matching build. For a modified game, config
 
 **Saves are per browser.** Transferring the game does not copy your city. The city menu has three manual slots in addition to autosave. Clearing site data removes local saves.
 
+On the main branch, open the city menu and choose **Export** to keep a portable JSON file. Use **Import** in another browser to preview the name, budget and stamps before switching cities. The language setting stays on each device. In VR, **Manage → City saves** lets you switch between local slots. File selection is available outside immersive mode.
+
 ## Project notes
 
 ![The waterfront at sunset](docs/images/gold.jpg)

@@ -467,5 +467,18 @@
   "ここに建設する　": "Build here · ",
   "別の場所を選ぶ": "Choose a different site",
   "街の手紙を開く": "Open city mail",
-  "街が変わりました。手紙を選び直してください。": "The city has changed. Please choose a letter again."
+  "街が変わりました。手紙を選び直してください。": "The city has changed. Please choose a letter again.",
+  "街を持ち運ぶ": "Move a city between devices",
+  "建設済み区画": "Developed lots",
+  "書き出す": "Export",
+  "読み込む": "Import",
+  "街の名前と進行状況を JSON に保存します。この端末の言語は変わりません。": "The JSON file keeps the city name and progress. Language stays on this device.",
+  "書き出せませんでした。記録枠に保存してください。": "Export failed. Save to a local slot instead.",
+  "保存領域を確認してください。街は入れ替えていません。": "Check available browser storage. Your city is unchanged.",
+  "このファイルは開けません。Cityscale VR の記録を選んでください。": "Could not open the file. Choose a Cityscale VR save.",
+  "街の記録": "City saves",
+  "空き": "Empty",
+  "復元用": "Backup",
+  "選んだ記録を上書きします。": "This will overwrite the selected slot.",
+  "今の街を空き枠に保存します。": "Save the current city to this empty slot."
 }

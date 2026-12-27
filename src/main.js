@@ -1,3 +1,4 @@
+import { encodeCity, decodeCity, maxSaveBytes, replaceSave } from './save.js'
 import { project, accept, meet } from './letters.js'
 import { mailbox, stationery, address, impact, ratio } from './mailbox.js'
 import {
@@ -1499,6 +1500,7 @@ function panel(k, steady = false) {
       pill('office', tr('市長執務室へ')) +
       pill('save', tr('セーブ・新規開発'))
   } else if (k === 'confirm' || k === 'borrow') {
+    if (k === 'confirm' && !snap) return panel('save')
     title = k === 'borrow' ? tr('地方債を発行') : tr('現在の街を入れ替え')
     html =
       k === 'borrow'
@@ -1506,7 +1508,16 @@ function panel(k, steady = false) {
           tr('4,000万を受け取り、毎月180万を24カ月間返済します。総返済額は4,320万です。') +
           '</p>' +
           pill('bond', tr('発行する'))
-        : '<p>' +
+        : '<div class="banner">' +
+          snap.name +
+          '　' +
+          now(snap.m) +
+          '</div>' +
+          row(tr('資金'), cash(snap.money)) +
+          row(tr('建設済み区画'), num(Object.keys(snap.map).length)) +
+          row(tr('スタンプ旅'), stampCount(snap) + ' / 6') +
+          row(tr('お礼の手紙'), num(snap.letters?.length || 0)) +
+          '<p>' +
           tr('現在の自動保存が置き換わります。入れ替え前の街は復元用に1件保存します。') +
           '</p>' +
           pill('yes', tr('入れ替える'))
@@ -1535,6 +1546,16 @@ function panel(k, steady = false) {
     }
     if (get('backup')) html += pill('loadbackup', tr('入れ替え前に戻す'))
     html +=
+      '<h3>' +
+      tr('街を持ち運ぶ') +
+      '</h3>' +
+      '<div class="saveFiles">' +
+      pill('downloadCity', icon('Download', 17) + tr('書き出す')) +
+      pill('importCity', icon('Upload', 17) + tr('読み込む')) +
+      '</div>' +
+      '<p>' +
+      tr('街の名前と進行状況を JSON に保存します。この端末の言語は変わりません。') +
+      '</p>' +
       '<h3>' +
       tr('新しい街で始める') +
       '</h3>' +
@@ -1656,6 +1677,8 @@ function handleLetter(k) {
   }
 }
 function action(k) {
+  if (k === 'downloadCity') return exportFile()
+  if (k === 'importCity') return $('#cityfile').click()
   if (
     ['letters', 'revoke', 'sites', 'authorize', 'deliver'].includes(k) ||
     k.startsWith('accept-') ||
@@ -1751,30 +1774,79 @@ function action(k) {
     if (!k.startsWith('load')) return askName(true)
     return panel('confirm')
   }
-  if (k === 'yes' && snap) {
-    unload()
-    save('backup')
-    trail = null
-    $('#collected').hidden = true
-    proposal = null
-    c = snap
-    snap = null
-    undo = []
-    tab = ''
-    walk = false
-    ride = -1
-    speed = 0
-    month = 0
-    tool = 'look'
-    layer = 0
-    view = { ...fly }
-    if (Object.keys(c.map).length < 42) {
-      view.x = -185
-      view.dist = 255
-    }
-    refresh()
-    notify(tr('街を開きました。再生ボタンで時間が進みます'))
-    return
+  if (k === 'yes' && snap) return loadCity(snap)
+}
+function loadCity(next) {
+  if (!next) return false
+  try {
+    replaceSave(localStorage, saveKey, c, next)
+  } catch {
+    notify(tr('保存領域を確認してください。街は入れ替えていません。'))
+    return false
+  }
+  unload()
+  trail = null
+  $('#collected').hidden = true
+  proposal = null
+  sel = hover = ptr = null
+  held = {}
+  mark(null)
+  c = next
+  snap = null
+  undo = []
+  tab = ''
+  walk = false
+  ride = -1
+  speed = 0
+  month = 0
+  tool = 'look'
+  layer = 0
+  view = { ...fly }
+  if (Object.keys(c.map).length < 42) {
+    view.x = -185
+    view.dist = 255
+  }
+  refresh()
+  if (xr) vr.resetCity(view.x, view.z)
+  notify(tr('街を開きました。再生ボタンで時間が進みます'))
+  return true
+}
+function exportFile() {
+  try {
+    const body = encodeCity(c)
+    const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download =
+      'Cityscale-' +
+      c.name +
+      '-' +
+      (2027 + Math.floor(c.m / 12)) +
+      '-' +
+      String(1 + (c.m % 12)).padStart(2, '0') +
+      '.json'
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+  } catch {
+    notify(tr('書き出せませんでした。記録枠に保存してください。'))
+  }
+}
+let pendingRead = 0
+async function importFile(file) {
+  if (!file) return
+  const token = ++pendingRead,
+    prior = c
+  try {
+    if (file.size > maxSaveBytes) throw Error()
+    const city = decodeCity(await file.text())
+    if (token !== pendingRead || c !== prior || xr || tab !== 'save') return
+    $('#notice').hidden = true
+    snap = city
+    panel('confirm')
+  } catch {
+    if (token === pendingRead) notify(tr('このファイルは開けません。Cityscale VR の記録を選んでください。'))
   }
 }
 function tickMonth() {
@@ -1805,6 +1877,11 @@ function toggleLight() {
   vr?.refresh()
 }
 function controls() {
+  $('#cityfile').onchange = (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    importFile(file)
+  }
   $('#never').onclick = () => $('#namebox').close()
   $('#naming').onsubmit = (e) => {
     e.preventDefault()
@@ -2018,6 +2095,9 @@ async function start() {
   highlight.visible = false
   world.add(highlight)
   vr = xrControls({
+    get,
+    save,
+    loadCity,
     switchLanguage,
     beginTrip,
     spinWheel,

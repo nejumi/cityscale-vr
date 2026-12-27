@@ -49,3 +49,11 @@ for (let i = 0; i < 12; i++) {
 console.log('Median month (ms)', times.sort((a, b) => a - b)[6].toFixed(2))
 assert.equal(s.pop, f.pop)
 assert.equal(city.money, f.money)
+
+const { decodeCity, encodeCity } = await import('../src/save.js')
+const bytes = encodeCity(city)
+const copy = decodeCity(bytes)
+assert.deepEqual(copy.map, city.map)
+assert.deepEqual(assess(copy).pop, s.pop)
+assert.equal(copy.money, city.money)
+console.log('Save verified (bytes)', Buffer.byteLength(bytes))

@@ -1210,3 +1210,18 @@ aside .paper {
     flex-wrap: wrap;
   }
 }
+.saveFiles {
+  display: flex;
+  gap: 8px;
+}
+.saveFiles .wide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+#notice {
+  max-width: min(720px, 94vw);
+  white-space: normal;
+  width: max-content;
+}

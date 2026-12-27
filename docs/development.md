@@ -39,6 +39,8 @@ node tools/desktop.mjs
 node tools/language.mjs
 TEST_LOCALE=en-US node tools/xrbuild.mjs
 node tools/transport.mjs
+node tools/save.mjs
+TEST_LOCALE=en-US node tools/xrsave.mjs
 node tools/mail.mjs
 TEST_LOCALE=en-US node tools/xrmail.mjs
 node tools/tour.mjs
@@ -57,6 +59,10 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 - [Desktop controls](../src/main.js) and [WebXR](../src/xr.js) offer the same city to the player. Check both paths when adding a new action.
 - [Graphics](../src/graphics.js) sets up the camera, lighting and materials. [Models](../src/models.js) builds the city in chunks. [Vehicles](../src/vehicles.js) handles driving, the rail network and interiors.
 - [Screenshots](../tools/screenshots.mjs) captures the built game in Chrome at matching camera positions for both languages. Run `node tools/screenshots.mjs` and review the resulting images before committing.
+
+## Portable saves
+
+[The file codec](../src/save.js) writes a versioned JSON envelope with a city and its local history. Imported files are limited to 2 MiB. The reader copies the supported fields into fresh data objects, checks map coordinates, validates population limits and requires the gateway and one City Hall. Add new persistent state to this codec and [its round-trip tests](../tests/save.test.js) alongside changes to the model. The stress test exports and reopens a full map. A file import requires a preview and confirmation before a backup and an autosave are written.
 
 ## City mail
 

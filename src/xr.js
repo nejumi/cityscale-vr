@@ -10,6 +10,8 @@ const V = T.Vector3,
   P = Math.PI
 export function xrControls(app) {
   const { scene, renderer, world, rig, camera, state } = app
+  let slots = [],
+    choice = null
   let active = false,
     scale = 0.0054,
     angle = -0.36,
@@ -409,7 +411,63 @@ export function xrControls(app) {
         btn(34 + i * 210, 588, 194, 96, v ? v + tr('倍速') : tr('一時停止'), () => app.pause(v), speed === v)
       )
       btn(876, 588, 362, 96, tr('1年後の政策試算'), propose)
+      btn(34, 697, 411, 69, tr('街の記録'), openSlots)
       btn(876, 697, 362, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 9) {
+      text(38, 292, tr('街の記録') + '    ' + tr('このブラウザーに自動保存'), 36, '#8ff2e4')
+      slots.forEach((entry, i) => {
+        const y = 316 + i * 104
+        text(38, y + 49, i === 3 ? tr('復元用') : tr('記録 ') + (i + 1), 33, '#afc7d6', 142)
+        text(206, y + 50, entry ? entry.name + '   ' + now(entry.m) : tr('空き'), 36, '#fffbe2', 480)
+        if (i < 3) btn(710, y, 234, 86, tr('保存'), () => selectSlot(i, true))
+        if (entry) btn(960, y, 277, 86, tr('読込'), () => selectSlot(i, false))
+      })
+    } else if (page === 10 && choice) {
+      const { i, writing } = choice
+      const target = slots[i]
+      text(
+        40,
+        310,
+        writing ? tr('記録 ') + (i + 1) + '　' + tr('保存') : tr('現在の街を入れ替え'),
+        40,
+        '#f8d580'
+      )
+      text(40, 398, c.name + '    ' + now(c.m) + '     ' + cash(c.money), 38, '#f4ffff')
+      text(
+        40,
+        474,
+        (writing ? '↓  ' : '↑  ') +
+          (target ? target.name + '   ' + now(target.m) + '    ' + cash(target.money) : tr('空き')),
+        38,
+        '#8fe7da'
+      )
+      text(
+        40,
+        556,
+        writing
+          ? target
+            ? tr('選んだ記録を上書きします。')
+            : tr('今の街を空き枠に保存します。')
+          : tr('現在の自動保存が置き換わります。入れ替え前の街は復元用に1件保存します。'),
+        32
+      )
+      btn(40, 606, 576, 94, tr('キャンセル'), openSlots)
+      btn(
+        644,
+        606,
+        587,
+        94,
+        writing ? tr('保存') : tr('入れ替える'),
+        () => {
+          if (writing) {
+            if (app.save(i + 1)) {
+              openSlots()
+              message(tr('記録 ') + (i + 1) + tr(' に保存しました'))
+            }
+          } else app.loadCity(target)
+        },
+        true
+      )
     } else if (page === 7 || page === 8) {
       const p = project(c, s)
       if (page === 8 && c.letters?.length) {
@@ -881,6 +939,26 @@ export function xrControls(app) {
       app.notify(tr('VR を開始できません。Quest で許可を確認してください　') + e.name)
     }
   }
+  function openSlots() {
+    choice = null
+    slots = [1, 2, 3, 'backup'].map((i) => app.get(i))
+    page = 9
+    refresh()
+  }
+  function selectSlot(i, writing) {
+    until = 0
+    choice = { i, writing }
+    page = 10
+    refresh()
+  }
+  function resetCity(x, z) {
+    slots = []
+    choice = null
+    focus.set(x, 0, z)
+    scale = 0.0054
+    angle = -0.36
+    change()
+  }
   function openLetters(thanks = false) {
     if (!active) return
     if (draft) finish()
@@ -915,5 +993,5 @@ export function xrControls(app) {
       hitY: target?.fn ? target.y : undefined
     }
   }
-  return { update, change, start, refresh, message, stamp, openLetters, focusSite, aimStats }
+  return { update, change, start, refresh, message, stamp, openLetters, focusSite, aimStats, resetCity }
 }

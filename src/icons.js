@@ -1,4 +1,6 @@
 import {
+  Download,
+  Upload,
   Mail,
   Stamp,
   Car,
@@ -56,6 +58,8 @@ import {
   Navigation
 } from 'lucide'
 const icons = {
+  Download,
+  Upload,
   Mail,
   Stamp,
   Car,
