@@ -41,6 +41,9 @@ mkdir -p review
 node tools/desktop.mjs
 node tools/courses.mjs
 TEST_LOCALE=en-US node tools/xrcourses.mjs
+node tools/visibility.mjs
+node tools/ducklings.mjs
+TEST_LOCALE=en-US node tools/xrducklings.mjs
 node tools/diorama.mjs
 TEST_LOCALE=en-US node tools/xrdiorama.mjs
 node tools/plan.mjs

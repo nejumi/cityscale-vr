@@ -20,7 +20,7 @@ for (const locale of ['en-US', 'ja-JP']) {
   shots.push('mail-ui', 'proposal-ui', 'dispatch-ui', 'loads-ui', 'busfleet-ui', 'artery-ui', 'project-ui')
   shots.push('miniature', 'mayor', 'medal')
   const port = ['route-ui', 'crane']
-  if (lang === 'en') port.unshift('terminal', 'corridor')
+  if (lang === 'en') port.unshift('pond', 'homes', 'terminal', 'corridor')
   if (!process.argv.includes('--reuse'))
     execFileSync(process.execPath, ['tools/gallery.mjs', ...shots], {
       env: { ...process.env, TEST_LOCALE: locale },
@@ -39,9 +39,18 @@ for (const locale of ['en-US', 'ja-JP']) {
   }
   shots.push('bus', ...port)
   for (const shot of shots) {
-    let single = ['day', 'streets', 'gold', 'gondola', 'glow', 'moorings', 'terminal', 'corridor'].includes(
-      shot
-    )
+    let single = [
+      'day',
+      'streets',
+      'gold',
+      'gondola',
+      'glow',
+      'moorings',
+      'terminal',
+      'corridor',
+      'pond',
+      'homes'
+    ].includes(shot)
     const width = shot === 'day' ? 1600 : shot.includes('-ui') ? 1280 : 960
     const path = 'docs/images/' + (single ? '' : lang + '-') + shot + '.jpg'
     await sharp('review/' + lang + '-' + shot + '.jpg')

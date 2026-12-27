@@ -38,6 +38,14 @@ A **viewpoint** remembers what the neighborhood was like. Save one near a busy r
 
 Drag an area with **Housing**, **Retail** or **Industry**. Compare the cost, road access and initial capacity before you build. In VR, choose **Plan an area** and point at two opposite corners with the right trigger. **Z** or **Undo** reverses the whole project within the same month.
 
+## A walk to the fountain
+
+| A neighborhood at eye level | Three ducklings to find |
+| --- | --- |
+| ![A quiet street with tiled roofs, garden hedges and a tower in the distance](docs/images/homes.jpg) | ![A parent duck leads three ducklings around the fountain](docs/images/pond.jpg) |
+
+Press **P** and choose **The fountain**, or walk into any park you build. Check the flower bed and benches. Click a duckling or point and press the right trigger to call it back. **E** on desktop or **A** in VR gives a hint. Each park remembers its own family.
+
 ## Step through the scale model
 
 | Choose a building | Take the mayor’s seat |
@@ -152,7 +160,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.10.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.10.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.11.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.11.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.

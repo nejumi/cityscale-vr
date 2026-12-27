@@ -88,3 +88,21 @@ The 0.9 run compares the same central view with all 2,311 sites occupied. The ce
 | Operating the crane | 77,812 | 30 |
 
 During this sequence, tracked geometry and instance buffers rose from 36,816,516 to 37,389,622 bytes between the last pre-port view and the training session. This excludes textures, render targets and driver allocations. The final camera sets the milestone directly to keep the dense benchmark map fixed. The separate gameplay tests reach it by advancing the starting city for 13 months.
+
+## Front gardens, parks and both eyes
+
+A residential lot describes four front doors with their own paths and collision shapes. Two shared porch meshes add lamps, mail slots, heat pumps, planted hedges and rails within 23 m on desktop, 16 m on mobile or 11 m in light mode. The solar bake and overhead view skip these instances. The four house finishes also supply side windows. The park reuses one fountain and flower bed mesh for nearby sites. Two bird meshes follow only the family in the park the player has entered. The save includes a three-bit field per visited park with a rescue.
+
+The [visibility pass](../src/visibility.js) builds each eye's frustum in city coordinates using the latest pose. It preserves a district or rail section seen by either eye, with margins on both levels of detail. The shadow pass remains independent of the viewer. The [comparison test](../tools/visibility.mjs) freezes the clock and compares two browser captures for each view. The first run matched every pixel across 3 desktop and 12 emulated headset views, including a turn, the train and light mode.
+
+| Dense map, 0.11 | Stereo triangles before filtering | Stereo triangles after filtering | Draw calls after filtering |
+| --- | ---: | ---: | ---: |
+| Overview | 221,442 | 194,846 | 44 |
+| Car | 111,994 | 81,314 | 40 |
+| Train | 107,482 | 85,154 | 36 |
+| Front gardens | 96,738 | 77,786 | 32 |
+| Park | 111,338 | 94,190 | 38 |
+| Park in light mode | 72,894 | 64,190 | 32 |
+| Overview in light mode | 182,534 | 155,938 | 38 |
+
+Both columns use the updated houses, flowers, jets and birds. Counts can vary with a moving object or the sample time. The overview vertex, index and instance arrays reached 35,773,280 bytes, up from 35,121,484 bytes in 0.10. The filter changes draw ranges, so it reduces geometry submitted per frame without shrinking those arrays. A physical headset is still needed to measure GPU time, thermals and sustained frame rate.

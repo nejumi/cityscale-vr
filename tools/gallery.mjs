@@ -104,6 +104,29 @@ try {
           qa.enter('hall')
           qa.angle({ x: 76, z: 37, yaw: -0.28, pitch: 0.025 })
         }
+        if (name === 'homes' || name === 'porch' || name === 'corner') {
+          qa.enter('hall')
+          qa.angle(
+            name === 'porch'
+              ? { x: -57.5, z: 137.381, yaw: -0.588, pitch: 0.134 }
+              : name === 'corner'
+                ? { x: -63.4, z: 135.49, yaw: -1.06, pitch: 0.12 }
+                : { x: -50, z: 139.2, yaw: 0.095, pitch: 0.179 }
+          )
+        }
+        if (['pond', 'duckling', 'garden', 'flock'].includes(name)) {
+          qa.enter({ x: 1, z: 1 })
+          if (name !== 'duckling' && name !== 'garden') qa.nearbyPark().ducks = 7
+          qa.angle(
+            name === 'flock'
+              ? { x: 23.93, z: 27.48, yaw: -0.04, pitch: -0.335 }
+              : name === 'pond'
+                ? { x: 23.705, z: 28.32, yaw: -0.109, pitch: -0.157 }
+                : name === 'garden'
+                  ? { x: 23.83, z: 33.46, yaw: -0.038, pitch: -0.102 }
+                  : { x: 19.22, z: 30.965, yaw: -0.239, pitch: -0.511 }
+          )
+        }
         if (name === 'junction' || name === 'crossing') {
           qa.enter('hall')
           qa.angle(
@@ -240,6 +263,17 @@ try {
       [shot, mode]
     )
     await p.waitForTimeout(['glow', 'gold', 'gondola', 'evening', 'sunset'].includes(shot) ? 1650 : 780)
+    if (shot === 'flock' || shot === 'pond') {
+      await p.waitForFunction(
+        () => {
+          const a = (qa.sceneTime() * 0.296) % (2 * Math.PI)
+          return a > 0.497 && a < 0.711
+        },
+        null,
+        { timeout: 55000 }
+      )
+      await p.evaluate(() => qa.freeze(true))
+    } else await p.evaluate(() => qa.freeze(false))
     const path = 'review/' + lang.slice(0, 2) + '-' + name + '.jpg'
     await p.screenshot({ path, quality: 94, timeout: 12000 })
     console.log(path, await p.evaluate(() => qa.state().draw))
