@@ -1,10 +1,10 @@
 import { tr } from './i18n.js'
+import { fingerprint, parcel } from './parcel.js'
 import { $, bytes, digest, wait, format, screen, progress, reload, dial } from './shared.js'
 
 async function verified(data, size = bytes, expected = digest) {
   if (!(data instanceof Uint8Array) || data.length !== size) return false
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
-  return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') === expected
+  return (await fingerprint(data)) === expected
 }
 // The only thing stored is a copy of the verified bundle, local to this browser.
 function cache(op, data) {
@@ -46,7 +46,7 @@ function remove() {
     }
   )
 }
-async function launch(data, save = false) {
+async function launch(data, save = false, city = null) {
   screen(
     tr('起動しています'),
     save ? tr('このブラウザーにゲームを保存します。') : tr('読み込み中です。そのままお待ちください。')
@@ -59,7 +59,7 @@ async function launch(data, save = false) {
         tr('保存できませんでした'),
         tr('空き容量とブラウザーの設定を確認してください。今回は保存せずに遊べます。'),
         tr('今回だけ遊ぶ'),
-        () => launch(data)
+        () => launch(data, false, city)
       )
       return
     }
@@ -71,6 +71,9 @@ async function launch(data, save = false) {
     // Only reachable from verified(), including for locally stored data.
     // Stay in the top-level HTTPS context for immersive WebXR.
     document.open()
+    // A save is strictly data. The game reads it once and validates it again.
+    // Never concatenate the save with the trusted document or cache it here.
+    if (city) Object.defineProperty(window, '__cityscaleDelivery', { value: city, configurable: true })
     document.write(html)
     document.close()
   } catch {
@@ -82,7 +85,7 @@ async function launch(data, save = false) {
     )
   }
 }
-function begin() {
+function begin(saved = null) {
   const random = crypto.getRandomValues(new Uint32Array(2))
   const id = String(100000 + (random[0] % 900000))
   const pin = String(random[1] % 10000).padStart(4, '0')
@@ -92,7 +95,9 @@ function begin() {
     () => {
       screen(
         tr('受け取り番号'),
-        tr('この10桁を Mac の送信画面に入力してください。番号は5分間有効です。'),
+        saved
+          ? tr('Macの送信画面で街の記録を選び、この番号を入力してください。番号は5分間有効です。')
+          : tr('この10桁を Mac の送信画面に入力してください。番号は5分間有効です。'),
         null,
         null,
         tr('中止'),
@@ -102,13 +107,12 @@ function begin() {
       $('#number').hidden = false
     },
     (c, s) => {
-      let offset = 0,
-        finishing = false,
-        data
+      let finishing = false,
+        packet
       c.on('open', () => {
         if (!s.active) return
         screen(
-          tr('ゲームを受け取り中'),
+          saved ? tr('街の記録を受け取り中') : tr('ゲームを受け取り中'),
           tr('この画面を開いたままにしてください。'),
           null,
           null,
@@ -116,46 +120,57 @@ function begin() {
           reload
         )
         progress(0)
-        data = new Uint8Array(bytes)
-        c.send('hello/' + digest + '/' + pin)
+        packet = parcel(bytes, saved)
+        c.send((saved ? 'reuse/' : 'hello/') + digest + '/' + pin)
       })
       c.on('data', async (part) => {
         if (finishing || !s.active) return
-        if (part === 'done' && offset === bytes) {
+        if (part === 'done') {
           finishing = true
           screen(tr('受け取り完了まであと少し'), tr('データが正しいか確認しています。'))
-          let ok = false
+          let result
           try {
-            ok = await verified(data)
-          } catch {}
+            result = await packet.finish(digest)
+          } catch {
+            return s.error(tr('データが一致しません。ゲームは起動していません。'))
+          }
           if (!s.active) return
-          if (!ok) return s.error(tr('データが一致しません。ゲームは起動していません。'))
+          const { game: data, city } = result
           c.send('ok')
           // A receipt may close the channel before the user's next click.
           s.finish()
+          if (saved) {
+            screen(
+              tr('街の記録が届きました'),
+              tr('ゲームを開いて、届いた街を確認しましょう。入れ替えはキャンセルできます。'),
+              tr('街を確認する'),
+              () => launch(data, false, city),
+              tr('受け取りをやめる'),
+              reload
+            )
+            return
+          }
           screen(
             tr('Cityscale VR が届きました'),
-            tr('保存すると、次回はここから遊べます。起動後は「VR」を選んでください。'),
+            city
+              ? tr('街の記録も届きました。ゲームを開いたら入れ替える前に内容を確認してください。')
+              : tr('保存すると、次回はここから遊べます。起動後は「VR」を選んでください。'),
             tr('保存して遊ぶ'),
-            () => launch(data, true),
+            () => launch(data, true, city),
             tr('今回だけ遊ぶ'),
-            () => launch(data)
+            () => launch(data, false, city)
           )
           return
         }
-        if (
-          !data ||
-          !(part instanceof ArrayBuffer) ||
-          !part.byteLength ||
-          part.byteLength > 16384 ||
-          offset + part.byteLength > bytes
-        )
+        try {
+          packet.push(part)
+        } catch {
           return s.error(tr('データの形式が違います。Mac で送信用ファイルを確認してください。'))
-        data.set(new Uint8Array(part), offset)
-        offset += part.byteLength
-        if (offset % 262144 === 0 || offset === bytes) {
+        }
+        const { offset, size } = packet
+        if (offset % 262144 === 0 || offset === size || offset === bytes) {
           s.arm()
-          progress(offset)
+          progress(offset, size)
         }
       })
     }
@@ -180,6 +195,11 @@ async function init() {
         tr('ゲーム本体を削除'),
         remove
       )
+      const city = document.createElement('button')
+      city.id = 'receiveCity'
+      city.textContent = tr('街だけを受け取る')
+      city.onclick = () => begin(data)
+      $('#alt').before(city)
       return
     }
     const savedVersions = [
@@ -211,7 +231,7 @@ async function init() {
           'このブラウザーには旧版があります。街の記録を引き継いで遊べます。Mac で最新版の送信用ファイルを開いてください。'
         ),
         tr('受け取り番号を出す'),
-        begin,
+        () => begin(),
         tr('保存済みの旧版を開く') + ' (' + prior + ')',
         () => launch(data)
       )
@@ -222,7 +242,7 @@ async function init() {
         tr('ゲームを更新しましょう'),
         tr('保存版と新しいバージョンが異なります。Mac で最新の送信用ファイルを開いてください。'),
         tr('受け取り番号を出す'),
-        begin,
+        () => begin(),
         tr('ゲーム本体を削除'),
         remove
       )
@@ -233,7 +253,7 @@ async function init() {
     tr('Cityscale VR を受け取る'),
     tr('Cityscale VR 0.14　Mac と同じ Wi-Fi に接続し、ここで発行した番号を Mac 側に入力してください。'),
     tr('受け取り番号を出す'),
-    begin
+    () => begin()
   )
 }
 init()

@@ -32,7 +32,7 @@ try {
   await receive.locator('output').waitFor()
   let id = (await receive.locator('output').textContent()).replaceAll(' ', '')
   assert.match(id, /^\d{10}$/)
-  await send.locator('input').fill(id)
+  await send.locator('#code').fill(id)
   await send.locator('#go').click()
   await receive
     .getByText(english ? 'Save and play' : '保存して遊ぶ', { exact: true })

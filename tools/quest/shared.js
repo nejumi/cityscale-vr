@@ -23,6 +23,7 @@ export const format = (n) => [n.slice(0, 3), n.slice(3, 6), n.slice(6)].filter(B
 export function screen(title, instructions, main, action, second, other) {
   localeButton.hidden = !main || !!$('#number').textContent
   $('#deleteOld')?.remove()
+  $('#receiveCity')?.remove()
   $('#heading').textContent = title
   $('#note').textContent = instructions
   $('#note').hidden = !instructions
@@ -37,10 +38,10 @@ export function screen(title, instructions, main, action, second, other) {
     btn.onclick = handler || null
   }
 }
-export function progress(n) {
+export function progress(n, total = bytes) {
   $('#bar').hidden = false
-  $('#bar progress').value = n / bytes
-  $('#bar span').textContent = Math.floor((100 * n) / bytes) + '%'
+  $('#bar progress').value = n / total
+  $('#bar span').textContent = Math.floor((100 * n) / total) + '%'
 }
 export const reload = () => location.reload()
 export function fail(message) {

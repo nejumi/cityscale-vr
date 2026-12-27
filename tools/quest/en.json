@@ -74,5 +74,21 @@
   "通信とライセンス": "Connection and licenses",
   "このファイルにはゲームが含まれています。公開しないでください。": "This file contains the game. Keep it private.",
   "ゲームは Mac からこのブラウザーに直接届きます。": "The game is sent directly from your Mac to this browser.",
-  "接続先を探すために PeerJS と Google STUN を使います。端末の IP アドレスなどの接続情報が相手や接続サービスに伝わります。ゲームは WebRTC で直接送ります。番号は家族だけで共有してください。": "PeerJS and Google STUN help the devices connect. The peer and connection services receive network details such as your IP address. The game transfers directly over WebRTC. Keep the code private."
+  "接続先を探すために PeerJS と Google STUN を使います。端末の IP アドレスなどの接続情報が相手や接続サービスに伝わります。ゲームは WebRTC で直接送ります。番号は家族だけで共有してください。": "PeerJS and Google STUN help the devices connect. The peer and connection services receive network details such as your IP address. The game transfers directly over WebRTC. Keep the code private.",
+  "街を確認中": "Checking city",
+  "選んだ街を外す": "Remove selected city",
+  "＋ 街の記録を選ぶ（任意）": "+ Choose a city save (optional)",
+  "街を含めて送る": "Send with this city",
+  "区画　Questで入れ替えを確認できます。": " lots. Review on Quest before switching.",
+  "Cityscale VRで書き出した街のJSONを選んでください。": "Choose a JSON file exported from Cityscale VR.",
+  "Questで街の内容を確認してください。入れ替えるまでは元の街が残ります。": "Review the city on Quest. Your current city stays in place until you switch.",
+  "Questで街だけの受け取りを選んでいます。Macで街を選び、新しい番号で送り直してください。": "Quest is waiting for a city. Choose a city save on your Mac and try again with a new code.",
+  "Macの送信画面で街の記録を選び、この番号を入力してください。番号は5分間有効です。": "On your Mac, choose a city save and enter this code within five minutes.",
+  "街の記録を受け取り中": "Receiving your city",
+  "街の記録が届きました": "City received",
+  "ゲームを開いて、届いた街を確認しましょう。入れ替えはキャンセルできます。": "Open the game to review the incoming city. You can cancel before switching.",
+  "街を確認する": "Review city",
+  "受け取りをやめる": "Discard transfer",
+  "街の記録も届きました。ゲームを開いたら入れ替える前に内容を確認してください。": "A city save arrived with the game. Open the game to review it before switching.",
+  "街だけを受け取る": "Receive a city only"
 }

@@ -2177,6 +2177,7 @@ function panel(k, steady = false) {
           '　' +
           now(snap.m) +
           '</div>' +
+          row(tr('人口'), num(Object.values(snap.map).reduce((n, a) => n + (a.t === 'r' ? a.n : 0), 0))) +
           row(tr('資金'), cash(snap.money)) +
           row(tr('建設済み区画'), num(Object.keys(snap.map).length)) +
           row(tr('スタンプ旅'), stampCount(snap) + ' / 6') +
@@ -3286,6 +3287,18 @@ async function start() {
   refresh()
   $('#ui').hidden = false
   $('#loader').hidden = true
+  if (Object.hasOwn(window, '__cityscaleDelivery')) {
+    const delivery = window.__cityscaleDelivery
+    delete window.__cityscaleDelivery
+    speed = month = 0
+    try {
+      snap = decodeCity(delivery)
+      $('#notice').hidden = true
+      panel('confirm')
+    } catch {
+      notify(tr('このファイルは開けません。Cityscale VR の記録を選んでください。'))
+    }
+  }
   const dir = new V(),
     up = new V(0, 1, 0),
     mobile = /Quest|Android/.test(navigator.userAgent)

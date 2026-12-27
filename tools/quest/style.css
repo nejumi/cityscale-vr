@@ -341,3 +341,28 @@ html:lang(en) h1 {
 html:lang(en) p {
   line-height: 1.48;
 }
+#attach,
+#receiveCity {
+  color: #a4f2e4;
+  font-size: 16px;
+  font-weight: 620;
+  box-shadow: none;
+  background: #123043;
+  min-height: 43px;
+  border: 1px solid #66e2d04d;
+}
+#receiveCity {
+  min-height: 56px;
+  font-size: 18px;
+}
+#attach:hover:not(:disabled),
+#receiveCity:hover {
+  background: #214963;
+}
+#cityNote {
+  margin: -2px auto 15px;
+  color: #ffd592;
+  max-width: 380px;
+  font-size: 15px;
+  line-height: 1.45;
+}

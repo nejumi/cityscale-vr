@@ -59,7 +59,7 @@ const sender = await page('send', {
   input:
     '<span id="address" hidden>' +
     address +
-    '</span><div id="pair" hidden><label for="code">Quest の受け取り番号</label><input id="code" inputmode="numeric" placeholder="000 000 0000" autocomplete="off" spellcheck="false"></div>',
+    '</span><div id="pair" hidden><label for="code">Quest の受け取り番号</label><input id="code" inputmode="numeric" placeholder="000 000 0000" autocomplete="off" spellcheck="false"><input type="file" id="cityFile" accept=".json,application/json" hidden><button id="attach" type="button"></button><div id="cityNote" role="status" hidden></div></div>',
   footer: 'このファイルにはゲームが含まれています。公開しないでください。',
   payload: '<script id="bundle" type="application/octet-stream">' + packed.toString('base64') + '</script>'
 })
