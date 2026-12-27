@@ -1,3 +1,4 @@
+import { programs } from './harbor-fest.js'
 import { courseIds } from './assignments.js'
 import { buffers, targetUnits } from './freight.js'
 import { regularBuses } from './bus.js'
@@ -140,6 +141,29 @@ export function cityData(raw) {
       check(f.shipped >= targetUnits)
       city.freight.shifts = int(f.shifts, 1, 99999)
     }
+  }
+  if (v.festival !== undefined) {
+    const f = record(v.festival)
+    const out = {}
+    if (f.last !== undefined) {
+      const last = record(f.last)
+      const type = int(last.type, 0, programs.length - 1)
+      const date = int(last.date, 2, m - 1)
+      const guests = int(last.guests, 0, programs[type].seats)
+      out.last = { type, date, guests }
+      out.editions = int(f.editions, 1, Math.floor((date - 2) / 12) + 1)
+      out.record = int(f.record, guests, Math.max(...programs.map((p) => p.seats)))
+      if (out.editions === 1) check(out.record === guests)
+    }
+    if (f.booking !== undefined) {
+      const b = record(f.booking)
+      out.booking = {
+        type: int(b.type, 0, programs.length - 1),
+        date: int(b.date, Math.max(2, m, (out.last?.date ?? -12) + 12), m + 13)
+      }
+    }
+    check(out.last || out.booking)
+    city.festival = out
   }
   if (v.course !== undefined) {
     const q = record(v.course)

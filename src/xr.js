@@ -1,6 +1,7 @@
 import { journalVR, shelfVR, missionName } from './journal-ui.js'
 import { startCourse, chapters } from './courses.js'
 import { poster } from './course-art.js'
+import { festivalVR, festivalTitle } from './fest-ui.js'
 import { readyToLift } from './crane.js'
 import { cargoXR, title as portTitle } from './port-display.js'
 import { drives, routeTitle } from './guidance.js'
@@ -649,12 +650,39 @@ export function xrControls(app) {
         btn(34 + i * 210, 588, 194, 96, v ? v + tr('倍速') : tr('一時停止'), () => app.pause(v), speed === v)
       )
       btn(876, 588, 362, 96, tr('1年後の政策試算'), propose)
-      btn(34, 697, 411, 69, tr('街の記録'), openSlots)
-      btn(461, 697, 397, 69, tr('鉄道の混雑'), () => {
+      btn(34, 697, 289, 69, tr('街の記録'), openSlots)
+      btn(337, 697, 317, 69, tr('鉄道の混雑'), () => {
         page = 11
         refresh()
       })
-      btn(876, 697, 362, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+      btn(
+        665,
+        697,
+        286,
+        69,
+        festivalTitle(),
+        () => {
+          app.startForecast()
+          page = 22
+          refresh()
+        },
+        !!c.festival
+      )
+      btn(965, 697, 273, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 22) {
+      festivalVR(c, s, app.fair(), {
+        g,
+        text,
+        btn,
+        select: (cmd) => {
+          if (cmd === 'back') {
+            page = 1
+            refresh()
+            return
+          }
+          app.eventAction(cmd)
+        }
+      })
     } else if (page === 17 && app.vehicle()?.kind === 'car') {
       const v = app.vehicle(),
         list = drives(c, v)
@@ -1347,7 +1375,7 @@ export function xrControls(app) {
     target = null
     beam.visible = dot.visible = !!hand
     if (guidance) guidance.sprite.visible = false
-    if (!show && app.vehicle()?.kind === 'crane') {
+    if (!show && (app.watching() || app.vehicle()?.kind === 'crane')) {
       beam.visible = dot.visible = false
       app.mark(null)
       return
@@ -1391,6 +1419,7 @@ export function xrControls(app) {
     if (model) pointCaption(state().place, d)
   }
   function trigger() {
+    if (!show && app.watching()) return app.extraBurst()
     if (!show && app.vehicle()?.kind === 'crane') return app.action('crane-hook')
     if (!target || (draft && !target.fn)) return
     if (target.fn) return target.fn()
@@ -1475,6 +1504,7 @@ export function xrControls(app) {
             app.disembark()
             return
           }
+          if (!show && app.watching()) return app.endDisplay()
           if (!walk) app.enter('hall')
           else if (!show && app.nearbyPark()) app.hintBird()
           else if (!show && app.atPort()) {

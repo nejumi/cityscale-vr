@@ -130,6 +130,8 @@ export async function graphics(renderer) {
   set('wake', new T.Vector4())
   set('wash', 0)
   set('sunset', 0)
+  set('night', 0)
+  set('afterglow', new V())
   set('eye', new V())
   set('fog', 0.00125)
   set('cut', 0)
@@ -162,15 +164,21 @@ export async function graphics(renderer) {
  }`
   const skyFn = `
  uniform sampler2D day,dawn;
- uniform float sunset,time,fog;
- uniform vec3 eye;
- vec3 haze(){return mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset);}
+ uniform float sunset,time,fog,night;
+ uniform vec3 eye,afterglow;
+ vec3 haze(){return mix(mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset),vec3(.146,.156,.255)+afterglow*.025,night);}
  vec3 sky(vec3 d){
    vec2 uv=vec2(atan(d.x,d.z)*.159155+.47,clamp(asin(clamp(d.y,0.,1.))*.63662,.001,.999));
    // Avoid a bright vertical stripe along the wrap of atan at -Z.
    vec2 dx=dFdx(uv),dy=dFdy(uv);
    dx.x-=round(dx.x);dy.x-=round(dy.x);
    vec3 s=mix(textureGrad(day,uv,dx,dy).rgb,textureGrad(dawn,uv,dx,dy).rgb,sunset);
+   if(night>.001){
+      vec3 nightSky=s*vec3(.041,.083,.146)+vec3(.009,.019,.055);
+      nightSky+=vec3(.096,.039,.093)*exp(-7.*max(.0,d.y));
+      nightSky+=afterglow*.023*max(0.,d.x);
+      s=mix(s,nightSky,night);
+   }
    return mix(haze(),s,smoothstep(-.08,.25,d.y));
  }`
   const mat = new T.ShaderMaterial({
@@ -208,7 +216,7 @@ export async function graphics(renderer) {
   if(k==8.){
     float air=clamp(.35+dist*.00032-.0012*max(p.y,0.),.44,.88);
     vec3 ridges=base*(.72+.23*n.y+.08*n.x)*mix(vec3(1.),vec3(.76,.59,.72),sunset);
-    gl_FragColor=vec4(mix(ridges,haze(),air),1.);
+    gl_FragColor=vec4(mix(ridges*(1.-night*.861),haze(),air),1.);
     return;
   }
   if(k==18.){
@@ -388,6 +396,7 @@ export async function graphics(renderer) {
   vec3 ambient=mix(vec3(.565,.636,.74),vec3(.47,.49,.61),sunset);
   vec3 beam=mix(vec3(.653,.577,.44),vec3(.68,.39,.2),sunset);
   vec3 color=base*(ambient+beam*lit*vis);
+  if(night>.001)color*=mix(vec3(1.),vec3(.251,.3,.453)+.066*afterglow,night);
   // Window reflections only cost a sky lookup for reflective materials.
   if(k==10.||k==15.||k==16.){
     float glass=(k==16.?.42:1.)*smoothstep(.02,.18,base.b-base.r+.082);
@@ -520,7 +529,16 @@ export async function graphics(renderer) {
       vertexShader: `
   varying vec3 dir;
   void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.999999;}`,
-      fragmentShader: skyFn + `varying vec3 dir;void main(){gl_FragColor=vec4(sky(normalize(dir)),1.);}`
+      fragmentShader:
+        skyFn +
+        `varying vec3 dir;void main(){gl_FragColor=vec4(sky(normalize(dir)),1.);
+       if(night>.1&&dir.y>0.){
+         vec3 u=normalize(dir);
+         vec2 st=u.yz*265.;
+         float seed=fract(sin(dot(floor(st),vec2(17.13,81.2)))*137.21);
+         float stars=step(.978,seed)*(1.-smoothstep(.017,.24,length(fract(st)-.5)));
+         gl_FragColor.rgb+=vec3(.57,.567,.426)*stars*night*smoothstep(.0,.31,u.y);
+       }}`
     })
   )
   dome.frustumCulled = false
@@ -564,6 +582,16 @@ export async function graphics(renderer) {
  vec3 q=(lightVP*vec4(p,1.)).xyz*.5+.5;
  float fade=1.-smoothstep(.44,.5,max(abs(q.x-.5),abs(q.y-.5)));
  if(fade>0.)c*=1.-.38*fade*(1.-texture(depth,q));
+ if(night>.001){
+    vec3 water=c*vec3(.221,.36,.541);
+    float shimmer=clamp(1.1+5.3*(a.y+b.y),0.,1.);
+    float ripples=.58+.42*sin(8.*p.x+4.*p.z+4.8*time+a.y*64.);
+    float lamps=pow(max(0.,cos(44.*r.z+3.*a.y)),4.);
+    water+=vec3(.148,.254,.477)*shimmer*ripples*lamps;
+    float band=pow(max(0.,r.x+.15*a.x),11.);
+    water+=afterglow*vec3(.58,.63,.766)*shimmer*band*(.11+.89*ripples);
+    c=mix(c,water,night);
+ }
  gl_FragColor=vec4(mix(c,haze(),smoothstep(450.,1460.,dist)),1.);
  }`
     })

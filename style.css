@@ -1599,3 +1599,25 @@ aside .nextStep p {
     display: none;
   }
 }
+.festPoster {
+  width: 100%;
+  display: block;
+  border-radius: 11px;
+  margin-bottom: 10px;
+}
+.festOptions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.festOptions button {
+  padding: 10px 3px;
+  background: #243e52;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.festOptions .chosen {
+  color: #132932;
+  background: #8fe5c7;
+  font-weight: bold;
+}

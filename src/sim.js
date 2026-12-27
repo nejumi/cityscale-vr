@@ -1,3 +1,4 @@
+import { turnout, closeShow } from './harbor-fest.js'
 import { settleCourse } from './assignments.js'
 import { freight } from './freight.js'
 import { distribute, upkeep } from './commute.js'
@@ -490,8 +491,17 @@ export function assess(c) {
         (i === 2 ? climate.demand : i === 1 ? 0.94 + 0.06 * climate.travel : 1)
     )
   )
+  const booking = c.festival?.booking
+  const event =
+    booking?.date === c.m
+      ? turnout(
+          c,
+          { tracks, info, ...busReport, electric, power, water, aqua, tourists, happiness },
+          booking.type
+        )
+      : null
   const taxes = total(revenue, (n) => n),
-    income = taxes + fareIncome + busReport.busIncome + cargo.sales,
+    income = taxes + fareIncome + busReport.busIncome + cargo.sales + (event?.sales || 0),
     debt = c.loan > 0 ? 180 : 0,
     netCash = income - expenses - debt
   const issues = []
@@ -512,6 +522,7 @@ export function assess(c) {
   return {
     routes,
     climate,
+    event,
     tracks,
     materials,
     riders,
@@ -595,6 +606,7 @@ export function tick(c, s = assess(c)) {
       let delta = s.info[k].target - b.n
       if (delta) b.n += Math.sign(delta) * Math.ceil(Math.abs(delta) * 0.195)
     }
+  if (closeShow(c, s.event)) c.news = tr('港の花火大会　来場者 ') + s.event.guests + tr('人')
   const next = assess(c)
   if (c.course) settleCourse(c, s, next)
   return next

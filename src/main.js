@@ -1,3 +1,7 @@
+import { primeSalute, salute, hush } from './salute.js'
+import { fireworks, duration } from './fireworks.js'
+import { festivalHTML, festivalTitle, proposal as eventQuote } from './fest-ui.js'
+import { authorize as bookEvent } from './harbor-fest.js'
 import { family, pondPrompt, clue, birdCount, invite } from './ducklings.js'
 import { awardPort } from './assignments.js'
 import { journal, startCourse, chapterTitle } from './courses.js'
@@ -895,6 +899,7 @@ function enter(which) {
     seat: [X + 0.45, Z - 6.54, 3.09],
     bay: [184, 10, -0.85],
     dock: [218, 10, -pi / 2],
+    festival: [216.3, -10.8, -pi / 2],
     wharf: [185.86, 194.2, -2.35],
     marina: [185, -20, -pi / 2],
     shops: [L * 3 + 9.7, 36, -0.87],
@@ -932,17 +937,19 @@ function enter(which) {
     z,
     yaw,
     pitch:
-      which === 'wharf'
-        ? 0.253
-        : which === 'miniature'
-          ? -0.228
-          : which === 'hall'
-            ? 0.206
-            : which === 'lobby'
-              ? 0.16
-              : which === 'seat'
-                ? -0.144
-                : 0
+      which === 'festival'
+        ? 0.468
+        : which === 'wharf'
+          ? 0.253
+          : which === 'miniature'
+            ? -0.228
+            : which === 'hall'
+              ? 0.206
+              : which === 'lobby'
+                ? 0.16
+                : which === 'seat'
+                  ? -0.144
+                  : 0
   }
   mark(null)
   layers()
@@ -971,6 +978,7 @@ for (let a of Object.values(loops)) {
   a.volume = 0
 }
 function unload() {
+  finishShow()
   vehicle = null
   ride = -1
   for (let a of Object.values(loops)) a.pause()
@@ -1153,6 +1161,12 @@ function place() {
     if (vehicle.kind === 'crane') return craneCaption(vehicle, xr)
     return progress + caption(vehicle, xr)
   }
+  if (showClock)
+    return showClock.over
+      ? tr('フィナーレ　もう一度遊ぼう')
+      : xr
+        ? tr('右トリガーで花火　A で終了')
+        : tr('Space で花火　F で終了')
   if (modelTarget?.action === 'duck') return invite(xr)
   if (modelTarget?.action)
     return (
@@ -1506,47 +1520,54 @@ function ui() {
     .join('')
   tip(tool)
   $('#feet').innerHTML = (
-    vehicle?.kind === 'crane'
+    showClock
       ? [
-          ['off', 'Footprints', tr('降りる')],
-          ['crane-left', 'Minus', tr('左へ')],
-          ['crane-hook', 'Ship', vehicle.phase === 'complete' ? tr('もう一度') : tr('つかむ・置く')],
-          ['crane-right', 'Plus', tr('右へ')],
-          ['forward', 'Eye', tr('視線を戻す')],
+          ['flare', 'Sparkles', showClock.over ? tr('もう一度') : tr('花火を追加')],
+          ['seafront', 'Eye', tr('視線を戻す')],
+          ['endFest', 'Footprints', tr('花火を終了')],
           ['leave', 'Map', tr('上空へ')]
         ]
-      : vehicle?.hold !== undefined
+      : vehicle?.kind === 'crane'
         ? [
             ['off', 'Footprints', tr('降りる')],
-            ['hold', 'Pause', vehicle.hold ? tr('動かす') : tr('眺める')],
-            ['light', 'Sunset', tr('昼・夕景')],
+            ['crane-left', 'Minus', tr('左へ')],
+            ['crane-hook', 'Ship', vehicle.phase === 'complete' ? tr('もう一度') : tr('つかむ・置く')],
+            ['crane-right', 'Plus', tr('右へ')],
             ['forward', 'Eye', tr('視線を戻す')],
             ['leave', 'Map', tr('上空へ')]
           ]
-        : vehicle
+        : vehicle?.hold !== undefined
           ? [
               ['off', 'Footprints', tr('降りる')],
-              vehicle.arrived && vehicle.change
-                ? ['transfer', 'TrainFront', tr('乗り換え')]
-                : ['ride', 'TrainFront', tr('行先')],
-              vehicle.kind === 'car'
-                ? ['navigator', 'MapPinned', tr('カーナビ')]
-                : ['drive', 'Car', tr('運転')],
+              ['hold', 'Pause', vehicle.hold ? tr('動かす') : tr('眺める')],
+              ['light', 'Sunset', tr('昼・夕景')],
               ['forward', 'Eye', tr('視線を戻す')],
               ['leave', 'Map', tr('上空へ')]
             ]
-          : [
-              ['leave', 'Map', tr('上空へ')],
-              ['hall', 'Landmark', tr('市庁舎')],
-              ['miniature', 'Building2', tr('街の模型')],
-              ['shops', 'Building2', tr('商店街')],
-              ['bay', 'Trees', tr('海辺')],
-              ['ride', 'TrainFront', tr('電車')],
-              ['drive', 'Car', tr('運転')],
-              ['pin', 'MapPinned', tr('定点視察')],
-              ['seat', 'Landmark', tr('市長席')],
-              ['plan', 'ChartColumnIncreasing', tr('政策試算')]
-            ]
+          : vehicle
+            ? [
+                ['off', 'Footprints', tr('降りる')],
+                vehicle.arrived && vehicle.change
+                  ? ['transfer', 'TrainFront', tr('乗り換え')]
+                  : ['ride', 'TrainFront', tr('行先')],
+                vehicle.kind === 'car'
+                  ? ['navigator', 'MapPinned', tr('カーナビ')]
+                  : ['drive', 'Car', tr('運転')],
+                ['forward', 'Eye', tr('視線を戻す')],
+                ['leave', 'Map', tr('上空へ')]
+              ]
+            : [
+                ['leave', 'Map', tr('上空へ')],
+                ['hall', 'Landmark', tr('市庁舎')],
+                ['miniature', 'Building2', tr('街の模型')],
+                ['shops', 'Building2', tr('商店街')],
+                ['bay', 'Trees', tr('海辺')],
+                ['ride', 'TrainFront', tr('電車')],
+                ['drive', 'Car', tr('運転')],
+                ['pin', 'MapPinned', tr('定点視察')],
+                ['seat', 'Landmark', tr('市長席')],
+                ['plan', 'ChartColumnIncreasing', tr('政策試算')]
+              ]
   )
     .map(([k, ic, txt]) => '<button data-do="' + k + '">' + icon(ic) + txt + '</button>')
     .join('')
@@ -1636,7 +1657,11 @@ function panel(k, steady = false) {
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'diary' || k === 'courses') {
+  if (k === 'festival') {
+    title = festivalTitle()
+    ic = 'Sparkles'
+    html = festivalHTML(c, s, fair, { row, pill, meter, badge })
+  } else if (k === 'diary' || k === 'courses') {
     title = k === 'courses' ? chapterTitle() : missionName(c)
     ic = 'Flag'
     html = k === 'diary' ? courseHTML(c, s, { pill, meter }) : shelfHTML(c, pill)
@@ -1878,6 +1903,8 @@ function panel(k, steady = false) {
         .join('') +
       '</div>'
     html += pill('plan', icon('ChartSpline') + tr('1年後の政策効果を試算'))
+    if (k === 'city' || k === 'budget')
+      html += pill('festival', icon('Sparkles') + festivalTitle() + '<small>G</small>')
     if (k === 'budget') {
       html +=
         '<h3>' +
@@ -1887,6 +1914,7 @@ function panel(k, steady = false) {
         row(tr('税収'), cash(s.taxes)) +
         row(tr('鉄道運賃収入'), cash(s.fareIncome)) +
         row(tr('バス運賃収入'), cash(s.busIncome)) +
+        (s.event ? row(tr('協賛・出店収入'), cash(s.event.sales)) : '') +
         row(tr('インフラ・施設維持費'), format(-s.expenses + s.railCost + s.busCost + s.cargo.cost)) +
         row(tr('バス停・バス運行費'), format(-s.busCost)) +
         row(tr('駅・列車の運行費'), format(-s.railCost)) +
@@ -2322,6 +2350,72 @@ function freightAction(cmd) {
   if (xr) vr.refresh()
   else panel('freight', true)
 }
+let fair = { type: 0, summer: false }
+let spectacle,
+  showClock = null
+function finishShow() {
+  if (showClock) hush()
+  showClock = null
+  spectacle?.update(null, false)
+}
+function startDisplay(type) {
+  speed = 0
+  if (!mute) primeSalute()
+  if (!spectacle) spectacle = fireworks(world, U.afterglow)
+  spectacle.reset(type)
+  showClock = { type, clock: 0, extra: 0, over: false, end: duration(type) + 2 }
+  ui()
+  if (xr) vr.stamp('bay', festivalTitle(), tr('右トリガーで花火　A で終了'), 3650)
+}
+function extraBurst() {
+  if (!showClock) return
+  if (showClock.over) return startDisplay(showClock.type)
+  if (spectacle.bonus(showClock.clock)) {
+    showClock.extra++
+    showClock.end = Math.max(showClock.end, showClock.clock + 6.5)
+  }
+}
+function endDisplay() {
+  if (!showClock) return
+  finishShow()
+  ui()
+  vr?.refresh()
+}
+function viewShow() {
+  if (!c.festival?.last) return
+  $('#notice').hidden = true
+  enter('festival')
+  startDisplay(c.festival.last.type)
+}
+function startForecast() {
+  speed = 0
+  fair = { type: c.festival?.booking?.type ?? c.festival?.last?.type ?? 0, summer: false, confirm: false }
+}
+function eventAction(cmd) {
+  if (cmd === 'watch' && c.festival?.last) return viewShow()
+  if (cmd === 'step' && c.festival?.booking) {
+    if (bid || plan) return
+    speed = month = 0
+    return tickMonth()
+  }
+  if (c.festival?.booking) return
+  if (['0', '1', '2'].includes(cmd)) fair.type = Number(cmd)
+  if (cmd === 'date') {
+    fair.summer = !fair.summer
+    fair.projection = null
+  }
+  if (cmd === 'approve' && fair.confirm && fair.base === s && !eventQuote(c, s, fair).blocked) {
+    if (bookEvent(c, s, fair.type, fair.summer)) {
+      undo = []
+      fair.confirm = false
+      return refresh(false)
+    }
+  }
+  fair.confirm = cmd === 'check' && !eventQuote(c, s, fair).blocked
+  if (fair.confirm) pause(0)
+  if (xr) vr.refresh()
+  else panel('festival')
+}
 function courseAdvance() {
   const n = journal(c, s)?.next
   if (!n) return
@@ -2354,6 +2448,23 @@ function action(k) {
   if (k.startsWith('bid-')) return handleBid(k.slice(4))
   if (!['language', 'light'].includes(k)) cancelBid()
   if (k === 'diary' || k === 'courses') return panel(tab === k ? '' : k)
+  if (k === 'festival') {
+    if (tab === 'festival') return panel('')
+    if (tab === 'plan') panel('')
+    startForecast()
+    return panel('festival')
+  }
+  if (k === 'flare') return extraBurst()
+  if (k === 'seafront' && showClock) {
+    foot.x = 216.3
+    foot.z = -10.8
+    foot.yaw = -pi / 2
+    foot.pitch = 0.468
+    vr?.change()
+    return
+  }
+  if (k === 'endFest') return endDisplay()
+  if (k.startsWith('fest-')) return eventAction(k.slice(5))
   if (k === 'diary-next') return courseAdvance()
   if (k.startsWith('start-')) {
     snap = startCourse(k.slice(6))
@@ -2541,6 +2652,7 @@ function loadCity(next) {
   held = {}
   mark(null)
   c = next
+  startForecast()
   lessonPin = null
   snap = null
   undo = []
@@ -2686,6 +2798,10 @@ function controls() {
       light: toggleLight,
       audio: () => {
         mute = !mute
+        if (showClock) {
+          if (mute) hush()
+          else primeSalute()
+        }
         sound()
         ui()
       },
@@ -2819,12 +2935,15 @@ function controls() {
     if (k === 'KeyH') {
       $('#ui').hidden = hide = !hide
     }
+    if (showClock && k === 'KeyF') return endDisplay()
+    if (showClock && k === 'Space') return extraBurst()
     if (k === 'KeyV') walk ? leave() : enter('hall')
     if (k === 'KeyE' && nearbyPark()) return hintBird()
     if (k === 'KeyE' && walk)
       action(atPort() ? (readyToLift(c) ? 'port-game' : 'freight') : desk ? 'plan' : 'budget')
     if (k === 'KeyU' && !vehicle) action('diary')
     if (k === 'KeyO' && !vehicle) action('freight')
+    if (k === 'KeyG' && !vehicle) action('festival')
     if (k === 'KeyJ' && !vehicle) action('traffic')
     if (k === 'KeyB') action('budget')
     if (k === 'KeyT') toggleLight()
@@ -2914,6 +3033,12 @@ async function start() {
     shadowX = Infinity
   }
   vr = xrControls({
+    watching: () => !!showClock,
+    extraBurst,
+    endDisplay,
+    startForecast,
+    eventAction,
+    fair: () => fair,
     courseAdvance,
     nearbyPark,
     hintBird,
@@ -3095,7 +3220,17 @@ async function start() {
     if (cruising) U.wake.value.set(vehicle.x, vehicle.z, Math.sin(vehicle.yaw), Math.cos(vehicle.yaw))
     U.wash.value = cruising ? Math.min(1, vehicle.speed * 0.2) : 0
     U.trafficTime.value = elapsed
-    U.sunset.value += (Number(sunset) - U.sunset.value) * Math.min(1, dt * 4)
+    if (showClock && !showClock.over) {
+      showClock.clock += dt
+      if (showClock.clock > showClock.end) {
+        showClock.over = true
+        ui()
+        if (xr) vr.stamp('bay', tr('フィナーレ　もう一度遊ぼう'), tr('右トリガーで花火　A で終了'), 5800)
+      }
+      spectacle.update(showClock.clock, xr && eco, mute ? null : salute)
+    }
+    U.night.value += (Number(!!showClock) - U.night.value) * Math.min(1, dt * 3.5)
+    U.sunset.value += (Number(sunset || !!showClock) - U.sunset.value) * Math.min(1, dt * 4)
     U.fog.value = walk ? 0.00164 : 0.00103
     audio.volume = vehicle ? 0.17 : walk ? (desk ? 0.17 : 0.7) : 0.19
     if (walk && !xr && t - stamp > (vehicle ? 0.105 : 0.31)) {
@@ -3121,6 +3256,7 @@ async function start() {
       modelTarget: () => modelTarget,
       nearbyPark,
       sceneTime: () => t,
+      showClock: () => showClock,
       hallPoint: (x, y, z) => {
         const p = new V(hall.x * L + x, y, hall.z * L + z).project(camera)
         return { x: ((p.x + 1) * innerWidth) / 2, y: ((1 - p.y) * innerHeight) / 2 }

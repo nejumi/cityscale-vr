@@ -1,4 +1,5 @@
 import {
+  Sparkles,
   Ship,
   Download,
   Upload,
@@ -59,6 +60,7 @@ import {
   Navigation
 } from 'lucide'
 const icons = {
+  Sparkles,
   Ship,
   Download,
   Upload,
