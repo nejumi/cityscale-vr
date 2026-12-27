@@ -8,6 +8,22 @@ Plan a waterfront district from above, then take the train through it. Cityscale
 
 ![Aerial view of the harbor, elevated railway, observation wheel and downtown towers](docs/images/day.jpg)
 
+[Play on a computer](#play-on-a-computer)　·　[Meta Quest](#send-a-build-to-meta-quest)　·　[Development guide](docs/development.md)　·　[日本語で読む](README.ja.md)
+
+## Choose a scenario
+
+Press **U** or open **Build → Choose a scenario** in VR. You can keep playing the city after earning a medal. Select it on the mayor’s desk to open your journal.
+
+| Three ways to start | The first family moves in |
+| --- | --- |
+| ![Illustrated scenario cards for building, exploring and managing](docs/images/en-courses-ui.jpg) | ![Founder’s medal next to the budget monitor at City Hall](docs/images/en-medal.jpg) |
+
+- **Your first block** guides you from a single road to a working neighborhood. Pick each lot yourself or follow the gold markers.
+- **Harbor day out** starts with a working port. Load a ship, collect four stamps and help a neighbor. The clock can stay paused.
+- **Rush hour rescue** starts after Central Station closes. Get 270 people onto trains, limit citywide traffic delays to 15 person-minutes and keep 1,000 residents and a surplus for three consecutive months.
+
+Each scenario starts a new city after confirmation. Save your existing city in one of the three slots to keep it through multiple switches.
+
 ## From the city map to the mayor’s desk
 
 | Plan a neighborhood | Test a policy |
@@ -136,7 +152,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.9.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.9.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.10.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.10.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.

@@ -5,10 +5,20 @@ import sharp from 'sharp'
 mkdirSync('docs/images', { recursive: true })
 for (const locale of ['en-US', 'ja-JP']) {
   const lang = locale.slice(0, 2)
-  const shots = ['city-ui', 'office', 'car', 'guide-ui', 'steering', 'train', 'policy-ui', 'album-ui']
+  const shots = [
+    'city-ui',
+    'courses-ui',
+    'office',
+    'car',
+    'guide-ui',
+    'steering',
+    'train',
+    'policy-ui',
+    'album-ui'
+  ]
   if (lang === 'en') shots.push('day', 'gold', 'streets', 'gondola', 'glow', 'moorings')
   shots.push('mail-ui', 'proposal-ui', 'dispatch-ui', 'loads-ui', 'busfleet-ui', 'artery-ui', 'project-ui')
-  shots.push('miniature', 'mayor')
+  shots.push('miniature', 'mayor', 'medal')
   const port = ['route-ui', 'crane']
   if (lang === 'en') port.unshift('terminal', 'corridor')
   if (!process.argv.includes('--reuse'))

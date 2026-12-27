@@ -39,6 +39,8 @@ The browser tests require Google Chrome on the development machine. They open fr
 ```sh
 mkdir -p review
 node tools/desktop.mjs
+node tools/courses.mjs
+TEST_LOCALE=en-US node tools/xrcourses.mjs
 node tools/diorama.mjs
 TEST_LOCALE=en-US node tools/xrdiorama.mjs
 node tools/plan.mjs
@@ -91,6 +93,10 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 ## Portable saves
 
 [The file codec](../src/save.js) writes a versioned JSON envelope with a city and its local history. Imported files are limited to 2 MiB. The reader copies the supported fields into fresh data objects, checks map coordinates, validates population limits and requires the gateway and one City Hall. Add new persistent state to this codec and [its round-trip tests](../tests/save.test.js) alongside changes to the model. The stress test exports and reopens a full map. A file import requires a preview and confirmation before a backup and an autosave are written.
+
+## Scenarios
+
+[Scenario setup](../src/courses.js) creates ordinary cities. The harbor start funds the project and runs the same monthly simulation that a player would until the crane unlocks. The transit start removes Central Station and cuts the passenger service. [Award rules](../src/assignments.js) have no dependency on rendering. The commuter streak uses the closed month's ridership, traffic and operating result plus the actual closing balance. A forecast only settles its own copy. Stamp, crane and mail milestones can settle even while paused. Awards stay on the desk in that city after subsequent edits. The [browser](../tools/courses.mjs) and [headset](../tools/xrcourses.mjs) scripts follow the highlighted lots through to the desk.
 
 ## City mail
 

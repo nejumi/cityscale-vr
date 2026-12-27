@@ -201,6 +201,28 @@ try {
           Object.assign(qa.vehicle(), { clock, hold: true })
           qa.angle({ yaw, pitch })
         }
+        if (name === 'courses') qa.action('diary')
+        if (name === 'medal') {
+          qa.action('start-block')
+          document.querySelector('#naming').requestSubmit()
+          qa.action('yes')
+          for (const [x, z] of [
+            [-7, 0],
+            [-12, -1],
+            [-10, -1],
+            [-11, 1],
+            [-7, 1],
+            [-7, -1]
+          ]) {
+            qa.action('diary-next')
+            qa.act({ x, z })
+          }
+          qa.action('diary-next')
+          qa.action('diary-next')
+          if (qa.c().course.won !== 2) throw Error('Missing medal')
+          qa.enter('seat')
+          qa.angle({ yaw: 3.32, pitch: -0.147 })
+        }
         if (name === 'stamp') qa.action('tour-park')
         if (name === 'mail') qa.action('letters')
         if (name === 'proposal') {
