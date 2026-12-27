@@ -1,3 +1,4 @@
+import { silhouette, distantTower, upperFloors } from './skyline.js'
 import { corridors, trainOffset } from './transit.js'
 import { exterior, bodyPaint } from './exterior.js'
 import * as T from 'three'
@@ -44,12 +45,9 @@ function pitched(b, x, z, w, d, y, col, rise = 1.8) {
   }
   b.box(x, h - 0.1, z, w, 0.19, 0.23, col)
 }
-function tower(b, a, r, w, d, f, skin, obs) {
-  const { x, z, t, l } = a,
-    H = 4.25 + f * 3.33
-  const rim = [0xc4d2dd, 0xfaf2e8, 0xddd8ce, 0x754432][skin]
-  const glass = skin === 0
-  const tone = [0xc8ebee, 0xfdfefa, 0xfbf7ef, 0xffffff, 0xcedae5][Math.floor(r * 5)]
+function tower(b, a, r, p, obs) {
+  const { x, z, t } = a,
+    { w, d, height: H } = p
   b.box(0, 0.08, 0, w, 4.2, d, 0xb1a69c)
   for (let i = 0; i < 4; i++) {
     let ang = (i * pi) / 2,
@@ -68,44 +66,16 @@ function tower(b, a, r, w, d, f, skin, obs) {
     }
   }
   b.box(0, 4.18, 0, w + 1.3, 0.28, d + 1.3, slate)
-  b.box(0, 4.46, 0, w, H - 4.46, d, tone, 10 + skin, glass ? 1.35 : 1, f / 4, 0x939ba0)
-  for (let i of [-1, 1]) for (let j of [-1, 1]) b.box((i * w) / 2, 0.09, (j * d) / 2, 0.32, H, 0.32, rim)
-  for (let floor = skin === 2 ? 1 : 4; floor < f; floor += skin === 2 ? 1 : 4) {
-    let y = 4.35 + floor * 3.33
-    if (skin === 2) {
-      for (let i of [-1, 1]) b.box(0, y, i * d * 0.5, w + 0.35, 0.19, 0.94, rim)
-    } else b.box(0, y, 0, w + 0.4, 0.32, d + 0.4, glass ? iron : rim)
-  }
-  if (glass)
-    for (let q of [-1, 1]) {
-      b.box(q * (w / 2 + 0.06), 4.35, 0, 0.32, H - 4, 1.8, iron)
-      b.box(q * 0.29 * w, 4.35, d / 2 + 0.06, 0.18, H - 4, 0.25, grey)
-    }
-  // Roof service core, parapets, air handlers, aerials.
-  for (let q of [-1, 1]) {
-    b.box((q * w) / 2, H, 0, 0.25, 0.63, d, rim)
-    b.box(0, H, (q * d) / 2, w, 0.63, 0.25, rim)
-  }
-  b.box(-w * 0.16, H, 0, w * 0.42, 2.25, d * 0.33, 0xcad0cf)
-  b.box(-w * 0.16, H + 2.25, 0, w * 0.44, 0.21, d * 0.36, slate)
-  for (let j = 0; j < 3; j++) {
-    b.box(w * 0.28, H, 3 * j - 3, 2, 0.95, 2.5, cream)
-    b.floor(w * 0.28, H + 0.96, 3 * j - 3, 1.5, 1.6, iron)
-  }
-  if (f >= 14) {
-    b.box(-w * 0.11, H + 2, 0, 0.24, 6, 0.24, slate)
-    b.box(-w * 0.11, H + 8, 0, 0.1, 5, 0.1, white)
-    b.box(-w * 0.11, H + 13, 0, 0.25, 0.35, 0.25, 0xff4020, 5)
-  }
+  upperFloors(b, p)
   if (t === 'hospital') {
     b.box(0, H + 0.7, d / 2, 4, 0.94, 0.39, 0xf94d45)
     b.box(0, H - 0.8, d / 2, 1, 4, 0.4, 0xea3828)
   }
   if (t === 'school' || t === 'hospital')
     b.wall(0, 5, d / 2 + 0.25, 7, 1.75, 0, white, t === 'school' ? 42 : 41)
-  obs(0, 0, w, d, H + 2)
+  obs(0, 0, w, d, H + (p.landmark ? 7.2 : 1.47 + p.seed * 2.9))
 }
-function lot(b, a, obs) {
+function lot(b, a, obs, profile) {
   const { x, z, t, l } = a,
     r = rand(x, z),
     q = rand(x, z, 2)
@@ -140,11 +110,7 @@ function lot(b, a, obs) {
         obs(X, Z, w, d, H + 1.3)
       }
   } else if (['c', 'r', 'hospital', 'school'].includes(t)) {
-    let f =
-      t === 'school' ? 3 : t === 'hospital' ? 5 : Math.round([0, 1, 4, 9, 20][l] + r * [0, 2, 4, 8, 8][l])
-    if (l === 4 && x === 1) f = 29
-    let skin = t === 'r' ? 2 : !zoned(t) ? 1 : l >= 3 ? 0 : r > 0.55 ? 3 : r < 0.17 ? 0 : 1
-    tower(b, a, r, 16.5 + 2.85 * q, 15.7 + 3 * r, f, skin, obs)
+    tower(b, a, r, profile, obs)
     tree(b, 10.5, 9.8, 5.5 + q * 2, r)
     tree(b, -10.34, -9, 5.5 + 2 * r, q)
     if (t === 'c') bench(b, -6, 10.65)
@@ -612,8 +578,14 @@ function makeChunk(minX, minZ, c, mat) {
             if (at(c, x + i, z + j)?.t === 'road')
               far.floor(i * 8, 0.06, j * 8, i ? 8 : 10, i ? 10 : 8, slate)
         } else {
-          lot(b, a, obs)
-          if (['park', 'bus'].includes(a.t)) {
+          const isTower =
+            (a.t === 'r' && a.l > 1) || (a.t === 'c' && a.l > 0) || a.t === 'hospital' || a.t === 'school'
+          const profile = isTower ? silhouette(a) : null
+          lot(b, a, obs, profile)
+          if (profile) {
+            far.floor(0, 0, 0, 24, 24, 0xc6c7c3)
+            distantTower(far, profile)
+          } else if (['park', 'bus'].includes(a.t)) {
             far.floor(0, 0, 0, 24, 24, 0x649859)
             tree(far, 3, 3, 10, 0.7)
           } else {

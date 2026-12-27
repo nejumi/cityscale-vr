@@ -15,6 +15,7 @@ export async function graphics(renderer) {
       'tile',
       'tree',
       'facade',
+      'cladding',
       'storefront',
       'houses',
       'street',
@@ -159,7 +160,7 @@ export async function graphics(renderer) {
       skyFn +
       `
  precision highp sampler2DShadow;
- uniform sampler2D oak,tile,facade,tree,storefront,houses,street,stone,grass,signs;
+ uniform sampler2D oak,tile,facade,cladding,tree,storefront,houses,street,stone,grass,signs;
  uniform sampler2DShadow depth;
  uniform vec3 sun;uniform vec2 civic;
  uniform mat4 lightVP;
@@ -195,7 +196,8 @@ export async function graphics(renderer) {
   if(k==4.){
     vec4 leaf=texture2D(tree,v); if(leaf.a<.49)discard;base*=leaf.rgb;
   }
-  if(k>=10.&&k<20.)base*=atlas(facade,k-10.,vec2(2.),v).rgb;
+  if(k>=10.&&k<14.)base*=atlas(facade,k-10.,vec2(2.),v).rgb;
+  if(k>=14.&&k<18.)base*=atlas(cladding,k-14.,vec2(2.),v).rgb;
   if(k>=20.&&k<30.)base*=atlas(houses,k-20.,vec2(2.),v).rgb;
   if(k>=30.&&k<40.)base*=atlas(storefront,k-30.,vec2(2.,4.),v).rgb;
   if(k>=40.)base*=atlas(signs,k-40.,vec2(2.,8.),v).rgb;
@@ -204,13 +206,30 @@ export async function graphics(renderer) {
   vec3 ambient=mix(vec3(.565,.636,.74),vec3(.47,.49,.61),sunset);
   vec3 beam=mix(vec3(.653,.577,.44),vec3(.68,.39,.2),sunset);
   vec3 color=base*(ambient+beam*lit*vis);
-  if(k>=10.&&k<14.){
-    float g=(k==10.?1.:.33)*smoothstep(.05,.2,base.b-base.r+.085);
+  // Window reflections only cost a sky lookup for reflective materials.
+  if(k==10.||k==15.||k==16.){
+    float glass=(k==16.?.42:1.)*smoothstep(.02,.18,base.b-base.r+.082);
     vec3 ref=reflect(d,n);
-    color=mix(color,sky(ref)*vec3(.73,.91,1.),g*(.09+.38*pow(1.-abs(dot(n,d)),3.))*smoothstep(0.,30.,p.y));
-    vec2 id=floor(v*vec2(7.,4.))+floor(p.xz*.07);
-    float lamp=step(.67,fract(sin(dot(id,vec2(41.1,19.13)))*542.22));
-    color+=vec3(.69,.42,.13)*lamp*g*sunset;
+    float f=1.-abs(dot(n,d));
+    color=mix(color,sky(ref)*vec3(.76,.91,1.),glass*(.115+.4*f*f*f)*smoothstep(0.,22.,p.y));
+  }
+  // Turn on individual rooms, preserving the mullions, shadows and balcony
+  // rails. The same room keeps its light when crossing a district boundary.
+  if(sunset>.002&&k>=10.&&k<18.){
+    bool home=k==12.||k==14.||k==16.;
+    float bays=home?3.:k==10.?8.:k==13.?4.:k==15.?7.:6.;
+    vec2 cell=v*vec2(bays,4.);
+    vec2 edge=abs(fract(cell)-.5);
+    float row=fract(cell.y);
+    vec2 id=floor(cell);
+    float seed=dot(id,vec2(23.73,118.31))+floor(dot(p.xz,n.xz)*2.+.1);
+    float light=fract(sin(seed)*10623.73);
+    float pane=1.-smoothstep(.36,.49,edge.x);
+    pane*=smoothstep(home?.37:.05,home?.54:.17,row)*(1.-smoothstep(.79,.95,row));
+    float frame=smoothstep(.13,.26,base.b+.09)*(1.-smoothstep(.57,.88,base.r));
+    if(k!=10.&&k!=15.)frame*=1.-smoothstep(.46,.73,(base.r+base.g)*.5);
+    vec3 warmth=mix(vec3(1.,.59,.29),vec3(.82,.90,.9),home?.04:smoothstep(.78,.99,light));
+    color+=warmth*(.34+.35*light)*frame*pane*step(home?.46:.60,light)*sunset;
   }
   if(k>=30.)color=mix(color,base*vec3(1.15,1.05,.93),.28+.48*sunset);
   if(k==5.)color=base*(1.+.4*sunset);
