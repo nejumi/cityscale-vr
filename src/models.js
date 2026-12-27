@@ -1,3 +1,5 @@
+import { assignFleet, driveFleet, lanePoint } from './traffic.js'
+import { road } from './roads.js'
 import { silhouette, distantTower, upperFloors } from './skyline.js'
 import { corridors, trainOffset } from './transit.js'
 import { exterior, bodyPaint } from './exterior.js'
@@ -80,7 +82,7 @@ function lot(b, a, obs, profile) {
     r = rand(x, z),
     q = rand(x, z, 2)
   let lawn = t === 'park' || (t === 'r' && l === 1) || t === 'bus'
-  b.floor(0, 0.045, 0, L, L, lawn ? 0x98ce95 : 0xe6e8e9, lawn ? 3 : 2, lawn ? 17 : 3.6)
+  b.floor(0, 0, 0, L, L, lawn ? 0x98ce95 : 0xe6e8e9, lawn ? 3 : 2, lawn ? 17 : 3.6)
   if (t === 'hall') hall(b, obs)
   else if (zoned(t) && !l) {
     b.floor(0, 0.08, 0, 18, 18, 0xf7deac, 2, 6)
@@ -161,63 +163,6 @@ function lot(b, a, obs, profile) {
         b.beam([8.5, h - 2 - 4 * j, Z], [8.5, h - 0.12 - 4 * j, Z], 1.23, 0xc64832, 10)
     }
     obs(0, 0, 20, 16, H + 4)
-  }
-}
-function road(b, c, a) {
-  const { x, z } = a,
-    ends = dirs.map(([dx, dz]) => at(c, x + dx, z + dz)?.t === 'road')
-  const intersection = ends.some((v, i) => v && ends[(i + 1) % 4])
-  b.floor(0, 0.018, 0, 24, 24, 0xefece6, 2, 3.4)
-  b.floor(0, 0.036, 0, 10, 10, 0xbcbfc5, 1, 7)
-  for (let [i, [dx, dz]] of dirs.entries()) {
-    if (!ends[i] && !(x === xmin && z === 0 && dx < 0)) continue
-    const s = (u, v, w, d, col, y = 0.066, k = 0) =>
-      b.floor(u * dx - v * dz, y, u * dz + v * dx, dx ? w : d, dx ? d : w, col, k, 7)
-    s(8.5, 0, 7, 10, 0xbcbfc5, 0.036, 1)
-    for (let sign of [-1, 1]) {
-      s(8.5, 4.54 * sign, 7, 0.13, 0xdedfd8)
-      s(8.5, 5.12 * sign, 7, 0.23, 0xd7d4cf, 0.075)
-      if (!intersection) s(8.5, 6.3 * sign, 7, 0.22, 0xdaa849)
-    }
-    s(10.3, 0, 2.9, 0.115, 0xf3c775)
-    if (intersection) {
-      for (let j = -6; j <= 6; j++) s(6.78, j * 0.71, 2.45, 0.37, 0xeeeae0)
-      s(8.72, -2.25, 0.31, 4.38, white)
-    } else {
-      s(5.1, 0, 2.85, 0.115, 0xf3c775)
-      s(0, 4.54, 10, 0.14, white)
-      s(0, 6.3, 10, 0.23, 0xdaa849)
-    }
-  }
-  if (intersection) {
-    for (let i of [-1, 1]) {
-      b.box(5.8 * i, 0, -5.8 * i, 0.17, 5.7, 0.17, iron)
-      b.box(3.9 * i, 5.3, -5.8 * i, 4, 0.12, 0.12, slate)
-      b.box(2.3 * i, 4.9, -5.8 * i, 1.47, 0.52, 0.34, coal)
-      for (let j of [-1, 0, 1])
-        b.box(
-          2.3 * i + 0.46 * j,
-          5,
-          -5.8 * i,
-          0.31,
-          0.31,
-          0.38,
-          j === -1 ? 0x5af8bd : 0x483835,
-          j === -1 ? 5 : 0
-        )
-    }
-    if (!a.station) b.wall(4.9, 3.5, -5.65, 2.8, 0.7, 0, white, 52)
-  } else if (ends[0] || ends[1]) {
-    let s = ends[0] ? 1 : 0
-    for (let q of [-1, 1]) {
-      let X = 7.7 * q,
-        Z = 7.2 * q
-      tree(b, X, Z, 5.3 + rand(x, z, q) * 3, rand(x, z, q))
-    }
-    let X = s ? -7 : -6,
-      Z = s ? 6 : -7
-    b.box(X, 0, Z, 0.15, 6.5, 0.15, iron)
-    b.box(X + 0.6 * (1 - s), 6.3, Z - 0.6 * s, s ? 0.28 : 1.45, 0.18, s ? 1.45 : 0.28, cream, 5)
   }
 }
 // All nearby stations share one set of benches, lift doors and canopy trim.
@@ -562,17 +507,17 @@ function makeChunk(minX, minZ, c, mat) {
           if (!blocks.has(k)) blocks.set(k, [])
           blocks.get(k).push({ x: x * L + u, z: z * L + v, w: w / 2, d: d / 2, h })
         }
-        b.floor(0, 0, 0, L, L, 0x9bcf9b, 3, 22)
         far.move(x * L, z * L)
         if (!a) {
+          b.floor(0, 0, 0, L, L, 0x9bcf9b, 3, 22)
           far.floor(0, 0, 0, 24, 24, 0x9bcf9b, 3, 22)
           if (rand(x, z) > 0.4)
             far.wall(rand(x, 1) * 11 - 5, 0, rand(2, z) * 11 - 5, 7, 8, rand(x, z) * Math.PI, 0xd3faba, 4)
           for (let j = 1; j <= Math.floor(rand(x, z) * 4); j++)
             tree(b, rand(x, z, j) * 18 - 9, rand(x, z, -j) * 18 - 9, 3 + rand(z, x, j) * 7, rand(x + j, z))
         } else if (a.t === 'road') {
-          road(b, c, a)
-          far.floor(0, 0.02, 0, 24, 24, 0xe7e3d7, 2, 4)
+          road(b, c, a, tree, rand)
+          far.floor(0, 0, 0, 24, 24, 0xe7e3d7, 2, 4)
           far.floor(0, 0.05, 0, 10, 10, slate)
           for (let [i, j] of dirs)
             if (at(c, x + i, z + j)?.t === 'road')
@@ -756,7 +701,7 @@ export function fleet(batch, n, colors, paint) {
 }
 export function life(root, U) {
   const paint = bodyPaint(U.fleet.value, U)
-  const colors = [0xffffff, 0xa1bbc2, 0x436998, 0xe28274, 0xf4f1e1, 0x45566c, 0xfdfdfd, 0xe0bc5e]
+  const colors = [0xffffff, 0xa1bbc2, 0x85abca, 0xffb2aa, 0xf4f1e1, 0x7295ae, 0xfdfdfd, 0xe0bc5e]
   const palette = colors.map((c) => new T.Color(c))
   const cars = fleet(exterior('auto'), 60, colors, paint),
     smallCars = fleet(exterior('auto', true), 60, colors, paint),
@@ -768,7 +713,7 @@ export function life(root, U) {
   root.add(...groups)
   let paths = [],
     trainsOnLine,
-    nBus
+    lastUpdate = 0
   const dummy = new T.Object3D()
   let camera, forward, lite, ride, carLimit, trainLimit
   function put(m, x, y, z, angle, scale = 1, serial = 0) {
@@ -799,26 +744,9 @@ export function life(root, U) {
   }
   function setup(c, s) {
     trainsOnLine = corridors(s.tracks, L)
-    paths = []
-    nBus = Math.min(6, Math.ceil(s.byBus / 50))
-    // Allocate the visible fleet to actual origin/destination paths, weighted by travelers.
-    const routes = s.routes
-    let carsWanted = Math.min(56, Math.ceil((s.trips - s.byBus - s.riders) / 7))
-    const allocate = (n, mode) => {
-      let options = routes.filter((r) => r[mode] > 0),
-        total = options.reduce((sum, r) => sum + r[mode], 0)
-      if (!options.length) return
-      for (let j = 0; j < n; j++) {
-        let q = ((j + 0.5) / n) * total
-        let { path } = options.find((r) => (q -= r[mode]) <= 0) || options[0]
-        let traffic = path.reduce((sum, r) => sum + s.info[key(r.x, r.z)].cong, 0) / path.length
-        paths.push({ path, traffic })
-      }
-    }
-    allocate(nBus, 'bus')
-    nBus = paths.length
-    allocate(carsWanted, 'traffic')
+    paths = assignFleet(c, s, paths)
   }
+  const walker = {}
   function update(time, s, hiddenTrack, driver, eye, dir, lightweight, eco) {
     camera = eye
     forward = dir
@@ -827,46 +755,26 @@ export function life(root, U) {
     carLimit = (eco ? 67 : lite ? 98 : 158) ** 2
     trainLimit = (eco ? 85 : lite ? 133 : 220) ** 2
     for (let m of groups) m.count = 0
-    for (let [i, { path, traffic }] of paths.entries()) {
-      let max = path.length - 1
-      function walk(t, m, foot = false) {
-        let f = t % (2 * max),
-          v = f < max ? 1 : -1,
-          a = v > 0 ? Math.floor(f) : Math.ceil(max * 2 - f)
-        let A = path[a],
-          B = path[a + v],
-          dx = B.x - A.x,
-          dz = B.z - A.z
-        let p = f % 1,
-          h = foot ? 6.86 + (i % 3) * 0.75 : 2.32
-        let turn = Math.atan2(dx, dz),
-          x = (A.x + dx * p) * L + dz * h,
-          z = (A.z + dz * p) * L - dx * h
-        let F = path[a + v * 2]
-        if (F && p > 0.69) {
-          let nx = F.x - B.x,
-            nz = F.z - B.z,
-            blend = (p - 0.69) / 0.31
-          x += (nz - dz) * h * blend
-          z -= (nx - dx) * h * blend
-          turn += Math.atan2(nx * dz - nz * dx, nz * dz + nx * dx) * blend
-        }
-        if (driver && Math.hypot(x - driver.x, z - driver.z) < (m === bus ? 7.55 : 4.88)) return
+    driveFleet(paths, time, Math.min(0.1, time - lastUpdate), driver)
+    lastUpdate = time
+    for (let i = 0; i < paths.length; i++) {
+      const v = paths[i]
+      if (eco && !v.bus && i % 2) continue
+      if (!driver || (v.x - driver.x) ** 2 + (v.z - driver.z) ** 2 > (v.bus ? 6.97 : 4.28) ** 2)
+        put(v.bus ? bus : cars, v.x, 0.065, v.z, v.yaw, 1, i)
+      if ((lite && !forward && camera.y > 235) || (eco && !forward)) continue
+      for (let j = 0; j < (i < 30 ? 2 : 1); j++) {
+        const dist = time * (j ? 1.36 : 1.21) + (j ? 37 + i * 84.17 : i * 44.6) + 6.41
+        lanePoint(v.nodes, dist, 6.75 + ((i + j) % 3) * 0.54, walker)
         put(
-          m,
-          x,
-          0.065 + (foot ? 0.035 * Math.sin(t * 108) : 0),
-          z,
-          turn,
-          foot ? 0.94 + (i % 5) * 0.028 : 1,
-          i
+          people,
+          walker.x,
+          0.062 + 0.021 * Math.sin(dist * 9.51),
+          walker.z,
+          walker.yaw,
+          0.94 + ((i + j) % 5) * 0.028
         )
       }
-      if (eco && i >= nBus && i % 2) continue
-      walk(time * (0.32 - 0.18 * traffic) + i * 3.8462, i < nBus ? bus : cars)
-      if ((lite && !forward && camera.y > 235) || (eco && !forward)) continue
-      walk(time * 0.052 + i * 1.874, people, true)
-      if (i < 30) walk(time * 0.058 + i * 3.65 + 1, people, true)
     }
     const { lines, owner } = trainsOnLine
     const riding = owner[hiddenTrack]
@@ -892,7 +800,7 @@ export function life(root, U) {
       if (m.visible && (m === cars || m === smallCars)) m.instanceColor.needsUpdate = true
     }
   }
-  return { setup, update }
+  return { setup, update, vehicles: () => paths }
 }
 function hall(b, obs) {
   const oak = 0xc09773,

@@ -1,3 +1,4 @@
+import { signalHalf, green, amber } from './roads.js'
 import { stationBoard } from './rail-art.js'
 import { lang } from './locale.js'
 import * as T from 'three'
@@ -112,6 +113,7 @@ export async function graphics(renderer) {
   }
   set('civic', new T.Vector2(24, 48))
   set('time', 0)
+  set('trafficTime', 0)
   set('sunset', 0)
   set('eye', new V())
   set('fog', 0.00125)
@@ -164,7 +166,7 @@ export async function graphics(renderer) {
  uniform sampler2DShadow depth;
  uniform vec3 sun;uniform vec2 civic;
  uniform mat4 lightVP;
- uniform float px;
+ uniform float px,trafficTime;
  varying vec4 hue;varying vec3 p,n; varying vec2 v;
  vec4 atlas(sampler2D tex,float k,vec2 dim,vec2 uv){
    vec2 cell=vec2(mod(k,dim.x),dim.y-1.-floor(k/dim.x));
@@ -189,6 +191,15 @@ export async function graphics(renderer) {
     vec3 ridges=base*(.72+.23*n.y+.08*n.x)*mix(vec3(1.),vec3(.76,.59,.72),sunset);
     gl_FragColor=vec4(mix(ridges,haze(),air),1.);
     return;
+  }
+  if(k==18.){
+    float stride=abs(fract(v.x)-.5);
+    if(stride>.26) discard;
+  }
+  if(k==19.&&dist<34.){
+    vec2 bump=fract(v*2.)-.5;
+    float r=length(bump);
+    base*=.9+(.16-.32*bump.x+.31*bump.y)*(1.-smoothstep(.23,.38,r));
   }
   if(k==1.)base*=texture2D(street,v).rgb*1.04;
   if(k==2.)base*=texture2D(stone,v).rgb*1.9;
@@ -233,6 +244,21 @@ export async function graphics(renderer) {
   }
   if(k>=30.)color=mix(color,base*vec3(1.15,1.05,.93),.28+.48*sunset);
   if(k==5.)color=base*(1.+.4*sunset);
+  if(k==9.){
+    vec2 junction=floor(p.xz/24.+.5);
+    float seconds=mod(trafficTime+dot(junction,vec2(3.,5.))+${signalHalf}. *abs(n.z),${2 * signalHalf}.);
+    float phase=seconds<${green}.?0.:seconds<${green + amber}.?1.:2.;
+    float lamp=floor(v.x*3.);
+    vec3 lens=lamp==0.?vec3(.04,1.,.76):lamp==1.?vec3(1.,.71,.07):vec3(1.,.075,.05);
+    vec2 led=vec2(fract(v.x*3.),v.y)-.5;
+    float r=length(led);
+    float shine=1.-smoothstep(.27,.36,r);
+    float on=1.-step(.1,abs(lamp-phase));
+    color=vec3(.13,.16,.19)*(.82+.37*v.y);
+    color*=.63+.37*smoothstep(.36,.41,r);
+    color+=shine*(lens*(.097+.85*on)+vec3(.18)*on*(1.-smoothstep(.02,.27,r)));
+    color+=lens*on*(1.-smoothstep(.3,.524,r))*.26;
+  }
   if(k==4.&&abs(dot(d,n))<.22)discard;
   if(k>=10.&&k<30.)color*=.82+.18*smoothstep(0.,12.,p.y);
   vec3 o=vec3(p.x-civic.x,p.y,p.z-civic.y);

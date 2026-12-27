@@ -60,6 +60,14 @@ try {
           qa.enter('hall')
           qa.angle({ x: 76, z: 37, yaw: -0.28, pitch: 0.025 })
         }
+        if (name === 'junction' || name === 'crossing') {
+          qa.enter('hall')
+          qa.angle(
+            name === 'junction'
+              ? { x: 64.7, z: 87, yaw: -0.43, pitch: 0.092 }
+              : { x: 65.3, z: 11.8, yaw: -0.58, pitch: 0.115 }
+          )
+        }
         if (name === 'car') {
           qa.enter('hall')
           qa.drive()

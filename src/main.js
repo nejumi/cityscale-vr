@@ -2479,6 +2479,7 @@ async function start() {
     detail(eye, xr || mobile)
     dome.position.copy(eye)
     U.time.value = t
+    U.trafficTime.value = elapsed
     U.sunset.value += (Number(sunset) - U.sunset.value) * Math.min(1, dt * 4)
     U.fog.value = walk ? 0.00164 : 0.00103
     audio.volume = vehicle ? 0.17 : walk ? (desk ? 0.17 : 0.7) : 0.19
@@ -2534,6 +2535,7 @@ async function start() {
       drive,
       trail: () => trail,
       vehicle: () => vehicle,
+      traffic: () => ({ clock: elapsed, vehicles: fleet.vehicles() }),
       view: () => view,
       foot: () => foot,
       c: () => c,
