@@ -1,3 +1,4 @@
+import { distribute, upkeep } from './commute.js'
 import { busNetwork, regularBuses } from './bus.js'
 import { assignRail } from './transit.js'
 import { tr, lang } from './i18n.js'
@@ -292,7 +293,14 @@ function journeys(net, get, res, work, tracks, c, service) {
           }
     }
   }
-  return { trips, routes, ...rail.totals, commute: Math.round(km / Math.max(1, trips)) }
+  const { additional, ...roads } = distribute(net, get, routes)
+  return {
+    trips,
+    routes,
+    ...rail.totals,
+    roads,
+    commute: Math.round((km + L * additional) / Math.max(1, trips))
+  }
 }
 // Monthly tourism, energy load and regional business cycle are shared by forecasts and gameplay.
 export function economy(m) {
@@ -380,15 +388,15 @@ export function assess(c) {
   }
   const tracks = lines(c, info),
     stations = [...new Set(tracks.flatMap((t) => [t.a, t.b]))]
-  const { trips, routes, riders, changing, denied, commute } = journeys(
-    net,
-    get,
-    R,
-    [...C, ...I],
-    tracks,
-    c,
-    service
-  )
+  const {
+    trips,
+    routes,
+    riders,
+    changing,
+    denied,
+    commute,
+    roads: drive
+  } = journeys(net, get, R, [...C, ...I], tracks, c, service)
   const busReport = service.finish()
   const tourists = Math.round(
     total(
@@ -406,12 +414,7 @@ export function assess(c) {
   const railCost =
     tiles.filter((a) => a.station).length * 35 + total(tracks, (t) => Math.round(t.len * c.freq * 0.85))
   const materials = Math.round(factory / 34) + 2
-  let traffic = 0
-  for (let a of net.keys()) {
-    let m = get(a)
-    m.cong = limit((m.flow - 45) / 120)
-    traffic = Math.max(traffic, m.cong)
-  }
+  const { traffic } = drive
   const dR = limit(
     0.58 + ((jobs + 32 - pop * 0.54) / Math.max(80, pop * 0.55)) * 1.25 - (c.tax[0] - 9) * 0.055
   )
@@ -425,6 +428,7 @@ export function assess(c) {
     bad = 0
   for (let a of tiles) {
     let m = get(a)
+    if (a.t === 'road' && a.arterial) expenses += upkeep
     if (!a.main) expenses += types[a.t][2] * a.l
     if (!m.ok) bad++
     const regionOf = region(a),
@@ -531,7 +535,7 @@ export function assess(c) {
     supply,
     info,
     bad,
-    traffic,
+    ...drive,
     commute,
     trips,
     issues,
@@ -592,10 +596,12 @@ export function forecast(city, changes = {}, months = 12) {
   c.fare = changes.fare ?? c.fare
   let s = assess(c),
     peak = s.traffic,
+    wait = 0,
     low = c.money,
     supply = s.supply
   for (let i = 0; i < months; i++) {
     s = tick(c, s)
+    wait += s.delayMinutes
     supply = Math.min(supply, s.supply)
     peak = Math.max(s.traffic, peak)
     low = Math.min(low, c.money)
@@ -611,6 +617,7 @@ export function forecast(city, changes = {}, months = 12) {
     bus: s.busIncome - s.busCost,
     byBus: s.byBus,
     peak,
+    avgDelay: months > 0 ? Math.round(wait / months) : s.delayMinutes,
     low,
     supply
   }

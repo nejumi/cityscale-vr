@@ -82,6 +82,16 @@ try {
             pitch: 0.012
           })
         }
+        if (name === 'artery' || name === 'project') {
+          qa.action('road@0,0')
+          qa.action('roadMap')
+          qa.angle({ yaw: -0.48, dist: 259, pitch: 0.71 })
+          if (name === 'project') {
+            qa.action('layer0')
+            qa.angle({ x: 11, z: 12, yaw: 0.41, dist: 199, pitch: 0.43 })
+            qa.action('road@0,1')
+          }
+        }
         if (name === 'loads') qa.action('layer7')
         if (name === 'busfleet') {
           qa.action('layer8')

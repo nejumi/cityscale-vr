@@ -41,6 +41,16 @@ export function road(b, c, a, tree, rnd) {
       if (turn) s(6.78, 5.5 * side, 2.45, 0.47, 0xf8c555, 0.081, 19, 0.12)
       else s(8.5, 6.3 * side, 7, 0.3, 0xeab653, 0.061, 19, 0.148)
     }
+    if (a.arterial) {
+      // Painted guidance on the incoming lane. Leave crossings and stop bars clear.
+      const run = turn ? 2.85 : 6.91,
+        x = 12 - run / 2
+      s(x, 2.32, run, 3.69, 0x518fa9, 0.053, 1, 4)
+      s(x + 0.19, 2.32, 1.6, 0.18, white, 0.076)
+      const p = (u, v) => [dx * u - dz * v, 0.077, dz * u + dx * v]
+      b.quad(p(x - 0.85, 2.32), p(x - 0.14, 2.79), p(x - 0.31, 2.32), p(x - 0.14, 1.85), white)
+      for (let j = 0; j < (turn ? 2 : 5); j++) s(11.35 - j * 1.4, 0.54, 0.74, 0.1, white, 0.076)
+    }
     s(10.3, 0, 2.9, 0.115, 0xf3c775)
     if (turn) {
       // One masked surface replaces thirteen individual zebra stripes.

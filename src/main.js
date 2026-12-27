@@ -1,3 +1,5 @@
+import { roadQuote, commitRoad } from './roadworks.js'
+import { streetReport, proposalHTML, streetColor } from './street-desk.js'
 import { excursionBoat, launch, sail } from './cruise.js'
 import { boardKey } from './bus-art.js'
 import { busDashboard, busOverlay, busRunChange } from './bus-display.js'
@@ -467,10 +469,19 @@ function layers() {
       let m = s.info[k],
         color
       if (layer === 1) color = new T.Color(types[a.station ? 'rail' : a.t][3])
-      else if (layer === 6) color = new T.Color(m.ok ? 0x47e6bb : 0xfd694c)
+      else if (layer === 2) {
+        if (a.t !== 'road') continue
+        color = new T.Color(streetColor(m))
+        if (a.arterial) b.floor(a.x * L, 0.29, a.z * L, 8, 8, 0x105686)
+        if (sel?.x === a.x && sel?.z === a.z) {
+          for (const u of [-11.5, 11.5]) {
+            b.floor(a.x * L + u, 0.31, a.z * L, 1, 24, 0xffffff)
+            b.floor(a.x * L, 0.31, a.z * L + u, 24, 1, 0xffffff)
+          }
+        }
+      } else if (layer === 6) color = new T.Color(m.ok ? 0x47e6bb : 0xfd694c)
       else {
-        if (layer === 2 && a.t !== 'road') continue
-        let v = layer === 2 ? m.cong : layer === 3 ? limit(m.value / 67) : layer === 4 ? m.pollution : m.rail
+        let v = layer === 3 ? limit(m.value / 67) : layer === 4 ? m.pollution : m.rail
         color = new T.Color(layer === 3 || layer === 5 ? 0x486fb0 : 0x36e4a4).lerp(
           new T.Color(layer === 3 || layer === 5 ? 0xffdb65 : 0xfe4124),
           v
@@ -609,6 +620,38 @@ function mark(p) {
     typeof quote(c, x, z, tool) === 'string' ? '#fb7154' : tool === 'look' ? '#d2fff1' : types[tool][3]
   )
 }
+let works,
+  streetId,
+  roadsOffset = 0,
+  roadsFilter = false
+function roadOffer(id) {
+  if (works?.s !== s || works.id !== id) works = { id, s, quote: roadQuote(c, s, id) }
+  return works.quote
+}
+function roadApprove(q) {
+  if (!q || works?.s !== s || q !== works.quote || (!q.restore && q.cost > c.money)) {
+    notify(tr('工事内容と資金を確認してください'))
+    return false
+  }
+  const before = JSON.stringify(c)
+  if (!commitRoad(c, q)) return false
+  remember(before)
+  if (!xr) tab = 'traffic'
+  refresh()
+  notify(q.restore ? tr('通常の道路に戻しました') : tr('道路を改良しました'))
+  return true
+}
+function roadMap(q) {
+  if (!q) return
+  if (walk) leave()
+  pick('look')
+  layer = 2
+  sel = { x: q.lot.x, z: q.lot.z }
+  if (xr) vr.focusRoad(sel.x * L, sel.z * L)
+  else Object.assign(view, { x: sel.x * L, z: sel.z * L, pitch: 0.84, dist: 205 })
+  layers()
+  ui()
+}
 function remember(previous = JSON.stringify(c)) {
   undo.push(previous)
   if (undo.length > 20) undo.shift()
@@ -622,7 +665,14 @@ function act(p) {
     if (!land(x, z)) return
     sel = { x, z }
     if (!xr) panel('inspect')
+    else if (
+      at(c, x, z)?.t === 'road' &&
+      (s.info[key(x, z)].ok || at(c, x, z).arterial) &&
+      key(x, z) !== gate
+    )
+      vr.openRoad(key(x, z))
     else vr.message(inspectText())
+    if (layer === 2) layers()
     return
   }
   const cost = quote(c, x, z, tool)
@@ -1337,7 +1387,17 @@ function panel(k, steady = false) {
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'letters') {
+  if (k === 'traffic') {
+    title = tr('道路と渋滞')
+    ic = 'Car'
+    html = streetReport(c, s, { row, meter, pill }, roadsOffset, roadsFilter)
+  } else if (k === 'roadquote') {
+    const q = roadOffer(streetId)
+    if (!q) return panel('traffic')
+    title = tr('道路改良') + '　' + address(q.lot)
+    ic = 'Car'
+    html = proposalHTML(c, s, q, { row, pill })
+  } else if (k === 'letters') {
     title = tr('街の手紙')
     ic = 'Mail'
     html = mailbox(c, s, pill, meter)
@@ -1467,7 +1527,8 @@ function panel(k, steady = false) {
       ['riders', tr('鉄道通勤'), tr('人'), 1],
       ['bus', tr('バス月収支'), '', 1],
       ['byBus', tr('バス通勤'), tr('人'), 1],
-      ['peak', tr('期間最大混雑度'), '%', -1]
+      ['peak', tr('期間最大混雑度'), '%', -1],
+      ['avgDelay', tr('朝の渋滞損失・月平均'), tr('分'), -1]
     ]) {
       let m = v === 'peak' ? 100 : 1
       html += row(
@@ -1604,6 +1665,7 @@ function panel(k, steady = false) {
         row(tr('バス / 鉄道で通勤'), num(s.byBus) + ' / ' + num(s.riders)) +
         row(tr('平均通勤距離'), s.commute + ' m') +
         row(tr('最大混雑度'), pct(s.traffic)) +
+        pill('traffic', icon('Car') + tr('道路と渋滞') + '　<small>J</small>') +
         ('<h3>' + tr('供給と開発') + '</h3>')
       for (let [l, v, m] of [
         [tr('電力'), s.electric, s.power],
@@ -1649,7 +1711,10 @@ function panel(k, steady = false) {
       if (a.t === 'road')
         html +=
           row(tr('通勤車両'), num(m.flow) + tr(' 台')) +
-          row(tr('混雑度'), pct(m.cong)) +
+          row(tr('混雑度'), pct(m.cong || 0)) +
+          ((m.ok || a.arterial) && key(x, z) !== gate
+            ? pill('road@' + key(x, z), a.arterial ? tr('改良済み') : tr('道路改良を試算'))
+            : '') +
           (a.station
             ? row(tr('乗降する通勤客'), (m.riders || 0) + tr('人')) +
               row(tr('乗り換える通勤客'), (m.transfers || 0) + tr('人'))
@@ -1668,7 +1733,9 @@ function panel(k, steady = false) {
   } else if (k === 'layers') {
     title = tr('地図の表示')
     ic = 'Layers'
-    html = layerNames.map((n, i) => pill('layer' + i, n + (i === layer ? '　✓' : ''))).join('')
+    html =
+      pill('traffic', icon('Car') + tr('道路と渋滞') + '　<small>J</small>') +
+      layerNames.map((n, i) => pill('layer' + i, n + (i === layer ? '　✓' : ''))).join('')
   } else if (k === 'help') {
     title = tr('遊び方')
     ic = 'CircleHelp'
@@ -1892,6 +1959,26 @@ function handleLetter(k) {
 function action(k) {
   if (k.startsWith('bid-')) return handleBid(k.slice(4))
   if (!['language', 'light'].includes(k)) cancelBid()
+  if (k === 'traffic') {
+    if (tab !== 'roadquote') {
+      roadsFilter = false
+      roadsOffset = 0
+    }
+    return panel(tab === k ? '' : k)
+  }
+  if (['prevRoads', 'nextRoads', 'filterRoads'].includes(k)) {
+    if (k === 'filterRoads') {
+      roadsFilter = !roadsFilter
+      roadsOffset = 0
+    } else roadsOffset = Math.max(0, roadsOffset + (k === 'prevRoads' ? -6 : 6))
+    return panel('traffic')
+  }
+  if (k.startsWith('road@')) {
+    streetId = k.slice(5)
+    return panel('roadquote')
+  }
+  if (k === 'commitRoad' && tab === 'roadquote') return roadApprove(roadOffer(streetId))
+  if (k === 'roadMap' && tab === 'roadquote') return roadMap(roadOffer(streetId))
   if (k === 'downloadCity') return exportFile()
   if (k === 'importCity') return $('#cityfile').click()
   if (
@@ -2287,6 +2374,7 @@ function controls() {
     }
     if (k === 'KeyV') walk ? leave() : enter('hall')
     if (k === 'KeyE' && walk) action(desk ? 'plan' : 'budget')
+    if (k === 'KeyJ' && !vehicle) action('traffic')
     if (k === 'KeyB') action('budget')
     if (k === 'KeyT') toggleLight()
     if (k === 'KeyL' && !walk) action('layer' + ((layer + 1) % layerNames.length))
@@ -2368,6 +2456,9 @@ async function start() {
     shadowX = Infinity
   }
   vr = xrControls({
+    roadOffer,
+    roadApprove,
+    roadMap,
     bid: () => bid,
     cancelBid,
     proposeLots,

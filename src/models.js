@@ -464,7 +464,7 @@ export function cityModel(c, s, mat, old) {
       for (let x = minX - 1; x <= minX + side; x++)
         for (let z = minZ - 1; z <= minZ + side; z++) {
           let a = at(c, x, z)
-          hash += a ? a.t + a.l + (a.station ? 's' : '') : '_'
+          hash += a ? a.t + a.l + (a.station ? 's' : '') + (a.arterial ? 'a' : '') : '_'
           if (a?.t === 'bus') {
             const curb = s.info[key(x, z)].curb
             hash += curb ? key(curb.x, curb.z) : '-'
@@ -564,7 +564,7 @@ function makeChunk(minX, minZ, c, mat, s) {
         } else if (a.t === 'road') {
           road(b, c, a, tree, rand)
           far.floor(0, 0, 0, 24, 24, 0xe7e3d7, 2, 4)
-          far.floor(0, 0.05, 0, 10, 10, slate)
+          far.floor(0, 0.05, 0, 10, 10, a.arterial ? 0x386989 : slate)
           for (let [i, j] of dirs)
             if (at(c, x + i, z + j)?.t === 'road')
               far.floor(i * 8, 0.06, j * 8, i ? 8 : 10, i ? 10 : 8, slate)

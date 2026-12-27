@@ -50,6 +50,10 @@ function mapData(map) {
       check(t === 'road' && typeof b.main === 'boolean' && z === 0 && x < -13)
       lot.main = b.main
     }
+    if (b.arterial !== undefined) {
+      check(t === 'road' && typeof b.arterial === 'boolean' && k !== gate)
+      lot.arterial = b.arterial
+    }
     if (b.station !== undefined) {
       check(t === 'road' && typeof b.station === 'boolean')
       lot.station = b.station

@@ -42,6 +42,14 @@ Try **Budget → Buses** on desktop or **Manage → City buses** in VR. Stops on
 
 Walk down to the curb. The sign shows the same route map and frequency. Watch buses pull in, cars queue at the lights and pedestrians wait for a safe crossing window.
 
+## Where does the traffic go?
+
+| Find the busiest roads | Test a junction upgrade |
+| --- | --- |
+| ![Traffic map with a busy north–south route near Central](docs/images/en-artery-ui.jpg) | ![Preview with project cost, queues and a warning for a nearby street](docs/images/en-project-ui.jpg) |
+
+Open **Road traffic** with **J**, or **Manage → Road traffic** in VR. Drivers can take a longer route when it saves time. Upgrade lot 40−26 in the starting city and total morning delay falls from 18 to 9 minutes across all drivers. Try 40−27 instead and check which nearby street gets busier. The quote includes the monthly upkeep and a local traffic map on desktop.
+
 ## Read the mail at City Hall
 
 | A letter from Haru | Two sites for a new park |

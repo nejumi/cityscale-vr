@@ -80,7 +80,11 @@ test('dense and small maps conserve passenger counts and respect per-link limits
   const c = create()
   assert(assess(c).denied > 0)
   assert(assess({ ...c, freq: 6 }).denied < assess(c).denied)
-  assert(forecast(c, { freq: 6 }).peak < forecast(c).peak)
+  // Drivers now change streets as queues move. The busiest link can
+  // change from month to month even while the whole city saves time.
+  const extra = assess({ ...c, freq: 6 })
+  assert(extra.traffic < assess(c).traffic)
+  assert(forecast(c, { freq: 6 }).avgDelay < forecast(c).avgDelay)
 })
 
 import { itinerary, railStep, transfer, tripChoices, caption } from '../src/vehicles.js'

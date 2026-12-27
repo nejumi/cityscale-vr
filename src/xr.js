@@ -1,3 +1,5 @@
+import { roadPage } from './roadworks.js'
+import { percent, roadLabel, roadName, roadHint, delayLabel, spillLine, roadRows } from './street-desk.js'
 import { busTitle, busHint } from './bus-display.js'
 import { options, quoteLines } from './blueprint.js'
 import { plannable } from './planning.js'
@@ -16,6 +18,9 @@ export function xrControls(app) {
   const { scene, renderer, world, rig, camera, state } = app
   let slots = [],
     choice = null
+  let offerId = null,
+    roadOffset = 0,
+    roadFilter = false
   let active = false,
     scale = 0.0054,
     angle = -0.36,
@@ -410,7 +415,7 @@ export function xrControls(app) {
       )
       text(
         36,
-        455,
+        445,
         tr('1年後　現状維持 / 改定案　　人口 ') +
           base.pop +
           ' / ' +
@@ -424,7 +429,7 @@ export function xrControls(app) {
       )
       text(
         36,
-        522,
+        493,
         tr('資金 ') +
           amount(base.money) +
           ' / ' +
@@ -439,7 +444,7 @@ export function xrControls(app) {
       )
       text(
         36,
-        576,
+        541,
         tr('鉄道月収支 ') +
           amount(base.rail) +
           ' / ' +
@@ -454,6 +459,13 @@ export function xrControls(app) {
           Math.round(projection.supply * 100) +
           '%',
         32
+      )
+      text(
+        36,
+        587,
+        tr('朝の渋滞損失・月平均') + '　' + base.avgDelay + ' / ' + projection.avgDelay + tr('分'),
+        32,
+        '#8be7de'
       )
       btn(
         35,
@@ -509,6 +521,12 @@ export function xrControls(app) {
         },
         eco
       )
+      btn(969, 508, 265, 67, tr('道路と渋滞'), () => {
+        roadOffset = 0
+        roadFilter = false
+        page = 15
+        refresh()
+      })
       text(
         39,
         523,
@@ -518,7 +536,9 @@ export function xrControls(app) {
           s.tourists +
           tr('人　鉄道収支 ') +
           money(s.fareIncome - s.railCost),
-        34
+        34,
+        '#e7f3fa',
+        896
       )
       text(
         39,
@@ -531,7 +551,8 @@ export function xrControls(app) {
           Math.round(s.traffic * 100) +
           '%',
         33,
-        '#8be7de'
+        '#8be7de',
+        896
       )
       ;[0, 1, 3, 8].forEach((v, i) =>
         btn(34 + i * 210, 588, 194, 96, v ? v + tr('倍速') : tr('一時停止'), () => app.pause(v), speed === v)
@@ -543,6 +564,131 @@ export function xrControls(app) {
         refresh()
       })
       btn(876, 697, 362, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 15) {
+      text(
+        40,
+        282,
+        tr('道路と渋滞') +
+          '　' +
+          tr('全市の渋滞損失') +
+          ' ' +
+          delayLabel(s.delayMinutes) +
+          '　' +
+          tr('迂回した車') +
+          ' ' +
+          s.detours +
+          tr(' 台'),
+        35,
+        '#8be7de'
+      )
+      const roads = roadPage(c, s, roadOffset, roadFilter)
+      roadOffset = roads.start
+      text(
+        40,
+        329,
+        (roads.active ? tr('改良済み') : tr('遅れの大きい道路')) +
+          '　' +
+          (roads.start + 1) +
+          '–' +
+          (roads.start + roads.rows.length) +
+          ' / ' +
+          roads.total +
+          '　' +
+          tr('維持費') +
+          ' ' +
+          cash(roads.cost),
+        31
+      )
+      roads.rows.forEach(({ lot, m }, i) => {
+        btn(
+          35 + (i % 2) * 608,
+          351 + Math.floor(i / 2) * 89,
+          590,
+          80,
+          roadLabel(lot) + '   ' + m.flow + tr(' 台') + '  ' + percent(m.cong),
+          () => openRoad(key(lot.x, lot.z)),
+          lot.arterial
+        )
+      })
+      if (roads.previous)
+        btn(35, 634, 131, 96, '←', () => {
+          roadOffset -= 6
+          refresh()
+        })
+      if (roads.next)
+        btn(480, 634, 136, 96, '→', () => {
+          roadOffset += 6
+          refresh()
+        })
+      if (roads.count)
+        btn(
+          178,
+          634,
+          290,
+          96,
+          roads.active ? tr('全道路') : tr('改良済み') + ' ' + roads.count,
+          () => {
+            roadOffset = 0
+            roadFilter = !roads.active
+            refresh()
+          },
+          roads.active
+        )
+      btn(645, 634, 590, 96, tr('道路混雑を地図で見る'), () => {
+        app.action('layer2')
+        app.pick('look')
+        page = 0
+        show = false
+      })
+    } else if (page === 16) {
+      const quote = app.roadOffer(offerId)
+      if (!quote) {
+        page = 15
+        return refresh()
+      }
+      text(
+        35,
+        281,
+        tr('道路改良') +
+          '　' +
+          roadLabel(quote.lot) +
+          '　' +
+          tr('工事費') +
+          ' ' +
+          cash(quote.cost) +
+          '　' +
+          tr('月々の維持費の変化') +
+          ' ' +
+          cash(quote.maintenance, true),
+        34,
+        '#8be7de'
+      )
+      text(35, 333, quote.restore ? tr('通常の道路に戻す') : roadHint(), 31)
+      roadRows(s, quote).forEach(([label, a, b, u], i) => {
+        text(45, 382 + 43 * i, label, 33, '#b9d4e4', 520)
+        text(580, 382 + 43 * i, a + '  →  ' + b + u, 33, '#fff', 639)
+      })
+      text(38, 611, spillLine(quote), 31, quote.spill >= 0.005 ? '#ffbd8d' : '#8be7de')
+      btn(35, 642, 355, 89, tr('道路一覧に戻る'), () => {
+        page = 15
+        refresh()
+      })
+      btn(410, 642, 387, 89, tr('地図で場所を確認'), () => app.roadMap(quote))
+      const allowed = quote.restore || quote.cost <= c.money
+      btn(
+        818,
+        642,
+        419,
+        89,
+        allowed ? roadName(quote) : tr('資金が足りません'),
+        () => {
+          if (app.roadApprove(quote)) {
+            page = 15
+            refresh()
+          }
+        },
+        allowed
+      )
     } else if (page === 14) {
       const lines = busyFirst(s.busLines)
       text(
@@ -1302,6 +1448,24 @@ export function xrControls(app) {
     first = true
     refresh()
   }
+  function openRoad(id) {
+    if (!active) return
+    offerId = id
+    page = 16
+    until = 0
+    if (!show) first = true
+    show = true
+    refresh()
+  }
+  function focusRoad(x, z) {
+    if (!active) return
+    focus.set(x, 0, z)
+    angle = -0.16
+    scale = 0.009
+    page = 0
+    show = false
+    refresh()
+  }
   function focusSite(x, z) {
     if (!active) return
     focus.set(x, 0, z)
@@ -1327,5 +1491,18 @@ export function xrControls(app) {
       hitY: target?.fn ? target.y : undefined
     }
   }
-  return { update, change, start, refresh, message, stamp, openLetters, focusSite, aimStats, resetCity }
+  return {
+    update,
+    change,
+    start,
+    refresh,
+    message,
+    stamp,
+    openRoad,
+    focusRoad,
+    openLetters,
+    focusSite,
+    aimStats,
+    resetCity
+  }
 }
