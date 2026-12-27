@@ -1,3 +1,4 @@
+import { stationBoard } from './rail-art.js'
 import { lang } from './locale.js'
 import * as T from 'three'
 const V = T.Vector3
@@ -93,6 +94,7 @@ export async function graphics(renderer) {
         '#203e52'
       ][i]
       ctx.fillRect(x, y, 512, 128)
+      if (i >= 3 && i <= 6) return stationBoard(ctx, x, y, s, i)
       ctx.fillStyle = '#fffcf2'
       ctx.font = 'bold 58px JP, sans-serif'
       ctx.textAlign = 'center'
@@ -133,7 +135,11 @@ export async function graphics(renderer) {
  varying vec2 v;
  void main(){
    n=normal;v=uv;p=position;hue=vec4(tint.rgb*(1./255.),tint.a);
-   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   #ifdef USE_INSTANCING
+   n=mat3(instanceMatrix)*n;
+   p=(instanceMatrix*vec4(position,1.)).xyz;
+   #endif
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  }`
   const skyFn = `
  uniform sampler2D day,dawn;

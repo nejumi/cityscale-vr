@@ -39,6 +39,8 @@ node tools/desktop.mjs
 node tools/language.mjs
 TEST_LOCALE=en-US node tools/xrbuild.mjs
 node tools/transport.mjs
+node tools/journey.mjs
+TEST_LOCALE=en-US node tools/xrjourney.mjs
 node tools/save.mjs
 TEST_LOCALE=en-US node tools/xrsave.mjs
 node tools/mail.mjs
@@ -57,6 +59,7 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 
 ![Comparing policy outcomes at the mayor’s desk](images/en-policy-ui.jpg)
 
+- [Rail networks](../src/transit.js) find a path that accounts for platform changes. Each commuter group needs space on every segment of its journey. The same station graph powers the in-game journey planner. The moving two-car trains show a representative service, with one train on each of up to 60 straight lines.
 - [City simulation](../src/sim.js) computes service areas, commuting, demand, jobs, population and the monthly budget. Compare a forecast with advancing a copy of the same city for 12 months.
 - [Desktop controls](../src/main.js) and [WebXR](../src/xr.js) offer the same city to the player. Check both paths when adding a new action.
 - [Graphics](../src/graphics.js) sets up the camera, lighting and materials. [Models](../src/models.js) builds the city in chunks. [Vehicles](../src/vehicles.js) handles driving, the rail network and interiors.

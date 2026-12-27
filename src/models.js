@@ -1,3 +1,4 @@
+import { corridors, trainOffset } from './transit.js'
 import { exterior, bodyPaint } from './exterior.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -253,7 +254,71 @@ function road(b, c, a) {
     b.box(X + 0.6 * (1 - s), 6.3, Z - 0.6 * s, s ? 0.28 : 1.45, 0.18, s ? 1.45 : 0.28, cream, 5)
   }
 }
+// All nearby stations share one set of benches, lift doors and canopy trim.
+// Keep the display radius independent of city size. No vertex data is
+// duplicated when a new platform opens.
+function fittings(mat, platforms) {
+  const b = new Batch()
+  const box = b.box.bind(b)
+  for (let q of [-1, 1]) {
+    box(0, 0.62, 1.72 * q, 23.9, 0.023, 0.1, cream)
+    box(0, 4.168, 2.03 * q, 22, 0.34, 0.107, teal)
+    box(0, 4.34, 3.813 * q, 20, 0.12, 0.19, 0xfffbd8)
+    box(0, 1.47, 5.58 * q, 22.92, 0.074, 0.076, iron)
+    box(0, 1.08, 5.58 * q, 22.92, 0.041, 0.063, iron)
+    for (let x of [-10.85, -4.83, 0.32, 4.26, 10.85]) {
+      box(x, 0.6, 5.58 * q, 0.087, 1.064, 0.061, slate)
+    }
+    for (let x of [0.32, 4.26]) box(x, 1.45, 5.12 * q, 0.084, 3.05, 0.056, slate)
+    box(2.3, 1.804, q * 5.131, 4.97, 1.3, 0.045, 0x22465b)
+    box(-2.67, 1.05, 4.61 * q, 3.74, 0.1, 0.598, 0x557683)
+    box(-2.67, 1.18, 4.89 * q, 3.74, 0.49, 0.12, teal)
+    for (let x of [-4.008, -1.31]) box(x, 0.61, 4.61 * q, 0.12, 0.44, 0.48, iron)
+    box(8, 0.61, 5.51 * q, 1.85, 2.58, 0.14, slate)
+    box(8, 0.635, 5.413 * q, 1.55, 2.26, 0.08, 0xcbd4d1)
+    box(8, 0.64, 5.362 * q, 0.038, 2.22, 0.028, slate)
+    box(8, 3.034, 5.413 * q, 0.473, 0.096, 0.052, 0xffd685)
+    box(8, 0.04, 5.516 * q, 1.91, 2.72, 0.174, iron)
+    box(8, 0.07, 5.405 * q, 1.6, 2.49, 0.075, 0xb2bbc0)
+    box(8, 0.07, 5.331 * q, 0.042, 2.49, 0.052, slate)
+    box(8, 3.05, 5.515 * q, 2.65, 0.77, 0.13, teal)
+  }
+
+  const geo = b.cityMesh(mat).geometry
+  const furniture = new T.InstancedMesh(geo, mat, platforms.length)
+  furniture.frustumCulled = false
+  furniture.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  furniture.count = 0
+  furniture.visible = false
+  const transform = new T.Matrix4()
+  let priorX, priorZ, priorRadius
+  furniture.userData.sync = (x, z, walking, light) => {
+    const radius = walking ? (light ? 47 : 64) : 0
+    if (radius === priorRadius && (!radius || (x - priorX) ** 2 + (z - priorZ) ** 2 < 16)) return
+    priorX = x
+    priorZ = z
+    priorRadius = radius
+    let n = 0
+    if (radius)
+      for (const p of platforms) {
+        if ((x - p.x) ** 2 + (z - p.z) ** 2 > radius * radius) continue
+        transform.makeRotationY(p.dx ? 0 : pi / 2)
+        transform.setPosition(p.x, p.H, p.z)
+        furniture.setMatrixAt(n++, transform)
+      }
+    furniture.visible = n > 0
+    furniture.count = n
+    if (n) {
+      furniture.instanceMatrix.clearUpdateRanges()
+      furniture.instanceMatrix.addUpdateRange(0, n * 16)
+      furniture.instanceMatrix.needsUpdate = true
+    }
+  }
+  return furniture
+}
 function railway(mat, c, s) {
+  const platforms = []
+
   const b = new Batch()
   const ranges = []
   // Store both sets of indices in one buffer and select a set per segment.
@@ -265,18 +330,24 @@ function railway(mat, c, s) {
     ranges.push({ start, mid, end: b.index.length, x: b.x, z: b.z, rx, rz, active: -1 })
     start = b.index.length
   }
+  const { buffers } = corridors(s.tracks, L)
   let aligned = new Set()
-  for (let tr of s.tracks) {
+  for (let [index, tr] of s.tracks.entries()) {
     const { a, dx, dz, len } = tr,
       D = len * L,
       H = dx ? 7 : 14
     b.move(a.x * L + (dx * D) / 2, a.z * L + (dz * D) / 2)
     let box = (x, y, z, w, h, d, color) =>
       b.box(x * dx + z * dz, y, x * dz + z * dx, dx ? w : d, h, dx ? d : w, color)
-    box(0, H - 1, 0, D, 1, 4.5, 0xadafac)
+    // Leave the full two-car train on rails at either terminus.
+    const start = buffers[index] & 1 ? 13 : 0,
+      end = buffers[index] & 2 ? 13 : 0
+    const shifted = (end - start) / 2,
+      deck = D + start + end
+    box(shifted, H - 1, 0, deck, 1, 4.5, 0xadafac)
     for (let i of [-1, 1]) {
-      box(0, H, i * 0.75, D, 0.18, 0.16, iron)
-      box(0, H, i * 2.23, D, 0.42, 0.15, grey)
+      box(shifted, H, i * 0.75, deck, 0.18, 0.16, iron)
+      box(shifted, H, i * 2.23, deck, 0.42, 0.15, grey)
     }
     for (let i = 0; i < len; i++) {
       let x = -D / 2 + L * (i + 0.5)
@@ -285,7 +356,7 @@ function railway(mat, c, s) {
     }
     section(
       () => {
-        box(0, H - 1, 0, D, 1.25, 4.72, 0xabaeaf)
+        box(shifted, H - 1, 0, deck, 1.25, 4.72, 0xabaeaf)
         for (let i = 0; i < len; i += 3) {
           let off = -D / 2 + L * (i + 0.5)
           for (let k of [-1, 1]) {
@@ -305,22 +376,22 @@ function railway(mat, c, s) {
       aligned.add(t)
       b.move(t.x * L, t.z * L)
       for (let q of [-1, 1]) {
-        box(0, H - 0.4, 3.86 * q, 21, 1, 3.6, grey)
+        box(0, H - 0.4, 3.62 * q, 23.96, 1, 4.1, grey)
         box(0, H + 4.5, 3.86 * q, 22, 0.35, 4, 0xcee1e0)
-        box(0, H + 0.6, 2.35 * q, 21, 0.08, 0.24, 0xffc853)
+        box(0, H + 0.6, 2.06 * q, 23.89, 0.035, 0.29, 0xffc853)
         for (let k = -9; k <= 9; k += 6) box(k, H + 0.6, 5.34 * q, 0.2, 4, 0.2, iron)
-        box(8, 0, 6.7 * q, 3, H + 4.7, 2.34, 0x899ba4)
+        box(dx ? 8 : -8, 0, 6.7 * q, 3, H + 4.7, 2.34, 0x899ba4)
       }
       for (let q of [-1, 1])
         for (let facing of [-1, 1]) {
-          let offset = q * (facing > 0 ? 5.79 : 5.72)
+          let offset = q * (facing > 0 ? 5.177 : 5.089)
           let sign = dx && t.z === 0 ? (t.x === 0 ? 43 : t.x === 6 ? 44 : t.x === -6 ? 45 : 46) : 46
           b.wall(
-            dz * offset,
-            H + 2,
-            dx * offset,
-            6,
-            1.5,
+            dz * offset + dx * 2.3,
+            H + 1.83,
+            dx * offset - dz * 2.3,
+            4.91,
+            1.24,
             dx ? (q * facing > 0 ? 0 : pi) : (q * facing * pi) / 2,
             white,
             sign
@@ -330,9 +401,10 @@ function railway(mat, c, s) {
         box(0, H - 0.4, 0, 21, 1, 11.5, grey)
         for (let q of [-1, 1]) {
           box(0, H + 4.5, 3.86 * q, 22, 0.44, 4, 0xcee1e0)
-          box(8, 0, 6.7 * q, 3, H + 4.7, 2.34, 0x899ba4)
+          box(dx ? 8 : -8, 0, 6.7 * q, 3, H + 4.7, 2.34, 0x899ba4)
         }
       })
+      platforms.push({ x: b.x, z: b.z, dx, H })
     }
   }
   for (let t of Object.values(c.map))
@@ -345,10 +417,20 @@ function railway(mat, c, s) {
   const mesh = b.cityMesh(mat),
     g = mesh.geometry,
     index = g.index
+  const extras = platforms.length ? fittings(mat, platforms) : null
+  if (extras) mesh.add(extras)
+  mesh.userData.free = () => {
+    mesh.geometry.dispose()
+    if (extras) {
+      extras.geometry.dispose()
+      extras.dispose()
+    }
+  }
   const saved = index.array.slice()
   index.setUsage(T.DynamicDrawUsage)
   if (!saved.length) mesh.visible = false
-  mesh.userData.sync = (x, z, radius, limit) => {
+  mesh.userData.sync = (x, z, radius, limit, walking, light) => {
+    extras?.userData.sync(x, z, walking, light)
     let dirty = false
     for (const part of ranges) {
       const dx = Math.max(0, Math.abs(x - part.x) - part.rx)
@@ -459,7 +541,7 @@ export function cityModel(c, s, mat, old) {
     '|' +
     s.tracks.map((t) => key(t.a.x, t.a.z) + ',' + t.dx + ',' + t.len).join(';')
   if (!old || old.userData.railKey !== railKey) {
-    old?.userData.rail.geometry.dispose()
+    old?.userData.rail.userData.free()
     currentRail = railway(mat, c, s)
   } else currentRail = old.userData.rail
   root.userData.railKey = railKey
@@ -482,7 +564,7 @@ export function fidelity(x, z, walking, lightweight = false, bake = false, zoom 
           ? 200
           : 370
   const edge = bake ? 490 : eco && walking ? 335 : walking ? (lightweight ? 490 : 720) : Infinity
-  currentRail.userData.sync(x, z, near + 20, edge)
+  currentRail.userData.sync(x, z, near + 20, edge, walking, lightweight || eco)
   let changed = false
   for (let ch of chunks.values()) {
     let d = Math.hypot(
@@ -713,8 +795,7 @@ export function life(root, U) {
   const groups = [cars, smallCars, trains, smallTrains, bus, people]
   root.add(...groups)
   let paths = [],
-    tracks = [],
-    freq,
+    trainsOnLine,
     nBus
   const dummy = new T.Object3D()
   let camera, forward, lite, ride, carLimit, trainLimit
@@ -745,8 +826,7 @@ export function life(root, U) {
     m.setMatrixAt(m.count++, dummy.matrix)
   }
   function setup(c, s) {
-    tracks = s.tracks
-    freq = c.freq
+    trainsOnLine = corridors(s.tracks, L)
     paths = []
     nBus = Math.min(6, Math.ceil(s.byBus / 50))
     // Allocate the visible fleet to actual origin/destination paths, weighted by travelers.
@@ -816,23 +896,23 @@ export function life(root, U) {
       walk(time * 0.052 + i * 1.874, people, true)
       if (i < 30) walk(time * 0.058 + i * 3.65 + 1, people, true)
     }
-    for (let [i, tr] of tracks.slice(0, 60).entries()) {
-      if (hiddenTrack === i) continue
-      let { a, dx, dz, len } = tr,
-        d = len * L
-      let t = (time + i * 9) / (Math.max(6, d / 10) + 17 / freq),
-        u = t % 2,
-        dt = Math.min(1, (u < 1 ? u : 2 - u) * 1.21)
-      let pos = (d - 20) * (0.5 - 0.5 * Math.cos(dt * pi)) + 10
+    const { lines, owner } = trainsOnLine
+    const riding = owner[hiddenTrack]
+    for (let i = 0; i < Math.min(60, lines.length); i++) {
+      // One exterior represents the two-car set carrying the player, so hide
+      // the whole line, including at a stop where the active segment changes.
+      if (riding === i) continue
+      const line = lines[i],
+        { x, z, dx, dz } = line
+      const pos = trainOffset(line, time + 12 + ((i * 31.37) % line.seconds))
       for (let j of [-6.14, 6.14])
         put(
           trains,
-          L * a.x + dx * (pos + j),
+          x + dx * (pos + j),
           dx ? 7.1 : 14.1,
-          L * a.z + dz * (pos + j),
+          z + dz * (pos + j),
           (dx ? pi / 2 : 0) + (j < 0 ? pi : 0)
         )
-      tr.pos = pos
     }
     for (let m of groups) {
       m.visible = m.count > 0

@@ -216,3 +216,61 @@ export const sectionTint = (t) =>
   occupancy(t) >= 1 ? '#fa8274' : occupancy(t) >= 0.65 ? '#ffca6f' : '#5ce8c2'
 export const busyFirst = (tracks) =>
   tracks.slice().sort((a, b) => b.denied - a.denied || occupancy(b) - occupancy(a) || b.len - a.len)
+
+// A visual train runs the whole length of a straight line in either direction.
+// These times are in view seconds, independent of the municipal month.
+export function runningTime(distance) {
+  return Math.max(Math.sqrt(distance * 5.1), (distance * Math.PI) / 31)
+}
+export function corridors(tracks, unit) {
+  const graph = network(tracks)
+  const starts = new Map(),
+    ends = new Set()
+  for (const [i, t] of tracks.entries()) {
+    const [a, b] = graph.ends[i]
+    starts.set(2 * a + t.dx, i)
+    ends.add(2 * b + t.dx)
+  }
+  const result = []
+  const owner = new Int32Array(tracks.length)
+  const buffers = new Int8Array(tracks.length)
+  for (const [key, first] of starts) {
+    if (ends.has(key)) continue
+    const { a, dx, dz } = tracks[first]
+    const stops = []
+    let index = first,
+      total = 0,
+      seconds = 0,
+      last
+    while (index !== undefined) {
+      owner[index] = result.length
+      const length = tracks[index].len * unit
+      const travel = runningTime(length)
+      stops.push({ index, start: total, length, travel, seconds })
+      seconds += travel + 4
+      total += length
+      last = index
+      index = starts.get(2 * graph.ends[index][1] + dx)
+    }
+    buffers[first] |= 1
+    buffers[last] |= 2
+    result.push({ x: a.x * unit, z: a.z * unit, dx, dz, total, seconds, stops })
+  }
+  return { lines: result, owner, buffers }
+}
+export function trainOffset(line, time) {
+  const cycle = time % (2 * line.seconds)
+  const cursor = cycle > line.seconds ? 2 * line.seconds - cycle : cycle
+  // The first and last 2 s of each direction form the terminal dwell.
+  const stops = line.stops
+  let lo = 0,
+    hi = stops.length
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >>> 1
+    if (stops[mid].seconds <= cursor) lo = mid
+    else hi = mid
+  }
+  const leg = stops[lo]
+  const f = Math.max(0, Math.min(1, (cursor - leg.seconds - 2) / leg.travel))
+  return leg.start + leg.length * (0.5 - 0.5 * Math.cos(Math.PI * f))
+}

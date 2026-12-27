@@ -26,6 +26,7 @@ try {
     await p.evaluate(
       ([name, mode]) => {
         if (qa.c().request) qa.action('revoke')
+        qa.action('layer0')
         delete qa.c().stamps
         if (qa.state().walk) qa.leave()
         if (qa.state().tab) document.querySelector('#close')?.click()
@@ -64,10 +65,23 @@ try {
           qa.drive()
           qa.vehicle().speed = 7.8
         }
+        if (['coach', 'station', 'porthole', 'aisle'].includes(name)) {
+          qa.train()
+          if (name !== 'station') qa.vehicle().clock = qa.vehicle().travel * 0.55
+          qa.angle({
+            yaw: { coach: -0.74, station: -1.08, porthole: -1.55, aisle: -0.18 }[name],
+            pitch: 0.012
+          })
+        }
+        if (name === 'loads') qa.action('layer7')
+        if (name === 'dispatch') {
+          qa.action('rail')
+          document.querySelector('.sectionFlow').scrollIntoView({ block: 'center' })
+        }
         if (name === 'train' || name === 'line') {
           qa.train()
           qa.vehicle().clock = qa.vehicle().travel * (name === 'line' ? 0.67 : 0.485)
-          qa.angle({ yaw: name === 'line' ? -1.795 : -1.19, pitch: 0.033 })
+          qa.angle({ yaw: name === 'line' ? -1.795 : -1.035, pitch: 0.033 })
         }
         if (name === 'policy') {
           qa.enter('seat')

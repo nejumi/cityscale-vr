@@ -22,6 +22,10 @@ A **viewpoint** remembers what the neighborhood was like. Save one near a busy r
 
 ## Run the morning service
 
+| Find a bottleneck | Follow the morning rush |
+| --- | --- |
+| ![The busiest section carries 136 of 136 passengers](docs/images/en-dispatch-ui.jpg) | ![A red stripe pinpoints the full train between West Industrial and Central](docs/images/en-loads-ui.jpg) |
+
 Open **Manage → Rail loads** in VR or the **Rail** tab in the budget on desktop. The colored strips show where commuters run out of seats. Try six departures an hour in the starting city, then check the operating balance and the change in road traffic.
 
 Press **R → Plan a journey** or use the train menu in **Explore**. Pick **West Industrial** and **Harbor Park** to stay on board through **Shiomi Central**. Add a station where two tracks cross to open an interchange. The train waits there until you select **Transfer** or press **K** on desktop.

@@ -22,6 +22,12 @@ The geometry and instance transform arrays tracked by the test in the city model
 - Distant cars and trains share the vehicle atlas with nearby traffic. Their meshes omit small rooftop equipment, mirrors and wheel details.
 - The monthly economy and passenger counts use the same inputs at either graphics setting.
 
+## Platform and cabin detail
+
+A second pass added station benches, edge markings, lift doors, railings and canopy lights. The dense fixture originally needed another 2,561,328 bytes to hold those details. One mesh now serves all platforms. Geometry and instance data increased by only 39,504 bytes. Up close, the fittings use one extra draw per eye. They disappear in the overhead model.
+
+The train uses a small shared fabric pattern, a 512 × 512 illustrated decal sheet and one passenger display texture shared by both sides. The same emulated train view with the revised seats, fittings and signs measured 124,000 triangles and 48 calls in standard mode, 100,668 triangles and 46 calls in light mode. The overhead model measured 264,872 triangles and 60 calls, or 202,844 and 52 in light mode.
+
 ## Run a comparison
 
 Build with `npm ci` and `npm run build`. Run `node tools/dense-render.mjs sample` on a machine with Chrome. Look at the JSON summary and images under `review/`. Repeat with another label on the build you want to compare. For the original baseline, use commit `004efd8` with the same test harness, dense map fixture and review-only instrumentation.

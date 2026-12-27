@@ -505,5 +505,12 @@
   "現在地に近い順に並んでいます。": "Nearest stations first.",
   "出発駅を選び直す": "Change departure station",
   "ひと駅だけ乗る": "Ride one stop",
-  "出発駅・到着駅を選ぶ": "Plan a journey"
+  "出発駅・到着駅を選ぶ": "Plan a journey",
+  "中央駅　市庁舎口": "City Hall exit",
+  "公園口　海岸遊歩道": "Waterfront exit",
+  "工業団地口": "Industry exit",
+  "各駅停車": "Local service",
+  "海へ行こう。": "A day by the sea",
+  "車両番号": "Coach",
+  "優先席": "Priority seats"
 }

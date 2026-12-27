@@ -161,3 +161,29 @@ test('the journey chooser pages through actual stations and only shows reachable
   assert.match(travel.entries[1].details, /直通/)
   assert.match(travel.entries[2].details, /乗換 1/)
 })
+
+import { corridors, trainOffset } from '../src/transit.js'
+test('street-level trains stop at the same stations and follow full lines even with unordered pieces', () => {
+  const tracks = lines().reverse(),
+    { lines: services, owner, buffers } = corridors(tracks, L)
+  assert.equal(services.length, 3)
+  assert.equal(owner[2], owner[3])
+  assert.notEqual(owner[1], owner[2])
+  assert.deepEqual([...buffers], [3, 3, 2, 1])
+  const service = services[owner[3]]
+  assert.equal(service.total, 21 * L)
+  assert.equal(service.stops.length, 2)
+  const train = (t) => trainOffset(service, t)
+  const { seconds } = service
+  const stop = service.stops[1].seconds
+  for (const t of [0, 1.85, 2 * seconds]) assert.equal(train(t), 0)
+  for (const d of [-1.95, 0, 1.95]) {
+    assert.equal(train(stop + d), 12 * L)
+    assert.equal(train(seconds + d), 21 * L)
+    assert.equal(train(2 * seconds - stop + d), 12 * L)
+  }
+  for (let t = 0; t < seconds * 2; t += 0.03) {
+    assert(Math.abs(train(t) - train(t + 0.03)) < 16 * 0.03)
+    assert(train(t) >= 0 && train(t) <= 21 * L)
+  }
+})

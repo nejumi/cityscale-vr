@@ -1,4 +1,5 @@
-import { network } from './transit.js'
+import { coachGraphics, decal } from './rail-art.js'
+import { network, runningTime } from './transit.js'
 import { gondolaInterior, wheelLabel } from './wheel.js'
 import { tr, lang } from './i18n.js'
 import * as T from 'three'
@@ -85,7 +86,7 @@ function leg(s, link) {
     b,
     index: i,
     length: D,
-    travel: Math.max(Math.sqrt(D * 5.1), (D * pi) / 31),
+    travel: runningTime(D),
     dx: tr.dx,
     dz: tr.dz,
     yaw: tr.dx ? -pi / 2 : pi,
@@ -255,7 +256,7 @@ function display(parent, w, h, x, y, z, yaw, pitch = 0) {
   o.rotation.set(pitch, yaw, 0, 'YXZ')
   o.position.set(x, y, z)
   parent.add(o)
-  return { canvas, tex, g: canvas.getContext('2d') }
+  return { canvas, tex, plane: o, g: canvas.getContext('2d') }
 }
 // A small, mipmapped material tile shared by both cabins. Red = grain,
 // green = patterned moquette. No dynamic lights or additional draw passes.
@@ -289,16 +290,20 @@ function cabinTile() {
   weave.needsUpdate = true
   return weave
 }
-function mesh(b) {
+function mesh(b, art = null) {
   const geo = b.geo()
   return new T.Mesh(
     geo,
     new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { tile: { value: cabinTile() } },
+      defines: art ? { CARRIAGE: 1 } : {},
+      uniforms: { tile: { value: cabinTile() }, decals: { value: art?.tex } },
       vertexShader: `
  attribute vec4 tint;
  varying vec3 color; varying vec3 mat;
+ #ifdef CARRIAGE
+ varying vec3 localSeat;
+ #endif
  void main(){
    vec3 n=normal;
    vec3 p=position;
@@ -310,13 +315,55 @@ function mesh(b) {
    if(tint.a==5.)k=1.12;
    if(fabric>.5)k*=.86+.14*smoothstep(.38,.73,p.y);
    color=tint.rgb*k*room;
+   #ifdef CARRIAGE
+   localSeat=p;
+   if(tint.a==2.)mat=vec3(uv,-1.);
+   // Approximate ceiling bounce, highlights on brushed rails, dark seams
+   // under the cushions. Evaluate once per vertex.
+   if(tint.a==3.){
+     vec3 eye=normalize((modelViewMatrix*vec4(position,1.)).xyz);
+     vec3 norm=normalize(normalMatrix*n);
+     float highlight=pow(abs(dot(norm,eye)),9.);
+     color=tint.rgb*(.52+.25*n.y+.12*n.z+.49*highlight);
+   }
+   if(tint.a==6.){
+     color*=.82+.18*smoothstep(.5,.72,p.y);
+     color+=vec3(.06,.13,.16)*max(n.y,0.);
+   }
+   #endif
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`,
       fragmentShader: `
  varying vec3 color; varying vec3 mat; uniform sampler2D tile;
+ #ifdef CARRIAGE
+ varying vec3 localSeat;
+ uniform sampler2D decals;
+ #endif
  void main(){
+   #ifdef CARRIAGE
+   if(mat.z<-.5){
+     gl_FragColor=vec4(texture2D(decals,mat.xy).rgb*.97,1.);
+     return;
+   }
+   #endif
    vec2 grain=texture2D(tile,mat.xy).rg-.5;
-   gl_FragColor=vec4(color+grain.r*.049+mat.z*grain.g*vec3(.24,.43,.45),1.);
+   vec3 base=color+grain.r*.049+mat.z*grain.g*vec3(.24,.43,.45);
+   #ifdef CARRIAGE
+   vec3 p=localSeat;
+   float x=abs(p.x),z=abs(p.z);
+   float occlusion=smoothstep(.5,1.15,x)*(1.-smoothstep(2.8,3.42,z));
+   occlusion=max(occlusion,smoothstep(5.6,5.96,z));
+   base*=1.-.55*occlusion*(1.-smoothstep(.0,.38,p.y));
+   if(p.y<.035){
+     // Broad pools of daylight through the carriage windows, no shadow pass.
+     float u=p.z+.56*p.x;
+     float l=1.-smoothstep(.82,1.14,abs(mod(u+1.02,2.04)-1.02));
+     float sky=l*(1.-smoothstep(2.9,3.4,abs(u)))*(.4+.3*p.x);
+     base+=vec3(.19,.18,.14)*sky;
+     base+=.06*(1.-smoothstep(.0,.21,abs(x-.61)));
+   }
+   #endif
+   gl_FragColor=vec4(base,1.);
  }`
     })
   )
@@ -330,6 +377,7 @@ function coach(parent) {
   let b = new Batch(),
     doors = [],
     panels = [new Batch(), new Batch()]
+  const graphics = coachGraphics()
   const w = 1.445
   b.box(0, -0.12, 0, 2 * w, 0.12, 12, 0x74838b)
   for (let j = -3; j <= 3; j++) b.box(0, 0.004, j * 1.55, 2 * w, 0.002, 0.005, 0x4d5660)
@@ -348,6 +396,23 @@ function coach(parent) {
     b.beam([0.86 * q, 2.105, -5.82], [0.86 * q, 2.105, 5.82], 0.022, silver, 10)
     b.box(X, 1.866, 0, 0.09, 0.57, 12, cream)
     b.box(X, 1.88, 0, 0.11, 0.045, 12, blue)
+    // Framed posters above the two doorways and on both end walls.
+    const face = (-pi * q) / 2
+    for (const side of [-1, 1]) {
+      b.box(1.378 * q, 1.94, 4.63 * side, 0.054, 0.39, 0.36, 0x99a5a4)
+      decal(b, 1.345 * q, 1.95, 4.63 * side, 0.313, 0.37, face, side < 0 ? 1 : 2)
+      b.box(1.372 * q, 1.958, 3.81 * side, 0.04, 0.345, 1.18, 0x305569)
+      b.box(1.342 * q, 1.972, 3.81 * side, 0.021, 0.039, 1.18, 0xfcc868)
+      for (let j = 0; j < 3; j++) {
+        let y = 2.212 - j * 0.067
+        b.box(1.343 * q, y, 3.83 * side, 0.014, 0.027, 0.9 - j * 0.1, 0xd6dfdb)
+      }
+    }
+    // Low-profile luggage racks above the passengers' heads.
+    for (let r = 0; r < 4; r++) b.box((1.07 + r * 0.079) * q, 1.917, 0, 0.024, 0.024, 5.88, silver, 3)
+    b.beam([1.036 * q, 1.939, -2.97], [1.036 * q, 1.939, 2.97], 0.016, silver, 7)
+    for (let zz of [-2.94, -1.04, 1.04, 2.94]) b.box(1.201 * q, 1.893, zz, 0.38, 0.032, 0.042, trim)
+    decal(b, 1.356 * q, 1.468, 2.52, 0.39, 0.32, face, 1)
     for (let zz of [-5.4, 0, 5.4]) {
       let width = zz === 0 ? 6.22 : 1.2
       b.box(X, 0, zz, 0.1, 0.836, width, 0xe4e6e2)
@@ -385,9 +450,30 @@ function coach(parent) {
     b.box(1.179 * q, 0.377, 0, 0.56, 0.082, 5.98, 0x164863)
     for (let j = -5; j <= 5; j++) {
       let z = j * 0.534
-      b.box(1.164 * q, 0.446, z, 0.55, 0.057, 0.51, j % 2 ? 0x267ba3 : 0x22739b, 6)
-      b.box(1.3 * q, 0.51, z, 0.119, 0.344, 0.511, 0x297cac, 6)
-      b.box(1.3 * q, 0.804, z, 0.123, 0.017, 0.511, 0x6abfce)
+      const priority = j >= 3
+      const cloth = priority ? 0xb65459 : j % 2 ? 0x226f9c : 0x206892
+      const seam = priority ? 0xe99989 : 0x60adbc
+      // Beveled, inclined cushion sections. End faces are hidden by dividers.
+      const profile = [
+        [0.895, 0.423],
+        [0.895, 0.482],
+        [0.926, 0.512],
+        [1.214, 0.494],
+        [1.223, 0.532],
+        [1.281, 0.807],
+        [1.312, 0.846],
+        [1.384, 0.84],
+        [1.387, 0.461]
+      ]
+      for (let n = 0; n < profile.length - 1; n++) {
+        const [x, y] = profile[n],
+          [xx, yy] = profile[n + 1]
+        const v = (u, h, d) => [q * u, h, z + 0.261 * d * q]
+        b.quad(v(x, y, 1), v(xx, yy, 1), v(xx, yy, -1), v(x, y, -1), n === 5 ? seam : cloth, 6)
+      }
+      for (let j of [-1, 1])
+        b.wall(1.31 * q, 0.48, z + j * 0.263, 0.133, 0.34, 0, priority ? 0x8c4550 : 0x1c5269)
+      b.floor(1.145 * q, 0.447, z, 0.48, 0.522, 0x162f4b)
     }
     for (let z of [-3, -1.551, 1.55, 3]) {
       b.beam([q * 0.869, 0.4, z], [q * 0.869, 2.35, z], 0.024, silver, 10)
@@ -405,16 +491,46 @@ function coach(parent) {
     b.box(0, 0.005, q * 5.914, 1.15, 2.09, 0.05, silver)
     b.box(0, 0.78, q * 5.88, 0.86, 1.06, 0.04, 0x263845)
     b.box(0, 2.18, q * 5.84, 1.46, 0.15, 0.04, blue)
+    // Window frame, inter-car bellows and sill.
+    b.box(0, 0.05, q * 5.874, 0.98, 0.625, 0.038, 0xb4c1c3, 3)
+    b.box(0, 0.05, q * 5.845, 0.92, 0.592, 0.03, 0xd9e4e1)
+    for (let i = -2; i <= 2; i++) b.box(0.144 * i, 0.82, q * 5.844, 0.063, 0.96, 0.028, 0x2d4452)
+    b.box(0, 0.8, q * 5.82, 0.9, 0.037, 0.028, 0x809098)
+    for (let side of [-1, 1]) {
+      let X = q * side * 0.981
+      b.box(X, 1.01, q * 5.9, 0.663, 0.978, 0.044, 0x566873)
+      b.box(X, 1.03, q * 5.87, 0.627, 0.934, 0.044, cream)
+      decal(b, X, 1.062, q * 5.835, 0.558, 0.88, q === 1 ? pi : 0, 0)
+      b.box(X, 0.287, q * 5.878, 0.632, 0.475, 0.03, 0xc5cfce)
+      for (let j = 0; j < 5; j++) b.box(X, 0.342 + 0.078 * j, q * 5.848, 0.49, 0.02, 0.028, 0x8d9e9f)
+    }
   }
   for (let i = 0; i < 2; i++) {
     let d = mesh(panels[i])
     parent.add(d)
     doors.push({ d, side: i * 2 - 1 })
   }
-  parent.add(mesh(b))
-  const sign = display(parent, 2.39, 0.39, 1.371, 2.142, 1.36, -pi / 2)
-  const face = display(parent, 2.39, 0.39, -1.371, 2.142, 1.36, pi / 2)
-  const screen = display(parent, 1.99, 0.35, 1.37, 2.143, -1.23, -pi / 2)
+  // Give the cylindrical grab rails the same metallic response as the racks.
+  for (let j = 0; j < b.colors.length; j += 4)
+    if (
+      b.colors[j + 3] === 0 &&
+      Math.round(b.colors[j] * 255) === 215 &&
+      Math.round(b.colors[j + 1] * 255) === 224
+    )
+      b.colors[j + 3] = 3
+  for (let q of [-1, 1]) {
+    b.box(q * 0.849, 1.964, 0.73, 0.09, 0.365, 1.982, 0x273441)
+    b.box(q * 0.846, 2.323, 0.73, 0.09, 0.036, 1.978, 0x86949c)
+    b.box(q * 0.846, 1.95, 0.73, 0.09, 0.016, 1.978, silver, 3)
+    for (let z of [-0.03, 1.49]) b.box(0.858 * q, 2.294, z, 0.085, 0.138, 0.07, trim)
+  }
+  parent.add(mesh(b, graphics))
+  const sign = display(parent, 1.922, 0.314, 0.797, 2.146, 0.73, -pi / 2)
+  const face = sign.plane.clone()
+  face.position.x = -0.797
+  face.rotation.y = pi / 2
+  parent.add(face)
+  const screen = display(parent, 1.97, 0.35, 1.37, 2.143, -1.696, -pi / 2)
   let g = screen.g,
     lastLanguage = ''
   function lineSign() {
@@ -432,10 +548,18 @@ function coach(parent) {
     g.fillRect(0, 120, 768, 6)
     screen.tex.needsUpdate = true
   }
+  let lastMessage = ''
   return (v) => {
-    if (lastLanguage !== lang) lineSign()
+    if (lastLanguage !== lang) {
+      graphics.update()
+      lineSign()
+    }
     for (let { d, side } of doors) d.position.z = side * v.door * 0.75
-    for (let { g, tex } of [sign, face]) {
+    const message = lang + station(v.b) + Math.ceil(v.remaining) + v.arrived + v.through + v.change + v.exit
+    if (lastMessage === message) return
+    lastMessage = message
+    {
+      const { g, tex } = sign
       g.fillStyle = '#0b202a'
       g.fillRect(0, 0, 768, 136)
       g.fillStyle = '#42e4bf'

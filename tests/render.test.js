@@ -74,3 +74,24 @@ test('full-city detail changes do not recreate the rail buffer or touch the simu
   assert.equal(counts[0], counts[3])
   assert.equal(JSON.stringify(c), before)
 })
+test('station fittings share geometry, disappear at altitude and release instance storage on a rebuild', () => {
+  const counts = []
+  for (const c of [create(), denseCity()]) {
+    const root = cityModel(c, assess(c), {}).mesh
+    const parts = root.userData.rail.children[0]
+    assert(parts.isInstancedMesh)
+    counts.push(parts.geometry.attributes.position.count)
+    fidelity(0, 0, false, true)
+    assert.equal(parts.count, 0)
+    fidelity(0, 0, true, true)
+    assert(parts.visible && parts.count > 0)
+    assert(parts.count <= parts.instanceMatrix.count)
+    fidelity(800, 800, true, true)
+    assert(!parts.visible)
+    let disposed = 0
+    for (let item of [parts, parts.geometry]) item.addEventListener('dispose', () => disposed++)
+    cityModel(create(true), assess(create(true)), {}, root)
+    assert.equal(disposed, 2)
+  }
+  assert.equal(counts[0], counts[1])
+})
