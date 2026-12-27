@@ -37,7 +37,9 @@ export function stationBoard(g, x, y, label, index) {
         ? tr('公園口　海岸遊歩道')
         : index === 5
           ? tr('工業団地口')
-          : tr('各駅停車')
+          : index === 7
+            ? tr('コンテナ埠頭口')
+            : tr('各駅停車')
   g.fillText(lower, 386, 111, 219)
   g.font = 'bold 18px Arial'
   g.fillText('S E A   B R E E Z E', 120, 111, 212)

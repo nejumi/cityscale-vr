@@ -717,7 +717,7 @@ export function interiors(scene, renderer, world, sunset) {
       interior.rotation.y = v.yaw
       return
     }
-    if (!v) return
+    if (!v || v.kind === 'crane') return
     let o = train.visible ? train : auto
     o.position.set(v.x, v.y, v.z)
     o.rotation.y = v.yaw

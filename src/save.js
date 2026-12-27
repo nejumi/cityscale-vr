@@ -1,4 +1,4 @@
-import { buffers } from './freight.js'
+import { buffers, targetUnits } from './freight.js'
 import { regularBuses } from './bus.js'
 // A portable city is plain game data. No markup, asset URLs or device settings.
 import { area, cap, cityName, gate, key, land, L, zoned } from './sim.js'
@@ -130,6 +130,10 @@ export function cityData(raw) {
       reserve: f.reserve,
       shipped: int(f.shipped, 0, m * 18),
       profit: int(f.profit, -amount, amount)
+    }
+    if (f.shifts !== undefined) {
+      check(f.shipped >= targetUnits)
+      city.freight.shifts = int(f.shifts, 1, 99999)
     }
   }
   if (v.pins !== undefined) city.pins = list(v.pins, 3).map((p) => pin(p, m))

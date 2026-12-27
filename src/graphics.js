@@ -98,7 +98,17 @@ export async function graphics(renderer) {
         '#203e52'
       ][i]
       ctx.fillRect(x, y, 512, 128)
-      if (i >= 3 && i <= 6) return stationBoard(ctx, x, y, s, i)
+      if (i === 6) {
+        // Split the local train cell between generic and South Pier stations.
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(1, 0.5)
+        stationBoard(ctx, 0, 0, s, i)
+        stationBoard(ctx, 0, 128, lang === 'ja' ? '南 ふ 頭' : 'South Pier', 7)
+        ctx.restore()
+        return
+      }
+      if (i >= 3 && i < 6) return stationBoard(ctx, x, y, s, i)
       ctx.fillStyle = '#fffcf2'
       ctx.font = 'bold 58px JP, sans-serif'
       ctx.textAlign = 'center'
@@ -201,6 +211,26 @@ export async function graphics(renderer) {
     float stride=abs(fract(v.x)-.5);
     if(stride>.26) discard;
   }
+  // Pressed steel and locking bars. One quad per container face, with
+  // contrast fading as the ribs become smaller than a pixel.
+  if(k==63.&&dist<126.){
+    float strength=1.-smoothstep(33.,123.,dist);
+    vec2 edge=abs(v-.5);
+    float rib=fract(v.x*29.+.02);
+    float press=smoothstep(.03,.21,rib)-smoothstep(.58,.78,rib);
+    float shade=.84+.21*press;
+    if(abs(n.z)>.5){
+      vec2 e=abs(fract(v*vec2(2.,5.))-.5);
+      shade=1.-.23*smoothstep(.28,.4,e.y)+.095*step(.38,e.y)-.27*step(.471,e.x);
+      if(abs(fract(v.x*4.)-.5)<.071)base=mix(base,vec3(.78,.81,.8),.89*strength);
+    } else if(v.y>.56 && v.y<.83){
+      if(v.x>.071 && v.x<.092 || v.x>.1 && v.x<.12 || v.x>.13 && v.x<.15)
+         base=mix(base,vec3(.98,.967,.89),.88*strength);
+      if(v.x>.91&&v.x<.964&&v.y>.66)base=mix(base,vec3(.99,.87,.42),.95*strength);
+    }
+    if(edge.x>.483||edge.y>.461) shade=.825;
+    base*=mix(1.,shade*(.79+.27*v.y),strength);
+  }
   if(k==19.&&dist<34.){
     vec2 bump=fract(v*2.)-.5;
     float r=length(bump);
@@ -216,7 +246,9 @@ export async function graphics(renderer) {
   if(k>=14.&&k<18.)base*=atlas(cladding,k-14.,vec2(2.),v).rgb;
   if(k>=20.&&k<30.)base*=atlas(houses,k-20.,vec2(2.),v).rgb;
   if(k>=30.&&k<40.)base*=atlas(storefront,k-30.,vec2(2.,4.),v).rgb;
-  if(k==53.||k==55.){
+  if(k==46.||k==64.){
+    base*=atlas(signs,k==46.?12.:14.,vec2(2.,16.),v).rgb;
+  }else if(k==53.||k==55.){
     vec2 origin=vec2(k==53.?512.:688.,0.);
     vec2 scale=vec2(k==53.?176.:336.,256.);
     base*=texture2D(signs,(origin+2.+v*(scale-4.))/1024.).rgb;

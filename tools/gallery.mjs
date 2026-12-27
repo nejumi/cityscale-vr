@@ -55,6 +55,36 @@ try {
           port: { dist: 233, x: 70, z: -21, pitch: 0.314, yaw: -1.319 },
           high: { dist: 309, x: 17, z: 9, pitch: 0.536, yaw: -0.99 }
         }
+        if (
+          [
+            'terminal',
+            'freighter',
+            'wharf',
+            'ships',
+            'crane',
+            'control',
+            'quay',
+            'exports',
+            'route'
+          ].includes(name)
+        ) {
+          if (!qa.c().freight) qa.action('port-confirm')
+          if (name === 'wharf' || name === 'quay') qa.enter('wharf')
+          if (name === 'quay') qa.angle({ x: 186.32, z: 264, yaw: -0.98, pitch: 0.265 })
+          if (name === 'terminal') qa.angle({ x: 209, z: 233, dist: 112, pitch: 0.37, yaw: 2.44 })
+          if (name === 'freighter') qa.angle({ x: 204, z: 231, dist: 125, pitch: 0.289, yaw: 0.62 })
+          if (name === 'ships') qa.angle({ x: 208, z: 228, dist: 105, pitch: 0.42, yaw: -2.275 })
+          if (name === 'exports' || name === 'route') {
+            qa.action('freight')
+            if (name === 'route') qa.action('port-map')
+            else qa.angle({ x: 222, z: 245, dist: 129, pitch: 0.41, yaw: 1.15 })
+          }
+        }
+        if (name === 'crane' || name === 'control') {
+          for (let i = 0; i < 15 && qa.c().freight.shipped < 100; i++) qa.tickMonth()
+          qa.action('port-game')
+          if (name === 'control') qa.angle({ pitch: -0.61 })
+        }
         if (sites[name]) qa.angle(sites[name])
         if (['hall', 'office', 'lobby', 'seat', 'miniature', 'shops'].includes(name)) qa.enter(name)
         if (name === 'streets') {

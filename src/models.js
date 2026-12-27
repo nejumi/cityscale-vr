@@ -311,6 +311,18 @@ function railway(mat, c, s) {
       aligned.add(key(t.x, t.z) + dx)
       aligned.add(t)
       b.move(t.x * L, t.z * L)
+      const board =
+        t.x === 6 && t.z === 8
+          ? 64
+          : t.z === 0
+            ? t.x === 0
+              ? 43
+              : t.x === 6
+                ? 44
+                : t.x === -6
+                  ? 45
+                  : 46
+            : 46
       for (let q of [-1, 1]) {
         box(0, H - 0.4, 3.62 * q, 23.96, 1, 4.1, grey, 56, dx ? 57 : 58)
         box(0, H + 4.5, 3.86 * q, 22, 0.35, 4, 0xcee1e0)
@@ -333,12 +345,11 @@ function railway(mat, c, s) {
         entry(8.46, 0.01, 1.92, 2.62, iron)
         entry(8.42, 0.01, 1.68, 2.38, 0xbbc8ce)
         entry(8.38, 0.01, 0.036, 2.39, slate)
-        entry(8.44, 2.75, 2.68, 0.67, white, 46)
+        entry(8.44, 2.75, 2.68, 0.67, white, board)
       }
       for (let q of [-1, 1])
         for (let facing of [-1, 1]) {
           let offset = q * (facing > 0 ? 5.177 : 5.089)
-          let sign = dx && t.z === 0 ? (t.x === 0 ? 43 : t.x === 6 ? 44 : t.x === -6 ? 45 : 46) : 46
           b.wall(
             dz * offset + dx * 2.3,
             H + 1.83,
@@ -347,7 +358,7 @@ function railway(mat, c, s) {
             1.24,
             dx ? (q * facing > 0 ? 0 : pi) : (q * facing * pi) / 2,
             white,
-            sign
+            board
           )
         }
       section(() => {
@@ -465,6 +476,7 @@ export function cityModel(c, s, mat, old) {
       for (let x = minX - 1; x <= minX + side; x++)
         for (let z = minZ - 1; z <= minZ + side; z++) {
           let a = at(c, x, z)
+          if (x === 6 && z === 8 && c.freight) hash += 'pier'
           hash += a ? a.t + a.l + (a.station ? 's' : '') + (a.arterial ? 'a' : '') : '_'
           if (a?.t === 'bus') {
             const curb = s.info[key(x, z)].curb
@@ -594,6 +606,7 @@ function makeChunk(minX, minZ, c, mat, s) {
             if ((x === 7 && z === 0 && u === 1) || (x === xmin && z === 0 && u === -1)) continue
             far.wall(12 * u, -1.6, 12 * v, 24, 1.76, pi / 2 - (i * pi) / 2, 0x989990)
             b.wall(12 * u, -3, 12 * v, 24, 3.19, pi / 2 - (i * pi) / 2, 0x9b9b91, 2, 5, 1)
+            if (x === 6 && z === 8 && u === 1 && c.freight) continue
             b.box(11.86 * u, 0.08, 11.86 * v, u ? 0.34 : 24, 0.32, u ? 24 : 0.34, grey)
             b.box(11.86 * u, 1, 11.86 * v, u ? 0.1 : 24, 0.12, u ? 24 : 0.1, iron)
             for (let j = -10; j < 12; j += 4)

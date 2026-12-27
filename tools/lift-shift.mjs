@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+export async function shift(p, { hook, left, right, snap, exit }) {
+  const frame = () => p.waitForTimeout(440)
+  const before = await p.evaluate(() => [qa.c().m, qa.c().money, qa.c().stock, qa.c().freight.shipped])
+  const read = () => p.evaluate(() => ({ ...qa.vehicle(), eye: undefined }))
+  const advance = async () => {
+    await p.evaluate(() => {
+      for (let i = 0; i < 100; i++) qa.steer(0.08, {})
+    })
+    await frame()
+  }
+  assert.equal((await read()).kind, 'crane')
+  await frame()
+  await snap('start')
+  await hook()
+  await advance()
+  assert.equal((await read()).carried, 1)
+  await hook()
+  assert.equal((await read()).hint, 'match')
+  await right()
+  assert.equal((await read()).cursor, 2)
+  await snap('holding')
+  await hook()
+  await advance()
+  assert.equal((await read()).done, 1)
+  await hook()
+  await advance()
+  assert.equal((await read()).carried, 0)
+  await hook()
+  await advance()
+  assert.equal((await read()).done, 2)
+  await hook()
+  await advance()
+  assert.equal((await read()).carried, 2)
+  await left()
+  await hook()
+  await advance()
+  assert.equal((await read()).phase, 'complete')
+  await snap('complete')
+  assert.equal(await p.evaluate(() => qa.c().freight.shifts), 1)
+  assert.deepEqual(
+    await p.evaluate(() => [qa.c().m, qa.c().money, qa.c().stock, qa.c().freight.shipped]),
+    before
+  )
+  await hook()
+  assert.equal((await read()).done, 0)
+  await exit()
+  assert.equal(await p.evaluate(() => qa.vehicle()), null)
+  assert.equal(await p.evaluate(() => qa.foot().x), 185.86)
+  console.log('All three matches, retry, award, replay and exit passed.')
+}

@@ -1275,6 +1275,11 @@ export function xrControls(app) {
     target = null
     beam.visible = dot.visible = !!hand
     if (guidance) guidance.sprite.visible = false
+    if (!show && app.vehicle()?.kind === 'crane') {
+      beam.visible = dot.visible = false
+      app.mark(null)
+      return
+    }
     if (!hand) return app.hideTarget()
     hand.getWorldPosition(origin)
     hand.getWorldDirection(dir).negate()
@@ -1314,6 +1319,7 @@ export function xrControls(app) {
     if (model) pointCaption(state().place, d)
   }
   function trigger() {
+    if (!show && app.vehicle()?.kind === 'crane') return app.action('crane-hook')
     if (!target || (draft && !target.fn)) return
     if (target.fn) return target.fn()
     if (multi) {
@@ -1428,6 +1434,10 @@ export function xrControls(app) {
     let turn = Math.abs(r) > 0.63 && !lastTurn ? (Math.sign(r) * P) / 6 : 0
     lastTurn = Math.abs(r) > 0.37
     if (transport) {
+      if (transport.kind === 'crane' && !show) {
+        press('craneL', u < -0.6, () => app.action('crane-left'))
+        press('craneR', u > 0.6, () => app.action('crane-right'))
+      }
       app.steer(dt, {
         turn: u,
         gas: show ? 0 : gas,

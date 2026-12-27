@@ -1,3 +1,4 @@
+import { readyToLift } from './crane.js'
 import { cash, tr } from './i18n.js'
 import { port, license, targetUnits } from './freight.js'
 import { L, now } from './sim.js'
@@ -56,6 +57,15 @@ export function cargoPanel(c, s, folder, ui) {
         row(tr('工事費の合計'), cash(q.spend)) +
         row(tr('道路・鉄道の月間費用増'), signed(q.infrastructure))
   } else {
+    html += pill('port-visit', icon('Footprints') + tr('ふ頭を歩く'))
+    if (readyToLift(c))
+      html += pill(
+        'port-game',
+        icon('Ship') +
+          tr('クレーンで積み込み') +
+          (c.freight.shifts ? '　' + tr('達成 ') + c.freight.shifts : '')
+      )
+    else html += '<p>' + tr('累計100単位の出荷でクレーンに乗れます') + '</p>'
     html +=
       row(tr('累計出荷'), c.freight.shipped + ' / ' + targetUnits) +
       meter(Math.min(1, c.freight.shipped / targetUnits)) +
@@ -262,13 +272,31 @@ export function cargoXR(c, s, folder, { text, btn, doPort, back }) {
       text(
         650,
         650,
-        tr('運行中は月28万と予約1枠ごとに12万、さらに輸送費が必要です。0枠にすると休止できます。'),
+        !readyToLift(c)
+          ? tr('累計100単位の出荷でクレーンに乗れます')
+          : tr('運行中は月28万と予約1枠ごとに12万、さらに輸送費が必要です。0枠にすると休止できます。'),
         30,
         pale,
         580
       )
   }
   if (q.repair) btn(862, 694, 376, 74, tr('運行計画に戻る'), () => doPort('reset'))
+  else if (c.freight) {
+    const unlocked = readyToLift(c)
+    btn(unlocked ? 764 : 862, 694, unlocked ? 201 : 376, 74, tr('ふ頭を歩く'), () => doPort('visit'))
+    if (unlocked)
+      btn(
+        979,
+        694,
+        259,
+        74,
+        tr('クレーンで積み込み') + (c.freight.shifts ? ' ×' + c.freight.shifts : ''),
+        () => doPort('game'),
+        true
+      )
+  }
   btn(36, 694, 375, 74, tr('鉄道の混雑'), back)
-  btn(426, 694, 422, 74, tr('貨物の経路を地図に表示'), () => doPort('map'))
+  btn(426, 694, !q.repair && readyToLift(c) ? 324 : 422, 74, tr('貨物の経路を地図に表示'), () =>
+    doPort('map')
+  )
 }

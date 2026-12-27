@@ -1,3 +1,6 @@
+import { craneShift, craneCaption, craneAction, craneStep, readyToLift } from './crane.js'
+import { loadingBay } from './loading-bay.js'
+import { terminal, dockPath } from './south-pier.js'
 import { portQuote, commitPort, portYear, settings, editSettings } from './port-project.js'
 import { cargoPanel, cargoLayer, title as portTitle } from './port-display.js'
 import { civicBoards, hallTouch, ringBell } from './civic-art.js'
@@ -189,6 +192,8 @@ let renderer,
   wheel,
   ferry,
   bayRange,
+  pier,
+  cargoHandling,
   mat,
   shadowBake,
   highlight,
@@ -393,6 +398,7 @@ function detail(eye, lite) {
     z = center.z
   }
   modelDetail(walk && Math.abs(x - hall.x * L) < 26 && Math.abs(z - hall.z * L) < 29)
+  const nearPier = Math.hypot(x - 211, z - 229) < (lite ? 97 : 155) && (walk || view.dist < 335)
   const bayDistance = Math.hypot(x - 265, z + 45)
   const closeBay = walk
     ? bayDistance < 225 || vehicle?.kind === 'boat'
@@ -403,10 +409,13 @@ function detail(eye, lite) {
     fidelity(x, z, walk, lite, true, view.dist, xr && eco)
     world.remove(city)
     bayRange(true)
+    pier?.range(true)
     shadowBake(city, x, z)
     world.add(city)
   }
   bayRange(closeBay)
+  pier?.range(nearPier)
+  cargoHandling(!!c.freight && nearPier, vehicle, xr, elapsed, s)
   fidelity(x, z, walk, lite, false, view.dist, xr && eco)
 }
 function rebuild() {
@@ -415,6 +424,11 @@ function rebuild() {
   built = model.mesh
   blocks = model.blocks
   city.add(built)
+  if (c.freight && !pier) {
+    pier = terminal(mat)
+    city.add(pier.mesh)
+  }
+  if (pier) pier.mesh.visible = !!c.freight
   let a = Object.values(c.map).find((b) => b.t === 'hall')
   if (hall !== a) {
     if (furniture && (hall?.x !== a.x || hall?.z !== a.z)) {
@@ -763,6 +777,7 @@ function inspectText() {
 function valid(x, z) {
   let X = Math.round(x / L),
     Z = Math.round(z / L)
+  if (c.freight && x >= 155.56 && z >= 180) return dockPath(x, z)
   if (x > 179.42 && x < 221.4 && Math.abs(z) < 38.53) {
     if (x > 186.4 && x < 198.7 && Math.abs(z) < 3.62) return false
     if (x < 180.5 && Math.abs(z) > 11.58) return false
@@ -803,6 +818,7 @@ function enter(which) {
     seat: [X + 0.45, Z - 6.54, 3.09],
     bay: [184, 10, -0.85],
     dock: [218, 10, -pi / 2],
+    wharf: [185.86, 194.2, -2.35],
     marina: [185, -20, -pi / 2],
     shops: [L * 3 + 9.7, 36, -0.87],
     lobby: [X, Z + 6.4, 0],
@@ -839,15 +855,17 @@ function enter(which) {
     z,
     yaw,
     pitch:
-      which === 'miniature'
-        ? -0.228
-        : which === 'hall'
-          ? 0.206
-          : which === 'lobby'
-            ? 0.16
-            : which === 'seat'
-              ? -0.144
-              : 0
+      which === 'wharf'
+        ? 0.253
+        : which === 'miniature'
+          ? -0.228
+          : which === 'hall'
+            ? 0.206
+            : which === 'lobby'
+              ? 0.16
+              : which === 'seat'
+                ? -0.144
+                : 0
   }
   mark(null)
   layers()
@@ -895,7 +913,16 @@ function board(v) {
     x: v.x,
     z: v.z,
     yaw: v.kind === 'car' ? 0.062 : v.kind === 'rail' ? -1.08 : 0,
-    pitch: v.kind === 'car' ? -0.222 : v.kind === 'wheel' ? -0.16 : v.kind === 'boat' ? -0.054 : -0.032
+    pitch:
+      v.kind === 'crane'
+        ? -0.388
+        : v.kind === 'car'
+          ? -0.222
+          : v.kind === 'wheel'
+            ? -0.16
+            : v.kind === 'boat'
+              ? -0.054
+              : -0.032
   }
   const a = loops[v.kind]
   if (a && !mute) a.play().catch(() => {})
@@ -937,6 +964,7 @@ function cancelGuide() {
 function disembark() {
   const v = vehicle
   if (!v) return
+  if (v.kind === 'crane') return enter('wharf')
   if (v.kind === 'boat') return enter('dock')
   if (v.kind === 'wheel') return enter('bay')
   if (v.kind === 'rail' && v.clock > 0 && !v.arrived) {
@@ -975,6 +1003,17 @@ function disembark() {
 function steer(dt, input) {
   let v = vehicle
   if (!v) return
+  if (v.kind === 'crane') {
+    const result = craneStep(v, dt)
+    if (result === 'complete') {
+      c.freight.shifts = Math.min(99999, (c.freight.shifts || 0) + 1)
+      save()
+      if (!mute) ringBell()
+      ui()
+      vr?.refresh()
+    }
+    return
+  }
   if (v.kind === 'car') {
     const x = v.x,
       z = v.z
@@ -1025,6 +1064,7 @@ function place() {
       trail?.id === 'car'
         ? tr('スタンプまで ') + Math.max(0, Math.ceil(driveLength - trail.distance)) + ' m　'
         : ''
+    if (vehicle.kind === 'crane') return craneCaption(vehicle, xr)
     return progress + caption(vehicle, xr)
   }
   if (modelTarget?.action)
@@ -1074,6 +1114,7 @@ function place() {
       : a
         ? inspectLocal(a)
         : tr('未開発地')
+  if (c.freight && foot.x > 148 && foot.z > 179) return tr('南ふ頭　｜　貨物の出荷予定 ') + s.cargo.loads
   if (foot.x > 161 && Math.abs(foot.z) < 55) return tr('海岸遊歩道　｜　汐風線みなと公園駅前')
   return (
     (foot.x > 126 ? tr('みなと公園') : foot.x < -117 ? tr('西工業団地') : prefix() + tr('中央')) +
@@ -1354,38 +1395,47 @@ function ui() {
     .join('')
   tip(tool)
   $('#feet').innerHTML = (
-    vehicle?.hold !== undefined
+    vehicle?.kind === 'crane'
       ? [
           ['off', 'Footprints', tr('降りる')],
-          ['hold', 'Pause', vehicle.hold ? tr('動かす') : tr('眺める')],
-          ['light', 'Sunset', tr('昼・夕景')],
+          ['crane-left', 'Minus', tr('左へ')],
+          ['crane-hook', 'Ship', vehicle.phase === 'complete' ? tr('もう一度') : tr('つかむ・置く')],
+          ['crane-right', 'Plus', tr('右へ')],
           ['forward', 'Eye', tr('視線を戻す')],
           ['leave', 'Map', tr('上空へ')]
         ]
-      : vehicle
+      : vehicle?.hold !== undefined
         ? [
             ['off', 'Footprints', tr('降りる')],
-            vehicle.arrived && vehicle.change
-              ? ['transfer', 'TrainFront', tr('乗り換え')]
-              : ['ride', 'TrainFront', tr('行先')],
-            vehicle.kind === 'car'
-              ? ['navigator', 'MapPinned', tr('カーナビ')]
-              : ['drive', 'Car', tr('運転')],
+            ['hold', 'Pause', vehicle.hold ? tr('動かす') : tr('眺める')],
+            ['light', 'Sunset', tr('昼・夕景')],
             ['forward', 'Eye', tr('視線を戻す')],
             ['leave', 'Map', tr('上空へ')]
           ]
-        : [
-            ['leave', 'Map', tr('上空へ')],
-            ['hall', 'Landmark', tr('市庁舎')],
-            ['miniature', 'Building2', tr('街の模型')],
-            ['shops', 'Building2', tr('商店街')],
-            ['bay', 'Trees', tr('海辺')],
-            ['ride', 'TrainFront', tr('電車')],
-            ['drive', 'Car', tr('運転')],
-            ['pin', 'MapPinned', tr('定点視察')],
-            ['seat', 'Landmark', tr('市長席')],
-            ['plan', 'ChartColumnIncreasing', tr('政策試算')]
-          ]
+        : vehicle
+          ? [
+              ['off', 'Footprints', tr('降りる')],
+              vehicle.arrived && vehicle.change
+                ? ['transfer', 'TrainFront', tr('乗り換え')]
+                : ['ride', 'TrainFront', tr('行先')],
+              vehicle.kind === 'car'
+                ? ['navigator', 'MapPinned', tr('カーナビ')]
+                : ['drive', 'Car', tr('運転')],
+              ['forward', 'Eye', tr('視線を戻す')],
+              ['leave', 'Map', tr('上空へ')]
+            ]
+          : [
+              ['leave', 'Map', tr('上空へ')],
+              ['hall', 'Landmark', tr('市庁舎')],
+              ['miniature', 'Building2', tr('街の模型')],
+              ['shops', 'Building2', tr('商店街')],
+              ['bay', 'Trees', tr('海辺')],
+              ['ride', 'TrainFront', tr('電車')],
+              ['drive', 'Car', tr('運転')],
+              ['pin', 'MapPinned', tr('定点視察')],
+              ['seat', 'Landmark', tr('市長席')],
+              ['plan', 'ChartColumnIncreasing', tr('政策試算')]
+            ]
   )
     .map(([k, ic, txt]) => '<button data-do="' + k + '">' + icon(ic) + txt + '</button>')
     .join('')
@@ -2097,6 +2147,12 @@ function freightFile(reset = false) {
 }
 function freightAction(cmd) {
   const a = freightFile()
+  if (cmd === 'game') {
+    if (!readyToLift(c)) return notify(tr('累計100単位の出荷でクレーンに乗れます'))
+    $('#notice').hidden = true
+    return board({ ...craneShift(c.freight.shifts || 0), eye: new V(0, 1.5, 0) })
+  }
+  if (cmd === 'visit' && c.freight) return enter('wharf')
   if (cmd === 'map') {
     if (walk) leave()
     pick('look')
@@ -2147,6 +2203,12 @@ function action(k) {
   if (k === 'freight') {
     if (tab !== 'freight') freightFile(true)
     return panel(tab === k ? '' : k)
+  }
+  if (k.startsWith('crane-') && vehicle?.kind === 'crane') {
+    const prev = vehicle.phase
+    craneAction(vehicle, k.slice(6))
+    if (prev === 'complete') ui()
+    return
   }
   if (k.startsWith('port-')) return freightAction(k.slice(5))
   if (k === 'traffic') {
@@ -2250,7 +2312,14 @@ function action(k) {
   if (k === 'drive') return drive()
   if (k === 'forward' && vehicle) {
     foot.yaw = vehicle.kind === 'rail' ? -1.13 : 0
-    foot.pitch = vehicle.kind === 'car' ? -0.222 : vehicle.kind === 'wheel' ? -0.16 : 0
+    foot.pitch =
+      vehicle.kind === 'crane'
+        ? -0.388
+        : vehicle.kind === 'car'
+          ? -0.222
+          : vehicle.kind === 'wheel'
+            ? -0.16
+            : 0
     return
   }
   if (k === 'leave') return leave()
@@ -2373,7 +2442,9 @@ function tickMonth() {
   let old = Object.values(c.map)
     .map((a) => a.l)
     .join('')
+  const ready = readyToLift(c)
   s = tick(c, s)
+  if (!ready && readyToLift(c)) c.news = tr('出荷100単位達成！ 南ふ頭のクレーンに乗れます')
   undo = []
   if (c.news) notify(c.news)
   else if ((s.supply < 1 || s.bad || s.netCash < 0) && c.m % 3 === 1) notify(s.issues[0])
@@ -2589,6 +2660,11 @@ function controls() {
     if (k === 'KeyZ' && !walk) rollback()
     if (k === 'Space' && !vehicle) pause()
     if (k === 'KeyK' && vehicle) changeTrain()
+    if (vehicle?.kind === 'crane') {
+      if (k === 'KeyA' || k === 'ArrowLeft') action('crane-left')
+      if (k === 'KeyD' || k === 'ArrowRight') action('crane-right')
+      if (k === 'Space') action('crane-hook')
+    }
     if (k === 'KeyF' && vehicle) disembark()
     if (k === 'KeyC' && !vehicle) drive()
     if (k === 'KeyI' && vehicle?.kind === 'car') action('navigator')
@@ -2644,6 +2720,7 @@ async function start() {
   marker = wayfinder(world)
   updateSeats = gondolas(world, U, wheel)
   fleet = life(world, U)
+  cargoHandling = loadingBay(world, mat)
   showInterior = interiors(scene, renderer, world, U.sunset)
   grid = new T.GridHelper(1320, 55, 0xffffff, 0xffffff)
   grid.material.opacity = 0.32
@@ -2901,6 +2978,7 @@ async function start() {
       train,
       drive,
       trail: () => trail,
+      steer,
       vehicle: () => vehicle,
       traffic: () => ({ clock: elapsed, vehicles: fleet.vehicles() }),
       view: () => view,
