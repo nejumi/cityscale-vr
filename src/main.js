@@ -1,3 +1,5 @@
+import { project, accept, meet } from './letters.js'
+import { mailbox, stationery, address, impact, ratio } from './mailbox.js'
 import {
   stampCount,
   stampStatus,
@@ -403,24 +405,44 @@ function layers() {
     map = null
   }
   grid.visible = !walk && (tool !== 'look' || layer !== 0)
-  if (layer === 0 || walk) return
+  if (walk) return
+  let task = project(c, s)
+  const guiding = task?.valid && !task.ready && tool === task.request.type && !layer
+  if (layer === 0 && !guiding) return
   let b = new Batch()
-  for (let [k, a] of Object.entries(c.map)) {
-    let m = s.info[k],
-      color
-    if (layer === 1) color = new T.Color(types[a.station ? 'rail' : a.t][3])
-    else if (layer === 6) color = new T.Color(m.ok ? 0x47e6bb : 0xfd694c)
-    else {
-      if (layer === 2 && a.t !== 'road') continue
-      let v = layer === 2 ? m.cong : layer === 3 ? limit(m.value / 67) : layer === 4 ? m.pollution : m.rail
-      color = new T.Color(layer === 3 || layer === 5 ? 0x486fb0 : 0x36e4a4).lerp(
-        new T.Color(layer === 3 || layer === 5 ? 0xffdb65 : 0xfe4124),
-        v
+  if (guiding) {
+    const l = task.request
+    let h = Math.max(0.35, ...(blocks.get(key(l.x, l.z)) || []).map((b) => b.h + 0.6))
+    b.floor(l.x * L, h, l.z * L, 21, 21, 0xff6a9c)
+    for (const [i, lot] of task.sites.entries()) {
+      const chosen = proposal && lot.x === proposal.x && lot.z === proposal.z
+      b.floor(
+        lot.x * L,
+        0.38,
+        lot.z * L,
+        chosen ? 23 : 20,
+        chosen ? 23 : 20,
+        chosen ? 0x7bc5ff : i ? 0x25edc2 : 0xffca48
       )
     }
-    let h = Math.max(0.24, ...(blocks.get(k) || []).map((b) => b.h + 0.4))
-    b.floor(a.x * L, h, a.z * L, 22, 22, color.getHex())
   }
+  if (layer !== 0)
+    for (let [k, a] of Object.entries(c.map)) {
+      let m = s.info[k],
+        color
+      if (layer === 1) color = new T.Color(types[a.station ? 'rail' : a.t][3])
+      else if (layer === 6) color = new T.Color(m.ok ? 0x47e6bb : 0xfd694c)
+      else {
+        if (layer === 2 && a.t !== 'road') continue
+        let v = layer === 2 ? m.cong : layer === 3 ? limit(m.value / 67) : layer === 4 ? m.pollution : m.rail
+        color = new T.Color(layer === 3 || layer === 5 ? 0x486fb0 : 0x36e4a4).lerp(
+          new T.Color(layer === 3 || layer === 5 ? 0xffdb65 : 0xfe4124),
+          v
+        )
+      }
+      let h = Math.max(0.24, ...(blocks.get(k) || []).map((b) => b.h + 0.4))
+      b.floor(a.x * L, h, a.z * L, 22, 22, color.getHex())
+    }
   let g = b.geo(),
     A = g.attributes.tint,
     cols = []
@@ -496,8 +518,17 @@ function act(p, more = false) {
   }
   if (quote(c, x, z, tool) === 0 || typeof quote(c, x, z, tool) === 'number') {
     if (!more) remember()
+    const was = c.request && project(c, s)?.ready
     build(c, x, z, tool)
     refresh()
+    if (c.request && !was && project(c, s)?.ready) {
+      proposal = null
+      pick('look')
+      if (xr) vr.openLetters()
+      else panel('letters')
+      notify(tr('目標に届いたよ！ おうちへ知らせに行こう。'))
+      return true
+    }
     mark(p)
     if (!more) {
       let m = s.info[key(x, z)]
@@ -515,6 +546,7 @@ function act(p, more = false) {
   } else if (!more) notify(quote(c, x, z, tool))
 }
 function pick(t) {
+  proposal = null
   if (tab === 'plan') panel('')
   tool = t
   tab = ''
@@ -922,6 +954,17 @@ function ui() {
   $('#passport').classList.toggle('walking', walk)
   $('#passport').classList.toggle('tracking', !!trail)
   $('#passport').title = tr('スタンプ旅') + ' (P)'
+  const task = project(c, s)
+  const mail = $('#mail')
+  mail.innerHTML =
+    icon('Mail', 18) +
+    '<span>' +
+    tr('街の手紙') +
+    '</span>' +
+    (task ? '<b>' + (task.ready ? tr('お知らせ') : types[task.request.type][0]) + '</b>' : '')
+  mail.title = tr('街の手紙') + ' (M)'
+  mail.classList.toggle('walking', walk)
+  mail.classList.toggle('ready', !!task?.ready)
   const metric = (ic, label, n, u, cl = '') =>
     '<div class="metric"><small>' +
     icon(ic) +
@@ -1115,12 +1158,67 @@ function panel(k, steady = false) {
   tab = k
   let e = $('aside'),
     old = steady ? e.scrollTop : 0
+  if (proposal && k !== 'sitePreview') {
+    proposal = null
+    layers()
+  }
   e.hidden = !k
   if (!k) return
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'album') {
+  if (k === 'letters') {
+    title = tr('街の手紙')
+    ic = 'Mail'
+    html = mailbox(c, s, pill, meter)
+  } else if (k === 'sitePreview') {
+    const task = project(c, s),
+      site = chosenSite()
+    if (!task || !site) return panel('letters')
+    const type = task.request.type
+    title = types[type][0] + '　' + address(site)
+    ic = 'MapPinned'
+    html =
+      '<p>' +
+      tr('青が選んだ場所です。工事を始める前に確認しましょう。') +
+      '</p>' +
+      row(tr('自宅からの利用しやすさ'), ratio(task.current) + ' → ' + ratio(site.access)) +
+      '<div class="banner">' +
+      impact(site) +
+      '</div>' +
+      row(tr('建設後の資金'), cash(c.money - types[type][1])) +
+      row(tr('毎月の維持費'), cash(types[type][2])) +
+      '<p>' +
+      tr('人数は現在の住民のうち、この施設を利用しやすくなる人の合計です。') +
+      '</p>' +
+      pill('authorize', tr('ここに建設する　') + cash(types[type][1])) +
+      pill('sites', tr('別の場所を選ぶ'))
+  } else if (k === 'thanks' && c.letters?.length) {
+    const letter = c.letters.at(-1),
+      info = stationery(letter.type)
+    title = tr('お礼の手紙')
+    ic = 'Mail'
+    html =
+      '<div class="paper" style="--stamp:' +
+      info.color +
+      '"><div class="sender"><span>' +
+      icon(info.ic) +
+      '</span>' +
+      info.sender +
+      '　·　' +
+      address(letter) +
+      '</div><b>' +
+      info.thanks +
+      '</b><small>' +
+      now(letter.done) +
+      '　' +
+      ratio(letter.before) +
+      ' → ' +
+      ratio(letter.after) +
+      '</small></div>' +
+      pill('letters', tr('街の手紙を開く')) +
+      pill('cancel', tr('街を歩く'))
+  } else if (k === 'album') {
     title = tr('スタンプ旅')
     ic = 'Stamp'
     html = album(c, trail)
@@ -1308,6 +1406,7 @@ function panel(k, steady = false) {
         row(tr('季節需要　電力 / 水道'), pct(s.climate.power) + ' / ' + pct(s.climate.water)) +
         row(tr('建設資材 / 月間供給'), c.stock + ' / +' + s.materials) +
         ('<p>' + tr('基礎輸入は毎月2、工業生産で追加。新築に2、建て替えに5・8・11消費します。') + '</p>') +
+        pill('letters', icon('Mail') + tr('街の手紙を開く')) +
         pill('layers', icon('Layers') + tr('都市データを地図に表示')) +
         ('<h3>' + tr('都市目標　各1,000万円') + '</h3>') +
         goals.map(([l], i) => row(l, i < c.medal ? tr('達成') : i === c.medal ? tr('挑戦中') : '')).join('')
@@ -1484,16 +1583,85 @@ function back() {
 function rollback() {
   if (plan) return panel('')
   if (undo.length) {
-    let pins = c.pins,
-      stamps = c.stamps
+    let { pins, stamps, request, letters } = c
     c = JSON.parse(undo.pop())
     c.pins = pins
+    c.request = request
+    c.letters = letters
     if (stamps) c.stamps = stamps
     refresh()
     notify(tr('工事を取り消しました'))
   } else notify(tr('今月の取り消せる工事はありません'))
 }
+let proposal = null
+function chosenSite() {
+  return proposal && project(c, s)?.sites.find((p) => p.x === proposal.x && p.z === proposal.z)
+}
+function letterMap(selection) {
+  const task = project(c, s)
+  if (!task?.valid || task.ready) return
+  if (walk) leave()
+  const house = task.request
+  layer = 0
+  pick(house.type)
+  proposal = selection || null
+  const x = selection ? selection.x : house.x,
+    z = selection ? selection.z : house.z
+  view.x = x * L
+  view.z = z * L
+  view.dist = selection ? 163 : 235
+  view.pitch = 1.16
+  view.yaw = -0.22
+  layers()
+  if (xr) vr.focusSite(x * L, z * L)
+  else panel(selection ? 'sitePreview' : 'letters')
+}
+function handleLetter(k) {
+  if (k === 'letters') return panel(tab === k ? '' : k)
+  if (k.startsWith('accept-')) {
+    if (!accept(c, s, k.slice(7))) return notify(tr('街が変わりました。手紙を選び直してください。'))
+    save()
+    return letterMap()
+  }
+  if (!c.request) return
+  if (k === 'revoke') {
+    delete c.request
+    save()
+    pick('look')
+    if (xr) vr.openLetters()
+    else panel('letters')
+    return
+  }
+  if (k === 'sites') return letterMap()
+  if (k.startsWith('preview-')) {
+    const [x, z] = k.slice(8).split(',').map(Number)
+    if (project(c, s)?.sites.some((p) => p.x === x && p.z === z)) return letterMap({ x, z })
+  }
+  if (k === 'authorize') {
+    const site = chosenSite()
+    if (!site || tool !== c.request.type || project(c, s).needPair) return
+    return act(site)
+  }
+  if (k === 'deliver') {
+    const task = project(c, s)
+    if (!task.ready) return
+    tool = 'look'
+    enter(task.request)
+    if (!walk || !meet(c, s, { x: Math.round(foot.x / L), z: Math.round(foot.z / L) })) return
+    save()
+    ui()
+    $('#notice').hidden = true
+    if (xr) vr.openLetters(true)
+    else panel('thanks')
+  }
+}
 function action(k) {
+  if (
+    ['letters', 'revoke', 'sites', 'authorize', 'deliver'].includes(k) ||
+    k.startsWith('accept-') ||
+    k.startsWith('preview-')
+  )
+    return handleLetter(k)
   if (k === 'album') return panel(tab === k ? '' : k)
   if (k === 'wheel') return spinWheel()
   if (k === 'light') return toggleLight()
@@ -1588,6 +1756,7 @@ function action(k) {
     save('backup')
     trail = null
     $('#collected').hidden = true
+    proposal = null
     c = snap
     snap = null
     undo = []
@@ -1790,6 +1959,7 @@ function controls() {
     if (k === 'KeyC' && !vehicle) drive()
     if (k === 'KeyR' && !vehicle) action('ride')
     if (k === 'KeyP') action('album')
+    if (k === 'KeyM') action('letters')
     if (k === 'KeyN') askName(false)
     if (k === 'KeyG' && vehicle) action('forward')
     if (k === 'Slash') action('help')

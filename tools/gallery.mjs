@@ -25,6 +25,7 @@ try {
     let [shot, mode] = name.split('-')
     await p.evaluate(
       ([name, mode]) => {
+        if (qa.c().request) qa.action('revoke')
         delete qa.c().stamps
         if (qa.state().walk) qa.leave()
         if (qa.state().tab) document.querySelector('#close')?.click()
@@ -86,6 +87,11 @@ try {
           }
         }
         if (name === 'stamp') qa.action('tour-park')
+        if (name === 'mail') qa.action('letters')
+        if (name === 'proposal') {
+          qa.action('letters')
+          document.querySelector('[data-do^="accept-park"]').click()
+        }
         if (name === 'finance') qa.action('budget')
       },
       [shot, mode]

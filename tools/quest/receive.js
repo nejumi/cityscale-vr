@@ -182,18 +182,21 @@ async function init() {
       )
       return
     }
-    const prior = (await verified(
-      data,
-      4706415,
-      '81e6d2498d5df3a39bc7a4298a36bdc1219c6d87cf4e5b0426b729b5fee5db78'
-    ))
-      ? '0.2'
-      : (await verified(data, 3769126, '260a1f10716e24d6dd987bf5b152055e8f65ee7a1b697e4b829df49e2759b916'))
-        ? '0.1'
-        : ''
+    const savedVersions = [
+      ['0.3', 4719578, '13c0b5f9e2005f8a80091a160f756dc4764c021b6424dedc4cff2b1c362aac9c'],
+      ['0.2', 4706415, '81e6d2498d5df3a39bc7a4298a36bdc1219c6d87cf4e5b0426b729b5fee5db78'],
+      ['0.1', 3769126, '260a1f10716e24d6dd987bf5b152055e8f65ee7a1b697e4b829df49e2759b916']
+    ]
+    let prior = ''
+    for (const [label, length, hash] of savedVersions) {
+      if (await verified(data, length, hash)) {
+        prior = label
+        break
+      }
+    }
     if (prior) {
       screen(
-        tr('Cityscale VR 0.3 への更新'),
+        tr('Cityscale VR 0.4 への更新'),
         tr(
           'このブラウザーには旧版があります。街の記録を引き継いで遊べます。Mac で最新版の送信用ファイルを開いてください。'
         ),
@@ -218,7 +221,7 @@ async function init() {
   } catch {}
   screen(
     tr('Cityscale VR を受け取る'),
-    tr('Cityscale VR 0.3　Mac と同じ Wi-Fi に接続し、ここで発行した番号を Mac 側に入力してください。'),
+    tr('Cityscale VR 0.4　Mac と同じ Wi-Fi に接続し、ここで発行した番号を Mac 側に入力してください。'),
     tr('受け取り番号を出す'),
     begin
   )

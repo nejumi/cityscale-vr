@@ -1073,3 +1073,140 @@ aside .wide.boarding {
     top: 26%;
   }
 }
+/* Letters from occupied homes */
+#mail {
+  position: absolute;
+  top: calc(var(--edge) + 291px);
+  left: var(--edge);
+  gap: 9px;
+  font-size: 13px;
+  color: #e3edff;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+#mail b {
+  background: #ffffff19;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 12px;
+}
+#mail.ready,
+#mail:hover {
+  background: #166d64;
+  color: white;
+}
+#mail.walking {
+  top: calc(var(--edge) + 131px);
+}
+aside .paper {
+  position: relative;
+  background: #fcf5e7;
+  color: #343943;
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 10px 0;
+  padding: 15px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.paper::before {
+  content: '';
+  display: block;
+  height: 4px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: repeating-linear-gradient(122deg, var(--stamp) 0 9px, transparent 9px 16px);
+}
+.paper .sender {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--stamp);
+  font-weight: 600;
+  font-size: 12px;
+}
+.sender span {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  color: white;
+  background: var(--stamp);
+  border-radius: 8px;
+}
+.paper b {
+  display: block;
+  color: #163444;
+  font-size: 15px;
+  margin: 6px 0;
+}
+.paper button {
+  display: block;
+  background: var(--stamp);
+  margin: 10px 0 0;
+  width: 100%;
+  height: auto;
+  color: white;
+  padding: 9px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+}
+.paper button:hover {
+  background: #132e40;
+}
+.paper small {
+  font-weight: 600;
+  color: var(--stamp);
+  font-size: 12px;
+}
+.proposal {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  padding: 10px;
+  border-radius: 11px;
+  background: #253f52;
+  margin-bottom: 6px;
+}
+.proposal small {
+  grid-row: 2;
+  color: #bbd4df;
+  font-size: 12px;
+}
+.proposal span {
+  grid-column: 2;
+  grid-row: 1/3;
+  font-size: 12px;
+  color: var(--mint);
+}
+.proposal:first-of-type b {
+  color: #ffce84;
+}
+.proposal:hover {
+  background: #0c524f;
+}
+@media (max-width: 960px) {
+  #mail {
+    top: calc(var(--edge) + 131px);
+  }
+}
+@media (max-width: 570px) {
+  #mail {
+    padding: 8px;
+    gap: 5px;
+  }
+  #mail b {
+    display: none;
+  }
+  .proposal {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

@@ -190,7 +190,9 @@ export function build(c, x, z, t) {
   return ''
 }
 const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2)
-const coverage = (b, group, r) => group.reduce((m, a) => Math.max(m, limit(1.2 - dist(a, b) / r)), 0)
+export const serviceRadii = { park: 4, school: 6, hospital: 7, bus: 5 }
+export const reach = (a, b, r) => limit(1.2 - dist(a, b) / r)
+const coverage = (b, group, r) => group.reduce((m, a) => Math.max(m, reach(a, b, r)), 0)
 function roads(c, tiles) {
   const root = c.map[gate],
     q = [root],
@@ -386,7 +388,7 @@ export function assess(c) {
     }
     return regions.get(id)
   }
-  for (let a of tiles) get(a).bus = buses.length < 2 ? 0 : coverage(a, region(a).bus, 5)
+  for (let a of tiles) get(a).bus = buses.length < 2 ? 0 : coverage(a, region(a).bus, serviceRadii.bus)
   const tracks = lines(c, info),
     stations = [...new Set(tracks.flatMap((t) => [t.a, t.b]))]
   const { trips, routes, riders, byBus, commute } = journeys(net, get, R, [...C, ...I], tracks, c)
@@ -428,9 +430,9 @@ export function assess(c) {
     if (!a.main) expenses += types[a.t][2] * a.l
     if (!m.ok) bad++
     const regionOf = region(a),
-      green = coverage(a, regionOf.park, 4),
-      edu = coverage(a, regionOf.school, 6),
-      care = coverage(a, regionOf.hospital, 7)
+      green = coverage(a, regionOf.park, serviceRadii.park),
+      edu = coverage(a, regionOf.school, serviceRadii.school),
+      care = coverage(a, regionOf.hospital, serviceRadii.hospital)
     const pollution = limit(
       total(regionOf.sources, (p) => Math.max(0, 1 - dist(p, a) / 4.6) * (0.41 + p.l * 0.06))
     )

@@ -1,3 +1,5 @@
+import { project, offers, codeFor } from './letters.js'
+import { stationery, address, fee, impact, ratio, progressLine, advice, emptyMail } from './mailbox.js'
 import { stampIds, stampCount, stamped, stampHints, stampTitles, stampStatus, rideThreshold } from './tour.js'
 import { stampArt } from './stamp-art.js'
 import { tr, lang, cash, otherLanguage, yen } from './i18n.js'
@@ -120,7 +122,7 @@ export function xrControls(app) {
     if (!show && app.vehicle()) return
     if (!show) {
       show = true
-      locate()
+      first = true
     }
     refresh()
   }
@@ -407,6 +409,68 @@ export function xrControls(app) {
         btn(34 + i * 210, 588, 194, 96, v ? v + tr('倍速') : tr('一時停止'), () => app.pause(v), speed === v)
       )
       btn(876, 588, 362, 96, tr('1年後の政策試算'), propose)
+      btn(876, 697, 362, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 7 || page === 8) {
+      const p = project(c, s)
+      if (page === 8 && c.letters?.length) {
+        const l = c.letters.at(-1),
+          note = stationery(l.type)
+        text(41, 298, tr('お礼の手紙') + '    ' + note.sender + '    ' + address(l), 41, '#ffe2a2')
+        text(42, 383, note.thanks, 39)
+        text(42, 475, now(l.done) + '     ' + ratio(l.before) + ' → ' + ratio(l.after), 35, '#7eeed2')
+        btn(41, 570, 568, 98, tr('街の手紙を開く'), () => openLetters())
+        btn(650, 570, 568, 98, tr('街を歩く'), () => {
+          show = false
+          page = 2
+        })
+      } else if (!p) {
+        let list = offers(c, s)
+        text(
+          38,
+          286,
+          tr('街の手紙') +
+            '    ' +
+            (list.length
+              ? tr('ひとつ選ぶと地図で候補地を見られます。建設は自分で決められます。')
+              : emptyMail(c)),
+          33,
+          '#ffe2a2'
+        )
+        list.forEach((l, i) => {
+          const note = stationery(l.type),
+            y = 303 + i * 92
+          btn(37, y, 1206, 84, '', () => app.action('accept-' + codeFor(l)))
+          text(55, y + 37, note.sender + '    ' + address(l) + '    ' + note.subject, 33, '#8aefd4', 880)
+          text(55, y + 72, note.body, 27, '#eaf4ff', 885)
+          text(955, y + 52, tr('引き受ける') + '  ' + types[l.type][0], 32, '#fff0cf', 275)
+        })
+        if (c.letters?.length)
+          btn(36, 679, 583, 75, tr('お礼の手紙') + '  ' + c.letters.length, () => openLetters(true))
+        btn(661, 679, 579, 75, tr('市政・鉄道'), () => {
+          page = 1
+          refresh()
+        })
+      } else {
+        const note = stationery(p.request.type)
+        text(36, 292, note.sender + '   ' + address(p.request) + '    ' + note.subject, 39, '#ffe2a2')
+        text(36, 349, progressLine(p), 35)
+        text(36, 408, advice(p), 35, '#77ecd2')
+        if (!p.ready) {
+          text(36, 467, types[p.request.type][0] + '   ' + fee(p.request.type), 32)
+          if (!p.needPair && p.sites.length)
+            text(36, 533, '★ ' + address(p.sites[0]) + '    ' + impact(p.sites[0]), 34)
+        }
+        btn(
+          36,
+          602,
+          591,
+          97,
+          p.ready ? tr('お知らせに行く') : tr('地図で建設場所を選ぶ'),
+          () => app.action(p.ready ? 'deliver' : 'sites'),
+          true
+        )
+        btn(650, 602, 590, 97, tr('手紙を戻す'), () => app.action('revoke'))
+      }
     } else if (page === 6) {
       const titles = stampTitles(),
         hints = stampHints(),
@@ -817,5 +881,39 @@ export function xrControls(app) {
       app.notify(tr('VR を開始できません。Quest で許可を確認してください　') + e.name)
     }
   }
-  return { update, change, start, refresh, message, stamp }
+  function openLetters(thanks = false) {
+    if (!active) return
+    if (draft) finish()
+    page = thanks ? 8 : 7
+    show = true
+    // A selectstart event may still expose the prior frame's world-space camera.
+    // Place the panel only after the next headset-local pose is available.
+    first = true
+    refresh()
+  }
+  function focusSite(x, z) {
+    if (!active) return
+    focus.set(x, 0, z)
+    angle = -0.16
+    scale = 0.009
+    page = 1
+    show = false
+    const task = project(state().c, state().s)
+    msg = task ? advice(task) : ''
+    until = performance.now() + 8500
+    refresh()
+  }
+  function aimStats() {
+    const cursor = panel.worldToLocal(dot.position.clone())
+    return {
+      page,
+      show,
+      target: target?.fn ? 'panel' : target?.x,
+      lotZ: target?.z,
+      px: 640 + cursor.x * (1280 / 0.98),
+      py: 425 - cursor.y * (850 / 0.651),
+      hitY: target?.fn ? target.y : undefined
+    }
+  }
+  return { update, change, start, refresh, message, stamp, openLetters, focusSite, aimStats }
 }

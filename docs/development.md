@@ -39,6 +39,8 @@ node tools/desktop.mjs
 node tools/language.mjs
 TEST_LOCALE=en-US node tools/xrbuild.mjs
 node tools/transport.mjs
+node tools/mail.mjs
+TEST_LOCALE=en-US node tools/xrmail.mjs
 node tools/tour.mjs
 TEST_LOCALE=en-US node tools/xrtour.mjs
 ```
@@ -55,6 +57,10 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 - [Desktop controls](../src/main.js) and [WebXR](../src/xr.js) offer the same city to the player. Check both paths when adding a new action.
 - [Graphics](../src/graphics.js) sets up the camera, lighting and materials. [Models](../src/models.js) builds the city in chunks. [Vehicles](../src/vehicles.js) handles driving, the rail network and interiors.
 - [Screenshots](../tools/screenshots.mjs) captures the built game in Chrome at matching camera positions for both languages. Run `node tools/screenshots.mjs` and review the resulting images before committing.
+
+## City mail
+
+[Resident requests](../src/letters.js) use the simulation’s service radii and reach function. The short list contains homes below 43% access with at least one connected, unoccupied site that could reach 55%. Sites are ranked by the sum of improvements across residents. The population figure counts all residents whose access improves. The second bus stop can activate service near both stops. [Tests](../tests/letters.test.js) compare these estimates against building each proposed site and running the model.
 
 ## Excursions
 

@@ -20,6 +20,14 @@ Plan a waterfront district from above, then take the train through it. Cityscale
 
 A **viewpoint** remembers what the neighborhood was like. Save one near a busy road, add a park or a station, then return to the same spot to compare congestion, jobs, land value and livability.
 
+## Read the mail at City Hall
+
+| A letter from Haru | Two sites for a new park |
+| --- | --- |
+| ![A resident asks for a place to paint with friends](docs/images/en-mail-ui.jpg) | ![Two potential sites compared with the location of Haru’s home](docs/images/en-proposal-ui.jpg) |
+
+Press **M** or choose **Manage → City mail** in VR. A request comes from a specific occupied home with poor access to a park, school, hospital or bus stop. Compare the cost and how many neighbors each site would help. Build it, then go to the front door and tell the family. The city keeps their thank-you note.
+
 ## Take a day off
 
 | Collect the city stamps | See your skyline at sunset |
@@ -56,7 +64,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.3.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.3.0). The main branch includes newer desktop and WebXR features.
+For the public receiver, use the matching [v0.4.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.4.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
