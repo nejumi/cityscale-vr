@@ -5,9 +5,12 @@ export const stopLine = 8.72
 export const signalHalf = 13
 export const green = 10
 export const amber = 2
-export function signalPhase(x, z, eastWest, clock) {
+export function signalTime(x, z, eastWest, clock) {
   const t = clock + x * 3 + z * 5 + (eastWest ? 0 : signalHalf)
-  const phase = t - signalHalf * 2 * Math.floor(t / (signalHalf * 2))
+  return t - signalHalf * 2 * Math.floor(t / (signalHalf * 2))
+}
+export function signalPhase(x, z, eastWest, clock) {
+  const phase = signalTime(x, z, eastWest, clock)
   return phase < green ? 0 : phase < green + amber ? 1 : 2
 }
 export function approaches(c, { x, z }) {
@@ -72,8 +75,8 @@ export function road(b, c, a, tree, rnd) {
   if (!turn && (ends[0] || ends[1])) {
     const horiz = ends[0]
     for (const q of [-1, 1]) {
-      const x = 8.12 * q,
-        z = 8.07 * q
+      const x = (horiz ? 7.15 : 9.65) * q,
+        z = (horiz ? 9.65 : 7.15) * q
       b.floor(x, 0.047, z, 1.85, 1.8, 0x9c9587)
       b.floor(x, 0.06, z, 1.58, 1.53, 0x60794e, 3, 3)
       tree(b, x, z, 5.3 + rnd(a.x, a.z, q) * 3, rnd(a.x, a.z, q), 0.06)

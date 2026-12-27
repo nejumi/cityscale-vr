@@ -103,3 +103,42 @@ test('ordinary city traffic brakes, queues and restarts and cannot cross the sto
   assert(stopped.size > 2 && restarted.size > 2 && queue)
   assert.equal(JSON.stringify(city), snapshot)
 })
+
+test('walkers wait for a fresh green and have enough time to clear the zebra crossing', async () => {
+  const { walkways, stroll } = await import('../src/sidewalk.js')
+  const c = create(),
+    paths = assignFleet(c, assess(c)),
+    walks = walkways(c, paths)
+  assert(walks.length >= 40 && walks.length <= 100)
+  for (const w of walks) {
+    stroll(c, w, 3, 0.05)
+    assert(Math.abs(w.h) > 5.55 && Math.abs(w.h) < 8.005)
+    assert(Number.isFinite(w.x + w.z + w.yaw + w.swing))
+  }
+  const w = { dx: 1, dz: 0, sign: 1, u: -5.84, h: 6.44, rate: 1.44, lateral: 0, from: -38, to: 42, step: 0 }
+  for (let i = 0; i < 360; i++) stroll(c, w, 8 + i / 20, 1 / 20)
+  assert.equal(w.u, -5.84)
+  assert.equal(w.swing, 0)
+  for (let i = 0; i < 169; i++) stroll(c, w, 26 + i / 20, 1 / 20)
+  assert(w.u > 5.84)
+  const before = structuredClone(w)
+  stroll(c, w, 34.5, 0)
+  assert.equal(w.step, before.step)
+  assert.equal(w.u, before.u)
+  assert.equal(w.swing, before.swing)
+})
+
+test('distant walkers drop fabric, facial and shoe geometry; stopped wheels stay still', async () => {
+  const { pedestrian } = await import('../src/people.js')
+  const near = pedestrian(),
+    far = pedestrian(true)
+  assert(near.index.length / 3 <= 200)
+  assert(far.index.length / 3 <= 44 && far.index.length < near.index.length / 4)
+  const c = create(),
+    paths = assignFleet(c, assess(c))
+  for (let i = 0; i < 100; i++) driveFleet(paths, i / 30, 1 / 30)
+  const stopped = paths.find((v) => v.brake && v.speed === 0 && signalGap(v, 3.34) < 0.01)
+  const turn = stopped.turn
+  driveFleet(paths, 3.34, 1 / 30)
+  assert(stopped.brake && stopped.turn === turn)
+})

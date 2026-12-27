@@ -37,3 +37,9 @@ Counts can shift as the art and traffic evolve. The next hardware check should c
 ## City skyline
 
 A later pass varied the silhouettes of office and residential towers. The upper floors now use tiers of shared wall surfaces and lip strips. The tops of balconies and machine rooms stay visible while interior slab faces disappear. On the same map the overhead model dropped to 252,472 triangles, or 196,724 in light mode. The geometry and instance buffers measured 35,005,832 bytes. An extra 1,254 × 1,254 cladding atlas costs about 8 MiB of texture memory with RGBA mipmaps. The geometry savings do not include that texture.
+
+## Pedestrians and vehicles
+
+At the street level, one shared walker mesh uses 196 triangles. A 42-triangle mesh takes over beyond 28 m on mobile or 43 m on desktop. Tiny pedestrians disappear at a distance. The shader moves arms and legs and applies the walker's clothing color without extra passes. Each vehicle instance carries a wheel angle and a brake flag. Signals use the same simulation clock as the cars, with the lights drawn directly on the signal face. A single masked quad draws all 13 bars in each zebra crossing.
+
+In the same dense scene after these changes, the city model used 238,004 triangles and 58 calls or 197,304 triangles and 52 calls in light mode. City Hall used 90,800 triangles and 38 calls. The train used 120,460 triangles and 50 calls. The tracked geometry and instance arrays used 34,971,160 bytes in the city view.

@@ -20,8 +20,8 @@ export function exterior(type, distant = false) {
     H = auto ? 1.496 : rail ? 3.45 : 2.84
   const pos = (u) => L * (0.5 - (u - left) / (right - left)),
     height = (v) => y0 + ((bottom - v) * (H - y0)) / (bottom - top)
-  function skin(a, c, d, e, uv) {
-    b.quad(a, c, d, e, 0xffffff, 9)
+  function skin(a, c, d, e, uv, kind = 9) {
+    b.quad(a, c, d, e, 0xffffff, kind)
     for (let i = 0; i < 8; i += 2) {
       b.uv[b.uv.length - 8 + i] = uv[i] / 1254
       b.uv[b.uv.length - 7 + i] = 1 - uv[i + 1] / 1254
@@ -62,7 +62,7 @@ export function exterior(type, distant = false) {
         let arc = [j, j + 1, j + 2].map((k) => (2 * Math.PI * k) / N)
         let pt = (a) => [x, cy + radius * Math.sin(a), z + radius * Math.cos(a)]
         let tc = (a) => [u - r * Math.cos(a), v - r * Math.sin(a)]
-        skin([x, cy, z], ...arc.map(pt), [u, v, ...arc.flatMap(tc)])
+        skin([x, cy, z], ...arc.map(pt), [u, v, ...arc.flatMap(tc)], auto ? 10 : 11)
       }
       b.quad(
         [x, 0, z - radius * 0.55],
@@ -251,7 +251,7 @@ export function bodyPaint(atlas, U) {
     side: T.DoubleSide,
     uniforms: { atlas: { value: atlas }, sunset: U.sunset, eye: U.eye, fog: U.fog },
     vertexShader: `
- attribute vec4 tint;
+ attribute vec4 tint;attribute vec2 motion; varying float braking;
  uniform vec3 eye;uniform float sunset,fog;
  varying vec2 coord; varying vec4 color; varying vec3 varnish;
  void main(){
@@ -264,15 +264,46 @@ export function bodyPaint(atlas, U) {
   float edge=1.-abs(dot(n,dir));
   color=vec4(tint.rgb*shade*mix(vec3(1.),vec3(1.,.81,.69),sunset)*instanceColor,tint.a);
   varnish=vec3(.095*edge*edge*smoothstep(.3,1.,position.y)*(1.-.66*sunset),1.-exp(-dist*dist*fog*fog),sunset);
+  braking=motion.y;
   coord=uv;
+  // Rotate the wheel UVs around their own axle inside the shared atlas.
+  if(tint.a>9.5){
+    vec2 hub=tint.a<10.5?vec2(position.z>0.?155.:556.,1101.):vec2(position.z>0.?203.:596.,341.);
+    hub=vec2(hub.x/1254.,1.-hub.y/1254.);
+    float c=cos(motion.x),s=sin(motion.x);
+    coord=hub+mat2(c,s,-s,c)*(uv-hub);
+  }
   gl_Position=projectionMatrix*modelViewMatrix*p;
  }`,
     fragmentShader: `
  varying vec2 coord;varying vec4 color;varying vec3 varnish;
- uniform sampler2D atlas;
+ uniform sampler2D atlas; varying float braking;
+ float lamp(vec2 p,vec2 center,vec2 extent){
+    return 1.-smoothstep(.72,1.14,length((p-center)/extent));
+ }
  void main(){
   vec3 base=color.rgb;
-  if(color.a>8.)base*=texture2D(atlas,coord).rgb;
+  if(color.a>8.){
+    base*=texture2D(atlas,coord).rgb;
+    vec2 px=vec2(coord.x,1.-coord.y)*1254.;
+    // Brake lights, dusk headlights and the tail cab use the original UVs.
+    if(px.x>730.){
+      float red=0.,beam=0.;
+      if(px.y>930.){
+        red=lamp(vec2(abs(px.x-1121.5),px.y),vec2(77.,1026.),vec2(31.,5.7))*(.7*braking+.31*varnish.z);
+        beam=lamp(vec2(abs(px.x-852.5),px.y),vec2(87.,1047.),vec2(19.,5.3))*varnish.z;
+      }else if(px.y<370.){
+        red=lamp(vec2(abs(px.x-1143.),px.y),vec2(78.,281.),vec2(8.,14.))*(.76*braking+.27*varnish.z);
+        beam=lamp(vec2(abs(px.x-923.5),px.y),vec2(74.,322.),vec2(10.,8.))*varnish.z;
+      }else{
+        float lens=lamp(vec2(abs(px.x-938.),px.y),vec2(57.,700.),vec2(8.,8.));
+        red=lens*braking;
+        beam=lens*(1.-braking)*(.4+.6*varnish.z);
+        base*=1.-.9*lens*braking;
+      }
+      base+=vec3(1.,.047,.019)*red+vec3(1.,.957,.82)*beam;
+    }
+  }
   vec3 haze=mix(vec3(.77,.865,.925),vec3(.96,.65,.5),varnish.z);
   gl_FragColor=vec4(mix(base+varnish.x*vec3(.69,.84,1.),haze,varnish.y),1.);
  }`

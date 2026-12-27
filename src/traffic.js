@@ -127,7 +127,10 @@ export function driveFleet(list, clock, dt, driver) {
     const i = Math.round(v.distance / L),
       turn = v.nodes[i % v.nodes.length]
     const speed = turn.back && Math.abs(i * L - v.distance) < 7 ? 3.1 : turn.sign > 0 ? 6.35 : v.cruise
+    const prior = v.speed
     v.speed = Math.min(v.cruise, speed, v.speed + dt * 2.8, Math.sqrt(gap * 7.4), gap / dt)
+    v.brake = v.speed < 0.1 || v.speed < prior - dt * 0.6
+    v.turn = ((v.turn || 0) + (dt * v.speed) / (v.bus ? 0.499 : 0.337)) % (Math.PI * 2)
     v.distance = (v.distance + dt * v.speed) % (v.nodes.length * L)
   }
   for (const v of list) lanePoint(v.nodes, v.distance, lane, v)

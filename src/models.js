@@ -1,4 +1,6 @@
-import { assignFleet, driveFleet, lanePoint } from './traffic.js'
+import { walkways, stroll } from './sidewalk.js'
+import { pedestrian, clothing, shirts } from './people.js'
+import { assignFleet, driveFleet } from './traffic.js'
 import { road } from './roads.js'
 import { silhouette, distantTower, upperFloors } from './skyline.js'
 import { corridors, trainOffset } from './transit.js'
@@ -175,8 +177,8 @@ function fittings(mat, platforms) {
     box(0, 0.62, 1.72 * q, 23.9, 0.023, 0.1, cream)
     box(0, 4.168, 2.03 * q, 22, 0.34, 0.107, teal)
     box(0, 4.34, 3.813 * q, 20, 0.12, 0.19, 0xfffbd8)
-    box(0, 1.47, 5.58 * q, 22.92, 0.074, 0.076, iron)
-    box(0, 1.08, 5.58 * q, 22.92, 0.041, 0.063, iron)
+    box(-1.56, 1.47, 5.58 * q, 19.48, 0.074, 0.076, iron)
+    box(-1.56, 1.08, 5.58 * q, 19.48, 0.041, 0.063, iron)
     for (let x of [-10.85, -4.83, 0.32, 4.26, 10.85]) {
       box(x, 0.6, 5.58 * q, 0.087, 1.064, 0.061, slate)
     }
@@ -185,14 +187,13 @@ function fittings(mat, platforms) {
     box(-2.67, 1.05, 4.61 * q, 3.74, 0.1, 0.598, 0x557683)
     box(-2.67, 1.18, 4.89 * q, 3.74, 0.49, 0.12, teal)
     for (let x of [-4.008, -1.31]) box(x, 0.61, 4.61 * q, 0.12, 0.44, 0.48, iron)
-    box(8, 0.61, 5.51 * q, 1.85, 2.58, 0.14, slate)
-    box(8, 0.635, 5.413 * q, 1.55, 2.26, 0.08, 0xcbd4d1)
-    box(8, 0.64, 5.362 * q, 0.038, 2.22, 0.028, slate)
-    box(8, 3.034, 5.413 * q, 0.473, 0.096, 0.052, 0xffd685)
-    box(8, 0.04, 5.516 * q, 1.91, 2.72, 0.174, iron)
-    box(8, 0.07, 5.405 * q, 1.6, 2.49, 0.075, 0xb2bbc0)
-    box(8, 0.07, 5.331 * q, 0.042, 2.49, 0.052, slate)
-    box(8, 3.05, 5.515 * q, 2.65, 0.77, 0.13, teal)
+    box(9.64, 0.61, 8.46 * q, 1.85, 2.58, 0.14, slate)
+    box(9.64, 0.635, 8.36 * q, 1.55, 2.26, 0.08, 0xcbd4d1)
+    box(9.64, 0.64, 8.29 * q, 0.038, 2.22, 0.028, slate)
+    box(9.64, 3.034, 8.36 * q, 0.473, 0.096, 0.052, 0xffd685)
+    for (let x of [8.33, 10.97]) {
+      box(x, 0.6, 7.13 * q, 0.085, 3.99, 2.63, 0x546571)
+    }
   }
 
   const geo = b.cityMesh(mat).geometry
@@ -291,7 +292,24 @@ function railway(mat, c, s) {
         box(0, H + 4.5, 3.86 * q, 22, 0.35, 4, 0xcee1e0)
         box(0, H + 0.6, 2.06 * q, 23.89, 0.035, 0.29, 0xffc853)
         for (let k = -9; k <= 9; k += 6) box(k, H + 0.6, 5.34 * q, 0.2, 4, 0.2, iron)
-        box(dx ? 8 : -8, 0, 6.7 * q, 3, H + 4.7, 2.34, 0x899ba4)
+        box(dx ? 9.64 : -9.64, 0, 9.68 * q, 2.72, H + 4.7, 2.37, 0x899ba4)
+        box(dx ? 9.64 : -9.64, H - 0.32, 7.025 * q, 2.72, 0.91, 3.1, grey)
+        box(dx ? 9.64 : -9.64, H + 4.5, 7.025 * q, 2.72, 0.27, 3.1, grey)
+        const entry = (side, y, w, h, col, k = 0) =>
+          b.wall(
+            dx ? 9.64 : q * side,
+            y,
+            dx ? q * side : -9.64,
+            w,
+            h,
+            dx ? (q > 0 ? pi : 0) : (-q * pi) / 2,
+            col,
+            k
+          )
+        entry(8.46, 0.01, 1.92, 2.62, iron)
+        entry(8.42, 0.01, 1.68, 2.38, 0xbbc8ce)
+        entry(8.38, 0.01, 0.036, 2.39, slate)
+        entry(8.44, 2.75, 2.68, 0.67, white, 46)
       }
       for (let q of [-1, 1])
         for (let facing of [-1, 1]) {
@@ -312,7 +330,8 @@ function railway(mat, c, s) {
         box(0, H - 0.4, 0, 21, 1, 11.5, grey)
         for (let q of [-1, 1]) {
           box(0, H + 4.5, 3.86 * q, 22, 0.44, 4, 0xcee1e0)
-          box(dx ? 8 : -8, 0, 6.7 * q, 3, H + 4.7, 2.34, 0x899ba4)
+          box(dx ? 9.64 : -9.64, 0, 9.68 * q, 2.72, H + 4.7, 2.37, 0x899ba4)
+          box(dx ? 9.64 : -9.64, H - 0.32, 7.025 * q, 2.72, 0.91, 3.1, grey)
         }
       })
       platforms.push({ x: b.x, z: b.z, dx, H })
@@ -668,32 +687,13 @@ export function surroundings(mat) {
   }
   return { env: b.cityMesh(mat), wheel: wheel.mesh(mat) }
 }
-function pedestrian() {
-  let b = new Batch()
-  b.beam([0, 0.77, 0], [0, 1.39, 0], 0.184, white, 7, 0.238)
-  for (let q of [-1, 1]) {
-    b.beam([q * 0.11, 0.06, q * 0.13], [q * 0.1, 0.88, 0], 0.096, 0x434865, 5, 0.12)
-    b.beam([q * 0.2, 1.32, 0], [q * 0.28, 0.8, -q * 0.15], 0.071, white)
-  }
-  b.box(0, 1.4, 0, 0.26, 0.29, 0.24, 0xe4b198)
-  b.box(0, 1.63, -0.024, 0.3, 0.12, 0.28, 0x362f29)
-  return b
-}
 export function fleet(batch, n, colors, paint) {
-  const geo = batch.geo(),
-    t = geo.attributes.tint,
-    C = []
-  for (let i = 0; i < t.count; i++) {
-    let c = new T.Color(t.getX(i), t.getY(i), t.getZ(i)).convertSRGBToLinear()
-    c.multiplyScalar(0.74 + geo.attributes.normal.getY(i) * 0.21 + 0.13 * geo.attributes.normal.getX(i))
-    C.push(c.r, c.g, c.b)
-  }
-  geo.setAttribute('color', new T.Float32BufferAttribute(C, 3))
-  let m = new T.InstancedMesh(
-    geo,
-    paint || new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
-    n
+  const geo = batch.geo()
+  geo.setAttribute(
+    'motion',
+    new T.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(T.DynamicDrawUsage)
   )
+  let m = new T.InstancedMesh(geo, paint, n)
   for (let i = 0; i < n; i++) m.setColorAt(i, new T.Color(colors[i % colors.length]))
   m.frustumCulled = false
   m.count = 0
@@ -708,15 +708,19 @@ export function life(root, U) {
     trains = fleet(exterior('rail'), 120, [white], paint),
     smallTrains = fleet(exterior('rail', true), 120, [white], paint),
     bus = fleet(exterior('bus'), 6, [white], paint),
-    people = fleet(pedestrian(), 100, [0xfffdfd, 0xfdb68e, 0x8095bc, 0xd57476, 0x6db9ba, 0xa89888])
-  const groups = [cars, smallCars, trains, smallTrains, bus, people]
+    clothes = clothing(U),
+    people = fleet(pedestrian(), 100, [white], clothes),
+    tinyPeople = fleet(pedestrian(true), 100, [white], clothes)
+  const groups = [cars, smallCars, trains, smallTrains, bus, people, tinyPeople]
   root.add(...groups)
   let paths = [],
+    town,
+    walkers = [],
     trainsOnLine,
     lastUpdate = 0
   const dummy = new T.Object3D()
   let camera, forward, lite, ride, carLimit, trainLimit
-  function put(m, x, y, z, angle, scale = 1, serial = 0) {
+  function put(m, x, y, z, angle, scale = 1, serial = 0, turn = 0, brake = 0) {
     if (forward) {
       const X = x - camera.x,
         Z = z - camera.z,
@@ -736,6 +740,13 @@ export function life(root, U) {
         m.setColorAt(m.count, palette[serial % palette.length])
       } else if (d > trainLimit) m = smallTrains
     }
+    if (m === people) {
+      const d2 = (x - camera.x) ** 2 + (z - camera.z) ** 2 + (y - camera.y) ** 2
+      if (d2 > (lite ? 125 : 226) ** 2) return
+      if (d2 > (lite ? 28 : 43) ** 2) m = tinyPeople
+      m.setColorAt(m.count, shirts[serial % shirts.length])
+    }
+    m.geometry.attributes.motion.setXY(m.count, turn, brake)
     dummy.position.set(x, y, z)
     dummy.rotation.y = angle
     dummy.scale.setScalar(scale)
@@ -745,8 +756,10 @@ export function life(root, U) {
   function setup(c, s) {
     trainsOnLine = corridors(s.tracks, L)
     paths = assignFleet(c, s, paths)
+    town = c
+    walkers = walkways(c, paths, walkers)
   }
-  const walker = {}
+
   function update(time, s, hiddenTrack, driver, eye, dir, lightweight, eco) {
     camera = eye
     forward = dir
@@ -755,26 +768,19 @@ export function life(root, U) {
     carLimit = (eco ? 67 : lite ? 98 : 158) ** 2
     trainLimit = (eco ? 85 : lite ? 133 : 220) ** 2
     for (let m of groups) m.count = 0
-    driveFleet(paths, time, Math.min(0.1, time - lastUpdate), driver)
+    const dt = Math.min(0.1, time - lastUpdate)
+    driveFleet(paths, time, dt, driver)
     lastUpdate = time
     for (let i = 0; i < paths.length; i++) {
       const v = paths[i]
       if (eco && !v.bus && i % 2) continue
       if (!driver || (v.x - driver.x) ** 2 + (v.z - driver.z) ** 2 > (v.bus ? 6.97 : 4.28) ** 2)
-        put(v.bus ? bus : cars, v.x, 0.065, v.z, v.yaw, 1, i)
-      if ((lite && !forward && camera.y > 235) || (eco && !forward)) continue
-      for (let j = 0; j < (i < 30 ? 2 : 1); j++) {
-        const dist = time * (j ? 1.36 : 1.21) + (j ? 37 + i * 84.17 : i * 44.6) + 6.41
-        lanePoint(v.nodes, dist, 6.75 + ((i + j) % 3) * 0.54, walker)
-        put(
-          people,
-          walker.x,
-          0.062 + 0.021 * Math.sin(dist * 9.51),
-          walker.z,
-          walker.yaw,
-          0.94 + ((i + j) % 5) * 0.028
-        )
-      }
+        put(v.bus ? bus : cars, v.x, 0.065, v.z, v.yaw, 1, i, v.turn || 0, v.brake ? 1 : 0)
+    }
+    for (let i = 0; i < walkers.length; i++) {
+      const w = stroll(town, walkers[i], time, dt)
+      if (eco && (!forward || i % 2)) continue
+      put(people, w.x, 0.062, w.z, w.yaw, 0.914 + (i % 5) * 0.034, i, w.swing || 0)
     }
     const { lines, owner } = trainsOnLine
     const riding = owner[hiddenTrack]
@@ -784,20 +790,29 @@ export function life(root, U) {
       if (riding === i) continue
       const line = lines[i],
         { x, z, dx, dz } = line
-      const pos = trainOffset(line, time + 12 + ((i * 31.37) % line.seconds))
+      const cycle = (time + 12 + ((i * 31.37) % line.seconds)) % (2 * line.seconds)
+      const pos = trainOffset(line, cycle)
       for (let j of [-6.14, 6.14])
         put(
           trains,
           x + dx * (pos + j),
           dx ? 7.1 : 14.1,
           z + dz * (pos + j),
-          (dx ? pi / 2 : 0) + (j < 0 ? pi : 0)
+          (dx ? pi / 2 : 0) + (j < 0 ? pi : 0),
+          1,
+          0,
+          0,
+          cycle > line.seconds === j > 0 ? 1 : 0
         )
     }
     for (let m of groups) {
       m.visible = m.count > 0
-      if (m.visible) m.instanceMatrix.needsUpdate = true
-      if (m.visible && (m === cars || m === smallCars)) m.instanceColor.needsUpdate = true
+      if (m.visible) {
+        m.instanceMatrix.needsUpdate = true
+        m.geometry.attributes.motion.needsUpdate = true
+      }
+      if (m.visible && (m === cars || m === smallCars || m === people || m === tinyPeople))
+        m.instanceColor.needsUpdate = true
     }
   }
   return { setup, update, vehicles: () => paths }
