@@ -1,3 +1,4 @@
+import { assignRail } from './transit.js'
 import { tr, lang } from './i18n.js'
 // Coordinates are city lots. Currency is in 10,000 yen.
 export const L = 24,
@@ -237,8 +238,6 @@ export function lines(c, info) {
 }
 function journeys(net, get, res, work, tracks, c) {
   let routes = [],
-    riders = 0,
-    railCapacity = tracks.length * c.freq * 34,
     byBus = 0,
     trips = 0,
     km = 0
@@ -255,14 +254,7 @@ function journeys(net, get, res, work, tracks, c) {
       left.set(w, w.n)
       open += w.n
     }
-  const origins = new Map()
-  for (let { a, b } of tracks) {
-    for (let home of res)
-      if (dist(home, a) < 4.6 || dist(home, b) < 4.6) {
-        if (!origins.has(home)) origins.set(home, [])
-        origins.get(home).push({ a, b })
-      }
-  }
+  const rail = assignRail(tracks, get, c.freq, c.fare)
   for (let a of res) {
     if (!open) break
     let need = Math.round(a.n * 0.52)
@@ -279,22 +271,7 @@ function journeys(net, get, res, work, tracks, c) {
         need -= count
         trips += count
         open -= count
-        const via = origins
-          .get(a)
-          ?.find(
-            ({ a: p, b: q }) =>
-              (dist(a, p) < 4.6 && dist(w, q) < 4.6) || (dist(a, q) < 4.6 && dist(w, p) < 4.6)
-          )
-        const train = via
-          ? Math.min(
-              railCapacity - riders,
-              Math.round(count * limit(0.56 + 0.065 * c.freq - (c.fare - 150) / 500, 0.06, 0.96))
-            )
-          : 0
-        if (via) {
-          riders += train
-          for (let st of [via.a, via.b]) get(st).riders = (get(st).riders || 0) + train
-        }
+        const train = rail.ride(a, w, count)
         const bus = Math.round((count - train) * 0.68 * Math.min(get(a).bus, get(w).bus))
         byBus += bus
         const traffic = count - train - bus
@@ -315,7 +292,7 @@ function journeys(net, get, res, work, tracks, c) {
           }
     }
   }
-  return { trips, routes, riders, byBus, commute: Math.round(km / Math.max(1, trips)) }
+  return { trips, routes, ...rail.totals, byBus, commute: Math.round(km / Math.max(1, trips)) }
 }
 // Monthly tourism, energy load and regional business cycle are shared by forecasts and gameplay.
 export function economy(m) {
@@ -391,7 +368,14 @@ export function assess(c) {
   for (let a of tiles) get(a).bus = buses.length < 2 ? 0 : coverage(a, region(a).bus, serviceRadii.bus)
   const tracks = lines(c, info),
     stations = [...new Set(tracks.flatMap((t) => [t.a, t.b]))]
-  const { trips, routes, riders, byBus, commute } = journeys(net, get, R, [...C, ...I], tracks, c)
+  const { trips, routes, riders, changing, denied, byBus, commute } = journeys(
+    net,
+    get,
+    R,
+    [...C, ...I],
+    tracks,
+    c
+  )
   const tourists = Math.round(
     total(
       stations,
@@ -509,6 +493,8 @@ export function assess(c) {
     tracks,
     materials,
     riders,
+    changing,
+    denied,
     byBus,
     tourists,
     fareIncome,

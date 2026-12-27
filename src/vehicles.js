@@ -1,3 +1,4 @@
+import { network } from './transit.js'
 import { gondolaInterior, wheelLabel } from './wheel.js'
 import { tr, lang } from './i18n.js'
 import * as T from 'three'
@@ -30,6 +31,50 @@ export function connections(s, p) {
 export function railTrip(s, p, index = 0) {
   const link = connections(s, p)[index]
   if (!link) return null
+  return leg(s, link)
+}
+export function tripChoices(s, p, from, offset = 0, count = 6) {
+  const graph = network(s.tracks)
+  const boarding = from == null
+  const ids = boarding
+    ? graph.nodes.map((_, i) => i).sort((a, b) => dist(p, graph.nodes[a]) - dist(p, graph.nodes[b]) || a - b)
+    : graph.destinations(from)
+  const entries = ids.slice(offset, offset + count).map((i) => {
+    const node = graph.nodes[i],
+      name = station(node)
+    if (boarding) return { i, name, details: Math.round(dist(p, node)) + ' m' }
+    const { changes, segments, length } = graph.route(from, i)
+    const details =
+      length * L +
+      ' m  ·  ' +
+      tr('駅数 ') +
+      segments.length +
+      '  ·  ' +
+      (changes ? tr('乗換 ') + changes : tr('直通'))
+    return { i, name, details }
+  })
+  return { entries, total: ids.length, origin: graph.nodes[from] && station(graph.nodes[from]) }
+}
+export function itinerary(s, from, to) {
+  const graph = network(s.tracks)
+  const route = graph.route(from, to)
+  if (!route) return null
+  const legs = route.segments.map((i, k) => {
+    const { a, b } = s.tracks[i]
+    const forward = graph.ends[i][0] === route.stops[k]
+    return leg(s, { a: forward ? a : b, b: forward ? b : a, i })
+  })
+  return stage(legs, 0)
+}
+function stage(legs, step) {
+  const run = legs[step],
+    next = legs[step + 1]
+  return { ...run, legs, step, through: next && next.dx === run.dx, change: next && next.dx !== run.dx }
+}
+export function transfer(v) {
+  return v?.arrived && v.change ? stage(v.legs, v.step + 1) : null
+}
+function leg(s, link) {
   const { a, b, i } = link,
     tr = s.tracks[i],
     D = tr.len * L,
@@ -59,6 +104,9 @@ export function railTrip(s, p, index = 0) {
 export function railStep(v, dt) {
   if (v.arrived) {
     v.door = limit(v.door + dt * 1.55)
+    v.dwell = (v.dwell || 0) + dt
+    if (v.through && !v.exit && v.dwell >= 2.2)
+      Object.assign(v, stage(v.legs, v.step + 1), { clock: -1.8, dwell: 0 })
     return
   }
   v.clock += dt
@@ -170,8 +218,19 @@ export function caption(v, xr = false) {
           ? tr('右トリガー 加速　左トリガー 制動・後退　左スティック 操舵　A 降車')
           : tr('W 加速　S 制動・後退　A / D 操舵　Space ブレーキ　F 降車'))
     )
+  if (v.arrived && v.change)
+    return (
+      station(v.b) +
+      tr(' に到着　') +
+      (xr ? tr('X → 視察 → 乗り換え') : tr('K で乗り換え')) +
+      '　→ ' +
+      station(v.legs.at(-1).b)
+    )
+  if (v.arrived && v.through) return station(v.b) + tr(' に停車中　次は ') + station(v.legs[v.step + 1].b)
+  const dest = v.legs?.length > 1 ? v.step + 1 + ' / ' + v.legs.length + '　' : ''
   return (
-    (v.arrived
+    dest +
+    ((v.arrived
       ? station(v.b) + tr(' に到着　') + (xr ? 'A' : 'F') + tr(' で降車')
       : v.clock < 0
         ? station(v.a) + tr(' 発　') + station(v.b) + tr(' 行き　まもなく発車')
@@ -181,7 +240,8 @@ export function caption(v, xr = false) {
           Math.ceil(v.remaining) +
           ' m　' +
           Math.round(v.speed * 3.6) +
-          ' km/h') + (v.exit && !v.arrived ? tr('　降車予約済み') : '')
+          ' km/h') +
+      (v.exit && !v.arrived ? tr('　降車予約済み') : ''))
   )
 }
 function display(parent, w, h, x, y, z, yaw, pitch = 0) {
@@ -380,7 +440,20 @@ function coach(parent) {
       g.fillRect(0, 0, 768, 136)
       g.fillStyle = '#42e4bf'
       g.font = 'bold 32px JP'
-      g.fillText(v.arrived ? tr('到 着') : v.exit ? tr('降車予約') : tr('次 は'), 21, 74, 125)
+      g.fillText(
+        v.arrived
+          ? v.change
+            ? tr('乗り換え')
+            : v.through
+              ? tr('停車中')
+              : tr('到 着')
+          : v.exit
+            ? tr('降車予約')
+            : tr('次 は'),
+        21,
+        74,
+        125
+      )
       g.font = 'bold 52px JP'
       g.fillStyle = '#f7fafb'
       g.fillText(station(v.b), 160, 79, 386)
@@ -649,7 +722,15 @@ export function interiors(scene, renderer, world) {
     if (ms - last > (lite ? 120 : 68) || last < 0) {
       last = ms
       if (train.visible) {
-        let label = lang + station(v.b) + Math.ceil(v.remaining) + v.arrived + v.exit
+        let label =
+          lang +
+          station(v.b) +
+          Math.ceil(v.remaining) +
+          v.arrived +
+          v.exit +
+          v.change +
+          v.through +
+          Math.round(v.door * 25)
         if (label !== lastLabel) {
           lastLabel = label
           show(v)

@@ -20,6 +20,12 @@ Plan a waterfront district from above, then take the train through it. Cityscale
 
 A **viewpoint** remembers what the neighborhood was like. Save one near a busy road, add a park or a station, then return to the same spot to compare congestion, jobs, land value and livability.
 
+## Run the morning service
+
+Open **Manage → Rail loads** in VR or the **Rail** tab in the budget on desktop. The colored strips show where commuters run out of seats. Try six departures an hour in the starting city, then check the operating balance and the change in road traffic.
+
+Press **R → Plan a journey** or use the train menu in **Explore**. Pick **West Industrial** and **Harbor Park** to stay on board through **Shiomi Central**. Add a station where two tracks cross to open an interchange. The train waits there until you select **Transfer** or press **K** on desktop.
+
 ## Read the mail at City Hall
 
 | A letter from Haru | Two sites for a new park |
@@ -85,4 +91,4 @@ On the main branch, open the city menu and choose **Export** to keep a portable 
 - [Rendering](src/graphics.js) and [city models](src/models.js) use district batches, simpler distant buildings, instanced traffic and cached shadows. [Vehicle models](docs/vehicles.jpg) share a texture atlas.
 - [Testing and asset credits](docs/development.md) include browser checks, a dense-city stress test, translation notes and third-party notices.
 
-The simulation groups residents by lot. Trains run between adjacent stations on straight lines. Buses are visible and carry commuters in the simulation. You can drive a car, take a train and unlock the Ferris wheel. The enterable building is City Hall. WebXR controls have been exercised with an emulator. Performance on a physical Quest 3S remains unverified.
+The simulation groups residents by lot. Trains connect stations along straight roads. Commuters can change lines and use a seat on every segment they ride. Buses are visible and carry commuters in the simulation. You can drive a car, take a train and unlock the Ferris wheel. The enterable building is City Hall. WebXR controls have been exercised with an emulator. Performance on a physical Quest 3S remains unverified.

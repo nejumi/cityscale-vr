@@ -1,9 +1,10 @@
+import { busyFirst, sectionTint } from './transit.js'
 import { project, offers, codeFor } from './letters.js'
 import { stationery, address, fee, impact, ratio, progressLine, advice, emptyMail } from './mailbox.js'
 import { stampIds, stampCount, stamped, stampHints, stampTitles, stampStatus, rideThreshold } from './tour.js'
 import { stampArt } from './stamp-art.js'
 import { tr, lang, cash, otherLanguage, yen } from './i18n.js'
-import { connections, station } from './vehicles.js'
+import { tripChoices, connections, station } from './vehicles.js'
 import * as T from 'three'
 import { types, tools, now, limit, land, L, key, forecast, district } from './sim.js'
 const V = T.Vector3,
@@ -33,6 +34,8 @@ export function xrControls(app) {
     base,
     projection,
     prior,
+    departure = null,
+    offsetStop = 0,
     offsetLine = 0,
     seatOrigin = null
   const can = document.createElement('canvas')
@@ -412,7 +415,51 @@ export function xrControls(app) {
       )
       btn(876, 588, 362, 96, tr('1年後の政策試算'), propose)
       btn(34, 697, 411, 69, tr('街の記録'), openSlots)
+      btn(461, 697, 397, 69, tr('鉄道の混雑'), () => {
+        page = 11
+        refresh()
+      })
       btn(876, 697, 362, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 11) {
+      const ranked = busyFirst(s.tracks)
+      text(
+        37,
+        294,
+        tr('朝の混雑　乗客 / 定員') +
+          '     ' +
+          tr('乗り換える通勤客') +
+          ' ' +
+          s.changing +
+          '    ' +
+          tr('満員でほかの交通へ') +
+          ' ' +
+          s.denied,
+        36,
+        '#ffdc99'
+      )
+      if (!ranked.length) text(40, 400, tr('同じ直線道路に高架駅を2つ以上設置してください。'), 36)
+      ranked.slice(0, 5).forEach((t, i) => {
+        text(45, 353 + 51 * i, station(t.a) + ' ↔ ' + station(t.b), 34, '#ecf4fa', 730)
+        text(795, 353 + 51 * i, t.load + ' / ' + t.capacity, 35, sectionTint(t), 220)
+        text(1047, 353 + 51 * i, Math.round((100 * t.load) / t.capacity) + '%', 34, sectionTint(t))
+      })
+      text(
+        40,
+        611,
+        tr('毎時の本数') + '   ' + c.freq + '    ' + tr('営業収支') + ' ' + money(s.fareIncome - s.railCost),
+        32,
+        '#abe7ef'
+      )
+      btn(38, 640, 171, 91, '−', () => app.policy('dnN'))
+      btn(223, 640, 171, 91, '＋', () => app.policy('upN'))
+      btn(413, 640, 416, 91, tr('混雑区間を地図に表示'), () => {
+        app.action('layer7')
+        show = false
+      })
+      btn(849, 640, 388, 91, tr('市政・鉄道'), () => {
+        page = 1
+        refresh()
+      })
     } else if (page === 9) {
       text(38, 292, tr('街の記録') + '    ' + tr('このブラウザーに自動保存'), 36, '#8ff2e4')
       slots.forEach((entry, i) => {
@@ -559,6 +606,50 @@ export function xrControls(app) {
         page = 2
         refresh()
       })
+    } else if (page === 12) {
+      const { entries, total, origin } = tripChoices(s, app.origin(), departure, offsetStop, 4)
+      text(
+        38,
+        281,
+        origin
+          ? tr('出発　') + origin + '   →   ' + tr('到着駅を選ぶ')
+          : tr('出発駅を選ぶ') + '   ·   ' + tr('現在地に近い順に並んでいます。'),
+        36,
+        '#93f2db',
+        934
+      )
+      text(
+        1030,
+        281,
+        total ? offsetStop + 1 + '–' + (offsetStop + entries.length) + ' / ' + total : '',
+        30,
+        '#9cd6e1',
+        200
+      )
+      entries.forEach(({ i, name, details }, index) =>
+        btn(35, 300 + 84 * index, 1203, 76, name + '      ' + details, () => {
+          if (departure != null) return app.travel(departure, i)
+          departure = i
+          offsetStop = 0
+          refresh()
+        })
+      )
+      if (offsetStop > 0)
+        btn(35, 645, 306, 88, tr('前の候補'), () => {
+          offsetStop -= 4
+          refresh()
+        })
+      if (total > offsetStop + 4)
+        btn(351, 645, 310, 88, tr('次の候補'), () => {
+          offsetStop += 4
+          refresh()
+        })
+      btn(674, 645, 565, 88, origin ? tr('出発駅を選び直す') : tr('ひと駅だけ乗る'), () => {
+        if (departure == null) page = 5
+        departure = null
+        offsetStop = 0
+        refresh()
+      })
     } else if (page === 5) {
       const lines = connections(s, app.origin())
       if (!lines.length) text(45, 336, tr('同じ直線道路に高架駅を2つ以上設置してください。'), 34)
@@ -574,15 +665,30 @@ export function xrControls(app) {
             () => app.train(offsetLine + i)
           )
         )
-      btn(35, 628, 387, 89, tr('前の候補'), () => {
+      btn(35, 628, 232, 89, tr('前の候補'), () => {
         offsetLine = Math.max(0, offsetLine - 4)
         refresh()
       })
-      btn(435, 628, 387, 89, tr('次の候補'), () => {
+      btn(280, 628, 232, 89, tr('次の候補'), () => {
         if (offsetLine + 4 < lines.length) offsetLine += 4
         refresh()
       })
-      btn(835, 628, 402, 89, tr('視察へ戻る'), () => {
+      if (lines.length)
+        btn(
+          524,
+          628,
+          418,
+          89,
+          tr('出発駅・到着駅を選ぶ'),
+          () => {
+            departure = null
+            offsetStop = 0
+            page = 12
+            refresh()
+          },
+          true
+        )
+      btn(953, 628, 284, 89, tr('視察へ戻る'), () => {
         page = 2
         refresh()
       })
@@ -661,11 +767,14 @@ export function xrControls(app) {
           refresh()
         })
       btn(850, 492, 389, 94, tr('VR 終了'), () => renderer.xr.getSession()?.end())
-      btn(35, 602, 389, 94, tr('電車に乗る'), () => {
-        offsetLine = 0
-        page = 5
-        refresh()
-      })
+      const riding = app.vehicle()
+      if (riding?.arrived && riding.change) btn(35, 602, 389, 94, tr('乗り換え'), app.changeTrain, true)
+      else
+        btn(35, 602, 389, 94, tr('電車に乗る'), () => {
+          offsetLine = 0
+          page = 5
+          refresh()
+        })
       btn(443, 602, 389, 94, tr('車を運転'), app.drive)
       btn(
         850,

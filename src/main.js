@@ -1,3 +1,4 @@
+import { busyFirst, occupancy, sectionTint } from './transit.js'
 import { encodeCity, decodeCity, maxSaveBytes, replaceSave } from './save.js'
 import { project, accept, meet } from './letters.js'
 import { mailbox, stationery, address, impact, ratio } from './mailbox.js'
@@ -21,6 +22,9 @@ import { tr, lang, cash, yen, otherLanguage } from './i18n.js'
 import {
   interiors,
   connections,
+  tripChoices,
+  itinerary,
+  transfer,
   railTrip,
   railStep,
   carStep,
@@ -106,7 +110,8 @@ const layerLabels = () => [
   tr('地価'),
   tr('公害'),
   tr('鉄道圏'),
-  tr('接続')
+  tr('接続'),
+  tr('鉄道の混雑')
 ]
 // Keep existing slots readable across the move to Cityscale VR.
 let layerNames = layerLabels()
@@ -427,7 +432,19 @@ function layers() {
       )
     }
   }
-  if (layer !== 0)
+  if (layer === 7) {
+    for (const t of s.tracks) {
+      const length = t.len * L
+      b.floor(
+        ((t.a.x + t.b.x) * L) / 2,
+        t.dx ? 12.1 : 19.1,
+        ((t.a.z + t.b.z) * L) / 2,
+        t.dx ? length - 2 : 8,
+        t.dx ? 8 : length - 2,
+        Number.parseInt(sectionTint(t).slice(1), 16)
+      )
+    }
+  } else if (layer !== 0)
     for (let [k, a] of Object.entries(c.map)) {
       let m = s.info[k],
         color
@@ -444,6 +461,7 @@ function layers() {
       let h = Math.max(0.24, ...(blocks.get(k) || []).map((b) => b.h + 0.4))
       b.floor(a.x * L, h, a.z * L, 22, 22, color.getHex())
     }
+  if (!b.pos.length) return
   let g = b.geo(),
     A = g.attributes.tint,
     cols = []
@@ -720,6 +738,13 @@ function originate() {
 function train(i = 0) {
   board(railTrip(s, originate(), i))
 }
+function travel(from, to) {
+  board(itinerary(s, from, to))
+}
+function changeTrain() {
+  const next = transfer(vehicle)
+  if (next) board(next)
+}
 function drive() {
   board(findCar(c, s, walk ? originate() : { x: hall.x * L, z: hall.z * L + 16 }))
 }
@@ -770,7 +795,13 @@ function steer(dt, input) {
   } else if (v.kind === 'wheel') {
     wheelStep(v, dt)
   } else {
+    const arrived = v.arrived
     railStep(v, dt)
+    if (arrived !== v.arrived) {
+      ride = v.index
+      ui()
+      vr?.refresh()
+    }
     if (v.exit && v.arrived && v.door > 0.99) disembark()
   }
   if (!vehicle) return
@@ -1067,7 +1098,8 @@ function ui() {
       tr('青 安い　黄 高い'),
       tr('緑 良好　赤 公害'),
       tr('青 圏外　黄 駅に近い'),
-      tr('緑 接続　赤 未接続')
+      tr('緑 接続　赤 未接続'),
+      tr('緑 空席　黄 65%以上　赤 満員')
     ][layer] +
     ('</div>' + '<button data-do="layer0">' + tr('表示を戻す') + '</button>')
   $('#tools').innerHTML = tools
@@ -1100,7 +1132,9 @@ function ui() {
       : vehicle
         ? [
             ['off', 'Footprints', tr('降りる')],
-            ['ride', 'TrainFront', tr('行先')],
+            vehicle.arrived && vehicle.change
+              ? ['transfer', 'TrainFront', tr('乗り換え')]
+              : ['ride', 'TrainFront', tr('行先')],
             ['drive', 'Car', tr('運転')],
             ['forward', 'Eye', tr('視線を戻す')],
             ['leave', 'Map', tr('上空へ')]
@@ -1147,6 +1181,43 @@ function stepper(k, label, val) {
     '</b>　<button data-do="up' +
     k +
     '">＋</button></span></div>'
+  )
+}
+let departure = null,
+  offsetStop = 0
+const stopPageSize = 6
+function lineReport() {
+  if (!s.tracks.length) return ''
+  const list = busyFirst(s.tracks)
+  return (
+    '<h3>' +
+    tr('朝の混雑　乗客 / 定員') +
+    '</h3>' +
+    row(tr('乗り換える通勤客'), s.changing + tr('人')) +
+    row(tr('満員でほかの交通へ'), s.denied + tr('人')) +
+    '<p>' +
+    tr('区間ごとの定員は毎時の本数 × 34人。満員の区間があると一部の人はバスや車を使います。') +
+    '</p>' +
+    list
+      .slice(0, 5)
+      .map(
+        (t) =>
+          '<div class="sectionFlow"><span>' +
+          station(t.a) +
+          ' ↔ ' +
+          station(t.b) +
+          '</span><b style="color:' +
+          sectionTint(t) +
+          '">' +
+          t.load +
+          ' / ' +
+          t.capacity +
+          '</b></div>' +
+          meter(occupancy(t), sectionTint(t))
+      )
+      .join('') +
+    (list.length > 5 ? '<p>' + tr('混雑する上位5区間を表示しています。') + '</p>' : '') +
+    pill('layer7', icon('TrainTrack') + tr('混雑区間を地図に表示'))
   )
 }
 function panel(k, steady = false) {
@@ -1223,6 +1294,28 @@ function panel(k, steady = false) {
     title = tr('スタンプ旅')
     ic = 'Stamp'
     html = album(c, trail)
+  } else if (k === 'trip') {
+    ic = 'TrainFront'
+    const { entries, total, origin } = tripChoices(s, originate(), departure, offsetStop, stopPageSize)
+    title = origin ? tr('到着駅を選ぶ') : tr('出発駅を選ぶ')
+    html = origin
+      ? '<div class="banner">' +
+        tr('出発　') +
+        origin +
+        '</div><p>' +
+        tr('到着駅を選ぶと乗車します。直通はそのまま、乗り換え駅ではボタンを押して次の電車へ。') +
+        '</p>'
+      : '<p>' + tr('現在地に近い順に並んでいます。') + '</p>'
+    html += entries
+      .map(({ i, name, details }) => pill('stop-' + i, name + '<small>' + details + '</small>'))
+      .join('')
+    if (total > stopPageSize)
+      html += row(
+        1 + offsetStop + '–' + (offsetStop + entries.length) + ' / ' + total,
+        (offsetStop ? '<button data-do="prevStop">←</button>' : '') +
+          (offsetStop + entries.length < total ? '<button data-do="nextStop">→</button>' : '')
+      )
+    html += pill(origin ? 'planTrip' : 'ride', origin ? tr('出発駅を選び直す') : tr('ひと駅だけ乗る'))
   } else if (k === 'lines') {
     title = tr('汐風線　乗車案内')
     ic = 'TrainFront'
@@ -1233,8 +1326,14 @@ function panel(k, steady = false) {
         '近くの駅から順に表示しています。行き先を選ぶと車内に移動し、自動で発車します。走行中に「降りる」を押すと到着時に降ります。'
       ) +
       '</p>' +
-      (!list.length ? '<p>' + tr('直線道路上に駅を2つ以上配置してください。') + '</p>' : '') +
+      (!list.length
+        ? '<p>' + tr('直線道路上に駅を2つ以上配置してください。') + '</p>'
+        : pill('planTrip', icon('TrainTrack') + tr('出発駅・到着駅を選ぶ')) +
+          '<h3>' +
+          tr('ひと駅だけ乗る') +
+          '</h3>') +
       list
+        .slice(0, 8)
         .map(({ a, b, d }, i) =>
           pill(
             'board' + i,
@@ -1377,9 +1476,10 @@ function panel(k, steady = false) {
         stepper('F', tr('片道運賃'), yen(c.fare)) +
         stepper('N', tr('毎時の本数'), c.freq + tr('本')) +
         row(tr('道路の最大混雑度'), pct(s.traffic)) +
+        lineReport() +
         ('<p>' +
           tr(
-            '駅を同じ直線道路に2つ以上設置すると、隣り合う駅の間に高架線が開通。住宅と職場が両駅の近くにあると通勤客が移ります。東端の海辺に駅を置くと観光客が来ます。'
+            '同じ直線道路の駅どうしがつながります。鉄道が交わる区画に駅を置くと通勤客が乗り換えられます。海辺の駅には観光客も訪れます。'
           ) +
           '</p>') +
         pill('stations', tr('駅の徒歩圏を表示')) +
@@ -1443,7 +1543,10 @@ function panel(k, steady = false) {
         html +=
           row(tr('通勤車両'), num(m.flow) + tr(' 台')) +
           row(tr('混雑度'), pct(m.cong)) +
-          (a.station ? row(tr('乗降する通勤客'), (m.riders || 0) + tr('人')) : '')
+          (a.station
+            ? row(tr('乗降する通勤客'), (m.riders || 0) + tr('人')) +
+              row(tr('乗り換える通勤客'), (m.transfers || 0) + tr('人'))
+            : '')
       html += row(tr('地価'), cash(m.value)) + row(tr('住み心地'), pct(m.score))
       for (let [l, n] of [
         [tr('緑地'), 'green'],
@@ -1725,6 +1828,18 @@ function action(k) {
   if (['help', 'save', 'city', 'budget', 'rail', 'layers'].includes(k)) return panel(tab === k ? '' : k)
   if (['hall', 'bay', 'shops', 'office', 'lobby', 'seat'].includes(k)) return enter(k)
   if (k === 'site') return enter(at(c, sel.x, sel.z)?.t === 'hall' ? 'hall' : sel)
+  if (k === 'transfer') return changeTrain()
+  if (k === 'nextStop' || k === 'prevStop') {
+    offsetStop += stopPageSize * (k === 'prevStop' ? -1 : 1)
+    return panel('trip')
+  }
+  if (k === 'planTrip' || k.startsWith('stop-')) {
+    offsetStop = 0
+    if (k === 'planTrip') departure = null
+    else if (departure == null) departure = +k.slice(5)
+    else return travel(departure, +k.slice(5))
+    return panel('trip')
+  }
   if (k === 'ride') return panel('lines')
   if (k.startsWith('board')) return train(+k.slice(5))
   if (k === 'off') return disembark()
@@ -2032,6 +2147,7 @@ function controls() {
     if (k === 'Home') view = { ...fly }
     if (k === 'KeyZ' && !walk) rollback()
     if (k === 'Space' && !vehicle) pause()
+    if (k === 'KeyK' && vehicle) changeTrain()
     if (k === 'KeyF' && vehicle) disembark()
     if (k === 'KeyC' && !vehicle) drive()
     if (k === 'KeyR' && !vehicle) action('ride')
@@ -2114,6 +2230,8 @@ async function start() {
     drivingPose,
     drive,
     train,
+    travel,
+    changeTrain,
     disembark,
     steer,
     origin: originate,

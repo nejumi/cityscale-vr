@@ -1225,3 +1225,19 @@ aside .paper {
   white-space: normal;
   width: max-content;
 }
+.sectionFlow {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  margin: 13px 0 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sectionFlow b {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sectionFlow + .meter {
+  margin-bottom: 11px;
+}
