@@ -1,3 +1,5 @@
+import { boxFor } from './visibility.js'
+import { basin, fountainKits } from './fountain.js'
 import { residences, doorsteps } from './residential.js'
 import { freightCar, cargoRun, assignCargo } from './cargo-rail.js'
 import { hall } from './city-hall.js'
@@ -120,11 +122,8 @@ function lot(b, a, obs, profile, curb) {
     bench(b, -3.6, -2.2)
     bench(b, 3.6, -2.2)
     if (t === 'park') {
-      b.beam([0, 0.08, 0], [0, 0.55, 0], 2.8, grey, 16)
-      b.beam([0, 0.55, 0], [0, 0.57, 0], 2.5, 0x45b6ce, 16)
-      b.beam([0, 0.57, 0], [0, 1.8, 0], 0.3, grey)
-      b.beam([0, 1.8, 0], [0, 2.03, 0], 1.2, cream, 12)
-      obs(0, 0, 5, 5, 2)
+      basin(b)
+      obs(0, 0, 5.62, 5.62, 2)
     } else shelter(b, a, curb, obs)
   } else if (t === 'water') {
     for (let i of [-1, 1])
@@ -218,11 +217,14 @@ function railway(mat, c, s) {
   const ranges = []
   // Store both sets of indices in one buffer and select a set per segment.
   // The line stays continuous when its neighboring stations switch detail levels.
-  let start = 0
+  let start = 0,
+    vertexStart = 0
   function section(cheap, rx = 12, rz = 12) {
     const mid = b.index.length
     cheap()
-    ranges.push({ start, mid, end: b.index.length, x: b.x, z: b.z, rx, rz, active: -1 })
+    const bounds = boxFor(b, vertexStart, 4)
+    vertexStart = b.pos.length
+    ranges.push({ start, mid, end: b.index.length, x: b.x, z: b.z, rx, rz, active: -1, bounds })
     start = b.index.length
   }
   const { buffers } = corridors(s.tracks, L)
@@ -380,14 +382,14 @@ function railway(mat, c, s) {
   const saved = index.array.slice()
   index.setUsage(T.DynamicDrawUsage)
   if (!saved.length) mesh.visible = false
-  mesh.userData.sync = (x, z, radius, limit, walking, light) => {
+  mesh.userData.sync = (x, z, radius, limit, walking, light, visible) => {
     extras?.userData.sync(x, z, walking, light)
     let dirty = false
     for (const part of ranges) {
       const dx = Math.max(0, Math.abs(x - part.x) - part.rx)
       const dz = Math.max(0, Math.abs(z - part.z) - part.rz)
       const d = dx * dx + dz * dz
-      const level = d > limit * limit ? 0 : d > radius * radius ? 1 : 2
+      const level = d > limit * limit || (visible && !visible(part.bounds)) ? 0 : d > radius * radius ? 1 : 2
       if (level !== part.active) {
         dirty = true
         part.active = level
@@ -448,7 +450,7 @@ function makeDistant(mat) {
     }
   }
 }
-let neighborhood, currentCity
+let neighborhood, currentCity, fountains
 export function cityModel(c, s, mat, old) {
   if (old) {
     old.removeFromParent()
@@ -459,7 +461,10 @@ export function cityModel(c, s, mat, old) {
   neighborhood = old?.userData.homes || doorsteps(mat)
   root.userData.homes = neighborhood
   neighborhood.reset()
-  root.add(neighborhood.root)
+  fountains = old?.userData.fountains || fountainKits(mat)
+  root.userData.fountains = fountains
+  fountains.reset()
+  root.add(neighborhood.root, fountains.group)
   let dirty = false
   for (let minX = xmin; minX <= xmax; minX += side)
     for (let minZ = zmin; minZ <= zmax; minZ += side) {
@@ -511,7 +516,16 @@ export function cityModel(c, s, mat, old) {
   root.add(currentRail)
   return { mesh: root, blocks }
 }
-export function fidelity(x, z, walking, lightweight = false, bake = false, zoom = 300, eco = false) {
+export function fidelity(
+  x,
+  z,
+  walking,
+  lightweight = false,
+  bake = false,
+  zoom = 300,
+  eco = false,
+  visible = null
+) {
   const near = eco
     ? walking
       ? 61
@@ -526,16 +540,18 @@ export function fidelity(x, z, walking, lightweight = false, bake = false, zoom 
           ? 200
           : 370
   const edge = bake ? 490 : eco && walking ? 335 : walking ? (lightweight ? 490 : 720) : Infinity
+  fountains.sync(currentCity, x, z, !bake && walking ? (eco ? 17 : lightweight ? 21 : 31) : 0)
   neighborhood.sync(currentCity, x, z, !bake && walking ? (eco ? 11 : lightweight ? 16 : 23) : 0)
-  currentRail.userData.sync(x, z, near + 20, edge, walking, lightweight || eco)
+  currentRail.userData.sync(x, z, near + 20, edge, walking, lightweight || eco, bake ? null : visible)
   let changed = false
   for (let ch of chunks.values()) {
     let d = Math.hypot(
       Math.max(0, Math.abs(ch.x - x) - side * L * 0.5),
       Math.max(0, Math.abs(ch.z - z) - side * L * 0.5)
     )
-    ch.hi.visible = d < near
-    let active = d >= near && d < edge
+    const inside = d < edge && (bake || !visible || visible(ch.bounds))
+    ch.hi.visible = inside && d < near
+    let active = inside && d >= near
     ch.low.visible = bake && active
     if (!bake && active !== ch.active) {
       ch.active = active
@@ -607,6 +623,7 @@ function makeChunk(minX, minZ, c, mat, s) {
           }
       }
   return {
+    bounds: boxFor(b).union(boxFor(far)),
     hi: b.cityMesh(mat),
     low: far.cityMesh(mat),
     blocks,

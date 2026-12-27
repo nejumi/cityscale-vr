@@ -157,6 +157,7 @@ export async function graphics(renderer) {
    n=mat3(instanceMatrix)*n;
    p=(instanceMatrix*vec4(position,1.)).xyz;
    #endif
+   if(tint.a==72.&&p.y>.382)p.y=.542;
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  }`
   const skyFn = `
@@ -437,6 +438,47 @@ export async function graphics(renderer) {
     color*=.63+.37*smoothstep(.36,.41,r);
     color+=shine*(lens*(.097+.85*on)+vec3(.18)*on*(1.-smoothstep(.02,.27,r)));
     color+=lens*on*(1.-smoothstep(.3,.524,r))*.26;
+  }
+  if(k==69.){
+    vec2 local=p.xz-24.*floor(p.xz/24.+.5);
+    float r=length(local);
+    vec2 micro=texture2D(street,local*.37+vec2(.043,-.056)*time).rg-.341;
+    float splash=1.-smoothstep(.0,.43,abs(r-(p.y>1.?.87:1.537)));
+    float rip=.5+.5*sin(r*25.-time*6.+micro.y*7.);
+    float fres=pow(clamp(1.+d.y,0.,1.),3.);
+    color=color*vec3(.67,.78,.81)+vec3(.119,.29,.25)*(.31+.86*micro.x)+vec3(.74,.88,.91)*(.46*fres+.21*rip*splash);
+    color*=.83+.17*smoothstep(.0,.31,2.43-r);
+  }
+  if(k==71.){
+    vec2 st=vec2(v.x*13.,v.y*2.36);
+    float id=floor(st.x);
+    vec2 t=vec2(fract(st.x)-.5,st.y-1.02-.74*fract(.428*id+p.x*.42));
+    float r=length(t);
+    float petal=sin(atan(t.x,t.y)*6.+id);
+    if(r>.283+.1*petal){
+      if(t.y>0.||abs(t.x)>.024)discard;
+      color=vec3(.268,.412,.177);
+    }else color=r<.112?vec3(.96,.75,.19):base*(.85+.22*petal+.28*t.y);
+  }
+  if(k==72.){
+    vec2 q=v/vec2(.512,.82)-.5;
+    float r=length(q);
+    if(p.y<.38){
+      if(r>.32)discard;
+      color=vec3(.254,.249,.178)*(.87+.69*r);
+    } else {
+      vec2 local=p.xz-24.*floor(p.xz/24.+.5);
+      if(dot(local,local)>5.81||q.y>.26||abs(r-.42-.033*sin(9.*q.y+time*4.))>.018)discard;
+      color=vec3(.674,.865,.891);
+    }
+  }
+  if(k==70.){
+    float sheet=abs(v.x-.5);
+    float pour=sin(62.*v.y-11.9*time+7.*sheet);
+    float strand=fract(3.*v.x+pour*.13);
+    if(sheet>.43+.062*pour||strand<.154)discard;
+    color=mix(vec3(.34,.71,.865),vec3(.938,.998,1.),.39+.19*pour+.31*strand);
+    color*=mix(vec3(1.),vec3(.97,.769,.65),sunset);
   }
   if(k==4.&&abs(dot(d,n))<mix(.42,.22,smoothstep(3.,12.,dist)))discard;
   if(k>=10.&&k<30.)color*=.82+.18*smoothstep(0.,12.,p.y);

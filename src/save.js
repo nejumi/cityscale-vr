@@ -60,6 +60,10 @@ function mapData(map) {
       check(t === 'road' && typeof b.station === 'boolean')
       lot.station = b.station
     }
+    if (b.ducks !== undefined) {
+      check(t === 'park')
+      lot.ducks = int(b.ducks, 1, 7)
+    }
     if (t === 'hall') halls++
     lots[k] = lot
   }

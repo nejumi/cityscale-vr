@@ -1,3 +1,4 @@
+import { family, pondPrompt, clue, birdCount, invite } from './ducklings.js'
 import { awardPort } from './assignments.js'
 import { journal, startCourse, chapterTitle } from './courses.js'
 import { missionName, courseHTML, shelfHTML } from './journal-ui.js'
@@ -64,6 +65,7 @@ import {
 } from './vehicles.js'
 import * as T from 'three'
 import { graphics, Batch } from './graphics.js'
+import { cityVisibility } from './visibility.js'
 import { surroundings, cityModel, life, fidelity } from './models.js'
 import {
   limit,
@@ -308,6 +310,26 @@ function readouts() {
 }
 // These objects live outside the solar bake. A high-detail model and a
 // single cursor are only needed for visitors in the lobby.
+let birds
+function nearbyPark() {
+  if (!walk || vehicle) return
+  const a = at(c, Math.round(foot.x / L), Math.round(foot.z / L))
+  return a?.t === 'park' ? a : undefined
+}
+function pondNote(a, msg) {
+  const detail = birdCount(a) + '/3　' + (a.ducks === 7 ? tr('噴水で親子が泳いでいるよ') : invite(xr))
+  if (xr) vr.stamp('park', msg, detail, 2050)
+  else {
+    $('#collected').hidden = true
+    notify(msg + '　' + detail)
+  }
+}
+function hintBird() {
+  const a = nearbyPark()
+  if (!a) return
+  birds?.hint()
+  pondNote(a, clue(a))
+}
 let relief,
   modelKey = '',
   modelChanged = true,
@@ -348,7 +370,9 @@ function modelDetail(near) {
     modelChanged = false
   }
   if (relief) relief.mesh.visible = near && foot.z > hall.z * L - 1.35 && !vehicle
-  if (!near || !walk || vehicle) hideTarget()
+  if (modelTarget?.action === 'duck') {
+    if (modelTarget.park !== nearbyPark()) hideTarget()
+  } else if (!near || !walk || vehicle) hideTarget()
 }
 function hideTarget() {
   modelTarget = null
@@ -356,24 +380,26 @@ function hideTarget() {
 }
 function pickModel(rc) {
   hideTarget()
-  if (
-    !walk ||
-    vehicle ||
-    !signs?.mesh.visible ||
-    Math.abs(foot.x - hall.x * L) > 9.4 ||
-    Math.abs(foot.z - hall.z * L) > 8.9 ||
-    tab === 'plan'
-  )
-    return
-  const m =
-    (insideLobby(hall, foot) && relief?.hit(rc)) ||
-    hallTouch(rc, signs.mesh, hall, foot, c.course?.won !== undefined)
+  if (!walk || vehicle || tab === 'plan') return
+  const park = nearbyPark()
+  let m
+  if (park) m = birds?.hit(rc, park, foot)
+  else if (
+    signs?.mesh.visible &&
+    Math.abs(foot.x - hall.x * L) <= 9.4 &&
+    Math.abs(foot.z - hall.z * L) <= 8.9
+  ) {
+    m =
+      (insideLobby(hall, foot) && relief?.hit(rc)) ||
+      hallTouch(rc, signs.mesh, hall, foot, c.course?.won !== undefined)
+  }
   if (m) {
     if (!modelCursor) {
       modelCursor = makeCursor()
       world.add(modelCursor)
     }
     modelTarget = m
+    modelCursor.material.depthTest = m.action === 'duck'
     modelCursor.rotation.x = m.wall ? pi / 2 : 0
     modelCursor.scale.setScalar(m.scale || 1)
     modelCursor.material.color.set(m.action ? 0xffce67 : 0x43fff1)
@@ -386,6 +412,13 @@ function visitModel(m) {
   if (!m || !walk || vehicle) return
   if (m.action) {
     hideTarget()
+    if (m.action === 'duck') {
+      if (m.park !== nearbyPark() || !birds?.call(m.park, m.i)) return
+      save()
+      if (!mute) ringBell()
+      pondNote(m.park, m.park.ducks === 7 ? tr('みんなそろったよ！') : tr('見つけた！ 親ガモのところへ'))
+      return
+    }
     if (m.action === 'letters' && !mute) ringBell()
     if (xr) return vr.civicPage(m.action)
     return action(m.action)
@@ -400,6 +433,9 @@ function modelMouse(e) {
   ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, camera)
   return pickModel(ray)
 }
+const visibility = cityVisibility()
+let clipCity = true,
+  stillFrame = false
 let shadowX = Infinity,
   shadowZ = 0,
   eco = false,
@@ -431,7 +467,10 @@ function detail(eye, lite) {
   bayRange(closeBay)
   pier?.range(nearPier)
   cargoHandling(!!c.freight && nearPier, vehicle, xr, elapsed, s)
-  fidelity(x, z, walk, lite, false, view.dist, xr && eco)
+  const visible = clipCity
+    ? visibility(world, rig, camera, xr ? renderer.xr.getCamera().cameras : null)
+    : null
+  fidelity(x, z, walk, lite, false, view.dist, xr && eco, visible)
 }
 function rebuild() {
   let model = cityModel(c, s, mat, built)
@@ -1114,6 +1153,7 @@ function place() {
     if (vehicle.kind === 'crane') return craneCaption(vehicle, xr)
     return progress + caption(vehicle, xr)
   }
+  if (modelTarget?.action === 'duck') return invite(xr)
   if (modelTarget?.action)
     return (
       (modelTarget.action === 'diary'
@@ -1128,6 +1168,8 @@ function place() {
     )
   if (trail?.start && !modelTarget)
     return stampHints()[trail.id] + '　' + Math.ceil(Math.hypot(foot.x - trail.x, foot.z - trail.z)) + ' m'
+  const park = nearbyPark()
+  if (park) return pondPrompt(park, xr)
   if (desk)
     return Math.hypot(dx - 0.5, dz + 5) < 3.45
       ? tr('市長執務室　｜　机で市政を開く　') + (xr ? tr('A ボタン') : tr('E キー'))
@@ -2133,9 +2175,10 @@ function rollback() {
   if (plan) return panel('')
   if (undo.length) {
     lessonPin = null
-    let { pins, stamps, request, letters, course, freight } = c
+    let { pins, stamps, request, letters, course, freight, map } = c
     c = JSON.parse(undo.pop())
     // Construction undo must leave earned awards and completed crane shifts intact.
+    for (const k in map) if (map[k].ducks && c.map[k]?.t === 'park') c.map[k].ducks = map[k].ducks
     if (course) c.course = course
     if (c.freight && freight?.shifts) c.freight.shifts = freight.shifts
     c.pins = pins
@@ -2777,6 +2820,7 @@ function controls() {
       $('#ui').hidden = hide = !hide
     }
     if (k === 'KeyV') walk ? leave() : enter('hall')
+    if (k === 'KeyE' && nearbyPark()) return hintBird()
     if (k === 'KeyE' && walk)
       action(atPort() ? (readyToLift(c) ? 'port-game' : 'freight') : desk ? 'plan' : 'budget')
     if (k === 'KeyU' && !vehicle) action('diary')
@@ -2871,6 +2915,8 @@ async function start() {
   }
   vr = xrControls({
     courseAdvance,
+    nearbyPark,
+    hintBird,
     atPort,
     freightAction,
     freightFile,
@@ -2995,7 +3041,7 @@ async function start() {
       since = 0
       fps = 0
     }
-    let dt = limit((ms - last) * 0.001, 0, 0.09)
+    let dt = stillFrame ? 0 : limit((ms - last) * 0.001, 0, 0.09)
     last = ms
     t += dt
     if (!$('#namebox').open && !bid) month += dt * speed
@@ -3015,6 +3061,12 @@ async function start() {
     wheel.rotation.x = wheelPhase
     updateSeats(wheelPhase, vehicle?.kind === 'wheel' ? vehicle.seat : -1)
     stampTour()
+    const park = nearbyPark()
+    if (park && !birds) {
+      birds = family(mat)
+      world.add(birds.root)
+    }
+    if (birds) birds.update(park, t)
     let eye = U.eye.value
     if (xr) world.worldToLocal(rig.localToWorld(eye.copy(renderer.xr.getCamera().position)))
     else eye.copy(camera.position)
@@ -3060,7 +3112,15 @@ async function start() {
       bid: () => bid,
       freightFile,
       proposeLots,
+      freeze: (flag) => {
+        stillFrame = flag
+      },
+      clipCity: (flag) => {
+        clipCity = flag
+      },
       modelTarget: () => modelTarget,
+      nearbyPark,
+      sceneTime: () => t,
       hallPoint: (x, y, z) => {
         const p = new V(hall.x * L + x, y, hall.z * L + z).project(camera)
         return { x: ((p.x + 1) * innerWidth) / 2, y: ((1 - p.y) * innerHeight) / 2 }

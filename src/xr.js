@@ -120,7 +120,7 @@ export function xrControls(app) {
     ctrls.find((c) => c.visible && c.userData.hand === 'right') || ctrls.find((c) => c.visible)
   let receipt,
     receiptEnd = 0
-  function stamp(id, label) {
+  function stamp(id, label, subtitle, duration = 3800) {
     if (!active) return
     if (!receipt) {
       const canvas = document.createElement('canvas')
@@ -151,13 +151,13 @@ export function xrControls(app) {
     g.fillText(label, 189, 75, 550)
     g.fillStyle = '#126557'
     g.font = '32px Arial,JP,sans-serif'
-    g.fillText(stampStatus(state().c) + '   ' + stampCount(state().c) + '/6', 189, 133, 551)
+    g.fillText(subtitle || stampStatus(state().c) + '   ' + stampCount(state().c) + '/6', 189, 133, 551)
     receipt.material.map.needsUpdate = true
     const cam = renderer.xr.getCamera()
     receipt.position.set(0, -0.34, -1.31).applyQuaternion(cam.quaternion).add(cam.position)
     receipt.quaternion.copy(cam.quaternion)
     receipt.visible = true
-    receiptEnd = performance.now() + 3800
+    receiptEnd = performance.now() + duration
     refresh()
   }
   function message(m) {
@@ -1476,6 +1476,7 @@ export function xrControls(app) {
             return
           }
           if (!walk) app.enter('hall')
+          else if (!show && app.nearbyPark()) app.hintBird()
           else if (!show && app.atPort()) {
             if (readyToLift(c)) return app.freightAction('game')
             app.freightFile(true)
