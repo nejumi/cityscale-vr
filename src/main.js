@@ -1,3 +1,5 @@
+import { survey, applySurvey, plannable } from './planning.js'
+import { bidHTML, draftMap } from './blueprint.js'
 import { busyFirst, occupancy, sectionTint } from './transit.js'
 import { encodeCity, decodeCity, maxSaveBytes, replaceSave } from './save.js'
 import { project, accept, meet } from './letters.js'
@@ -507,9 +509,80 @@ function point(e, roof = false) {
   ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, camera)
   return groundHit(ray, roof)
 }
+let bid = null,
+  bidLocked = false,
+  drawBid
+function bidPanel() {
+  const e = $('#bid')
+  e.hidden = !bid || xr
+  if (!e.hidden) {
+    e.classList.toggle('locked', bidLocked)
+    e.innerHTML = bidHTML(bid, bidLocked)
+  }
+}
+function cancelBid() {
+  if (!bid) return
+  bid = null
+  bidLocked = false
+  drawBid(null)
+  bidPanel()
+  mark(null)
+}
+function proposeLots(a, b, locked = true, mode = 'auto') {
+  if (!a || !b || plan || walk || !plannable(tool)) return false
+  if (
+    bid &&
+    bid.mode === mode &&
+    bid.a.x === a.x &&
+    bid.a.z === a.z &&
+    bid.b.x === b.x &&
+    bid.b.z === b.z &&
+    bid.t === tool
+  ) {
+    if (locked !== bidLocked) {
+      bidLocked = locked
+      bidPanel()
+    }
+    return true
+  }
+  const calc = survey(c, tool, a, b, mode)
+  if (!calc) return false
+  if (tab) panel('')
+  bid = calc
+  bidLocked = locked
+  $('#notice').hidden = true
+  mark(null)
+  drawBid(bid)
+  bidPanel()
+  return true
+}
+function handleBid(mode) {
+  if (!bid) return
+  if (mode === 'cancel') return cancelBid()
+  if (mode !== 'apply') return proposeLots(bid.a, bid.b, true, mode)
+  if (!bid.valid || !bidLocked) return
+  const price = bid.cost
+  const previous = JSON.stringify(c)
+  const was = c.request && project(c, s)?.ready
+  const applied = applySurvey(c, bid)
+  cancelBid()
+  if (!applied) return notify(tr('工事条件が変わりました。もう一度指定してください'))
+  remember(previous)
+  refresh()
+  if (!postedLetter(was)) notify(tr('計画どおり着工しました　') + cash(price))
+}
+function postedLetter(was) {
+  if (!c.request || was || !project(c, s)?.ready) return false
+  proposal = null
+  pick('look')
+  if (xr) vr.openLetters()
+  else panel('letters')
+  notify(tr('目標に届いたよ！ おうちへ知らせに行こう。'))
+  return true
+}
 function mark(p) {
   hover = p
-  if (!p || walk || !land(p.x, p.z)) {
+  if (!p || walk || bid || !land(p.x, p.z)) {
     highlight.visible = false
     return
   }
@@ -520,11 +593,12 @@ function mark(p) {
     typeof quote(c, x, z, tool) === 'string' ? '#fb7154' : tool === 'look' ? '#d2fff1' : types[tool][3]
   )
 }
-function remember() {
-  undo.push(JSON.stringify(c))
+function remember(previous = JSON.stringify(c)) {
+  undo.push(previous)
   if (undo.length > 20) undo.shift()
 }
-function act(p, more = false) {
+function act(p) {
+  if (bid) return
   if (tab === 'plan') return notify(tr('先に施策を決裁するか閉じてください'))
   if (!p) return
   let { x, z } = p
@@ -535,36 +609,29 @@ function act(p, more = false) {
     else vr.message(inspectText())
     return
   }
-  if (quote(c, x, z, tool) === 0 || typeof quote(c, x, z, tool) === 'number') {
-    if (!more) remember()
+  const cost = quote(c, x, z, tool)
+  if (typeof cost === 'number') {
+    remember()
     const was = c.request && project(c, s)?.ready
     build(c, x, z, tool)
     refresh()
-    if (c.request && !was && project(c, s)?.ready) {
-      proposal = null
-      pick('look')
-      if (xr) vr.openLetters()
-      else panel('letters')
-      notify(tr('目標に届いたよ！ おうちへ知らせに行こう。'))
-      return true
-    }
+    if (postedLetter(was)) return true
     mark(p)
-    if (!more) {
-      let m = s.info[key(x, z)]
-      notify(
-        m && !m.ok
-          ? tr('未接続です。西の市外道路までつないでください')
-          : tool === 'rail' && !s.tracks.some((t) => [t.a, t.b].includes(at(c, x, z)))
-            ? tr('直線道路上にもう1駅設置すると開通します')
-            : zoned(tool) || tool === 'up'
-              ? tr('区画を指定しました。月末に開発を判定します')
-              : types[tool][0] + tr('　完了')
-      )
-    }
+    let m = s.info[key(x, z)]
+    notify(
+      m && !m.ok
+        ? tr('未接続です。西の市外道路までつないでください')
+        : tool === 'rail' && !s.tracks.some((t) => [t.a, t.b].includes(at(c, x, z)))
+          ? tr('直線道路上にもう1駅設置すると開通します')
+          : zoned(tool) || tool === 'up'
+            ? tr('区画を指定しました。月末に開発を判定します')
+            : types[tool][0] + tr('　完了')
+    )
     return true
-  } else if (!more) notify(quote(c, x, z, tool))
+  } else notify(cost)
 }
 function pick(t) {
+  cancelBid()
   proposal = null
   if (tab === 'plan') panel('')
   tool = t
@@ -586,7 +653,8 @@ function tip(t) {
     title +
     (cost ? '　' + cash(cost) + (t === 'up' ? (lang === 'ja' ? '〜' : '+') : '') : '') +
     '</b>' +
-    desc
+    desc +
+    (zoned(t) ? '　·　' + tr('ドラッグで範囲を指定') : '')
 }
 function inspectText() {
   if (!sel) return ''
@@ -636,6 +704,7 @@ function teleport(x, z) {
   return true
 }
 function enter(which) {
+  cancelBid()
   trail = null
   if (tab === 'plan') panel('')
   let X = hall.x * L,
@@ -981,6 +1050,7 @@ function spinWheel() {
   board(wheelRide(wheelPhase))
 }
 function ui() {
+  bidPanel()
   $('#passport').innerHTML =
     icon('Stamp', 18) + '<span>' + tr('スタンプ旅') + '</span><b>' + stampCount(c) + '/6</b>'
   $('#passport').classList.toggle('walking', walk)
@@ -1576,7 +1646,7 @@ function panel(k, steady = false) {
       '</h3>' +
       '<p>' +
       tr(
-        'ドラッグまたは WASD で移動、右ドラッグで回転と傾き、ホイールでズーム。道路は空き地からドラッグして延長できます。調査で建物をクリックし、開発上限や地価を確認。撤去は駅、道路の順です。'
+        '調査ツールでドラッグ、または WASD で移動。右ドラッグで回転と傾き、ホイールでズーム。道路・住宅・商業・工業はドラッグで一括見積もり。Enter で着工、Esc で中止。調査で地価や密度を確認できます。駅のある道路は駅、道路の順に撤去します。'
       ) +
       '</p>' +
       '<p>' +
@@ -1589,7 +1659,7 @@ function panel(k, steady = false) {
       '</h3>' +
       '<p>' +
       tr(
-        'WASD とドラッグで移動・見回し。Shift で早歩き。市庁舎の正面から入り、受付の左奥に進むと執務室です。執務室で E を押すと1年後の政策効果を試算。R で電車の行先選択、C で車の運転。W で加速、S で減速・後退、左右は A / D、Space はブレーキ。F で降車、G で視線を戻します。'
+        'WASD とドラッグで移動・見回し。Shift で早歩き。市庁舎の正面から入り、受付の左奥に進むと執務室です。執務室で E を押すと1年後の政策効果を試算。R で電車の行先選択、K で乗り換え、C で車の運転。W で加速、S で減速・後退、左右は A / D、Space はブレーキ。F で降車、G で視線を戻します。'
       ) +
       '</p>' +
       '<h3>' +
@@ -1690,6 +1760,7 @@ function zoom(f) {
   view.dist = limit(view.dist * f, 58, 1670)
 }
 function back() {
+  if (bid) return cancelBid()
   if (tab) return panel('')
   if (hide) {
     hide = false
@@ -1705,6 +1776,7 @@ function back() {
   }
 }
 function rollback() {
+  if (bid) return cancelBid()
   if (plan) return panel('')
   if (undo.length) {
     let { pins, stamps, request, letters } = c
@@ -1780,6 +1852,8 @@ function handleLetter(k) {
   }
 }
 function action(k) {
+  if (k.startsWith('bid-')) return handleBid(k.slice(4))
+  if (!['language', 'light'].includes(k)) cancelBid()
   if (k === 'downloadCity') return exportFile()
   if (k === 'importCity') return $('#cityfile').click()
   if (
@@ -1892,6 +1966,7 @@ function action(k) {
   if (k === 'yes' && snap) return loadCity(snap)
 }
 function loadCity(next) {
+  cancelBid()
   if (!next) return false
   try {
     replaceSave(localStorage, saveKey, c, next)
@@ -1981,6 +2056,7 @@ function tickMonth() {
   )
 }
 function pause(n = speed ? 0 : 1) {
+  if (bid) return
   if (tab === 'plan') return notify(tr('試算中は時間が停止します'))
   speed = n
   ui()
@@ -2023,6 +2099,7 @@ function controls() {
     let b = e.target.closest('button,#goal')
     if (!b) return
     let { tool: t, do: k, speed: n } = b.dataset
+    if (bid && !k && !['zoomIn', 'zoomOut', 'light', 'audio', 'back'].includes(b.id)) cancelBid()
     if (t) return pick(t)
     if (k) return action(k)
     if (n != null) return pause(+n)
@@ -2075,12 +2152,16 @@ function controls() {
     if (xr) return
     game.setPointerCapture(e.pointerId)
     ptr = { x: e.clientX, y: e.clientY, dist: 0, rot: e.button === 2 || e.shiftKey }
-    if (!walk && tool === 'road' && !ptr.rot) {
-      let p = point(e)
-      if (p && quote(c, p.x, p.z, tool) === 40) {
-        ptr.road = p
-        act(p)
+    if (bidLocked) {
+      if (ptr.rot) {
+        cancelBid()
+        ptr = null
       }
+      return
+    }
+    if (!walk && !plan && plannable(tool) && !ptr.rot && !e.altKey) {
+      const p = point(e)
+      if (p && land(p.x, p.z)) ptr.start = p
     }
   }
   game.onpointermove = (e) => {
@@ -2094,17 +2175,14 @@ function controls() {
     ptr.dist += Math.hypot(x, y)
     ptr.x = e.clientX
     ptr.y = e.clientY
-    if (ptr.road) {
-      let p = point(e)
-      if (!p) return
-      let q = ptr.road
-      while (q.x !== p.x || q.z !== p.z) {
-        let axis = Math.abs(q.x - p.x) > Math.abs(q.z - p.z) ? 'x' : 'z'
-        q[axis] += Math.sign(p[axis] - q[axis])
-        if (!land(q.x, q.z)) break
-        act(q, true)
+    if (ptr.start) {
+      if (ptr.dist < 5) return
+      const p = point(e)
+      if (!p || !land(p.x, p.z)) {
+        cancelBid()
+        return
       }
-      mark(p)
+      if (ptr.start.x !== p.x || ptr.start.z !== p.z || bid) proposeLots(ptr.start, p, false)
     } else if (walk) {
       foot.yaw -= x * 0.0045
       foot.pitch = limit(foot.pitch - y * 0.004, -1.35, 1.35)
@@ -2118,13 +2196,24 @@ function controls() {
     }
   }
   game.onpointerup = (e) => {
-    if (ptr && ptr.dist < 5 && !ptr.road && !walk) {
-      if (ptr.rot) back()
+    const stroke = ptr
+    ptr = null
+    if (!stroke || bidLocked) return
+    if (stroke.start && stroke.dist >= 5) {
+      const p = point(e)
+      if (p && (stroke.start.x !== p.x || stroke.start.z !== p.z) && proposeLots(stroke.start, p)) return
+      cancelBid()
+      return
+    }
+    if (stroke.dist < 5 && !walk) {
+      if (stroke.rot) back()
       else act(point(e, ['look', 'up', 'del'].includes(tool)))
     }
-    ptr = null
   }
-  game.onpointercancel = () => (ptr = null)
+  game.onpointercancel = () => {
+    ptr = null
+    if (!bidLocked) cancelBid()
+  }
   game.onpointerleave = () => {
     if (!ptr) mark(null)
   }
@@ -2135,6 +2224,22 @@ function controls() {
     if (k === 'Space') e.preventDefault()
     if (e.repeat) return
     sound()
+    if (bid) {
+      if (k === 'Escape') {
+        ptr = null
+        cancelBid()
+        return
+      }
+      if (k === 'Enter' && bidLocked) return handleBid('apply')
+      if (k === 'KeyZ') {
+        cancelBid()
+        return
+      }
+      if (['KeyV', 'KeyC', 'KeyN'].includes(k)) {
+        ptr = null
+        cancelBid()
+      }
+    }
     if (k === 'Escape') back()
     if (k === 'KeyH') {
       $('#ui').hidden = hide = !hide
@@ -2159,6 +2264,7 @@ function controls() {
   }
   window.onkeyup = (e) => delete held[e.code]
   window.onblur = () => {
+    if (!bidLocked) cancelBid()
     held = {}
     ptr = null
   }
@@ -2210,12 +2316,17 @@ async function start() {
   highlight.renderOrder = 65
   highlight.visible = false
   world.add(highlight)
+  drawBid = draftMap(world)
   function quality() {
     eco = !eco
     renderer.xr.setFoveation(eco ? 1 : 0.78)
     shadowX = Infinity
   }
   vr = xrControls({
+    bid: () => bid,
+    cancelBid,
+    proposeLots,
+    handleBid,
     get,
     save,
     loadCity,
@@ -2261,6 +2372,7 @@ async function start() {
     mark,
     valid,
     setXR: (on) => {
+      cancelBid()
       xr = on
       $('#ui').hidden = on
       tab = ''
@@ -2327,7 +2439,7 @@ async function start() {
     let dt = limit((ms - last) * 0.001, 0, 0.09)
     last = ms
     t += dt
-    if (!$('#namebox').open) month += dt * speed
+    if (!$('#namebox').open && !bid) month += dt * speed
     if (month >= 15) {
       month -= 15
       tickMonth()
@@ -2381,6 +2493,12 @@ async function start() {
   // Local QA access requires a #review launch.
   if (location.hash === '#review')
     window.qa = {
+      bid: () => bid,
+      proposeLots,
+      projectLot: (x, z) => {
+        const point = new V(x * L, 0, z * L).project(camera)
+        return { x: ((point.x + 1) * innerWidth) / 2, y: ((1 - point.y) * innerHeight) / 2 }
+      },
       quality,
       meshInfo: () => {
         const stats = {

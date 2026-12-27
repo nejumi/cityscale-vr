@@ -20,6 +20,8 @@ Plan a waterfront district from above, then take the train through it. Cityscale
 
 A **viewpoint** remembers what the neighborhood was like. Save one near a busy road, add a park or a station, then return to the same spot to compare congestion, jobs, land value and livability.
 
+Drag an area with **Housing**, **Retail** or **Industry**. Compare the cost, road access and initial capacity before you build. In VR, choose **Plan an area** and point at two opposite corners with the right trigger. **Z** or **Undo** reverses the whole project within the same month.
+
 ## Run the morning service
 
 | Find a bottleneck | Follow the morning rush |
@@ -74,7 +76,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.4.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.4.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.5.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.5.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
@@ -85,7 +87,9 @@ The hosted receiver accepts only the matching build. For a modified game, config
 
 **Saves are per browser.** Transferring the game does not copy your city. The city menu has three manual slots in addition to autosave. Clearing site data removes local saves.
 
-On the main branch, open the city menu and choose **Export** to keep a portable JSON file. Use **Import** in another browser to preview the name, budget and stamps before switching cities. The language setting stays on each device. In VR, **Manage → City saves** lets you switch between local slots. File selection is available outside immersive mode.
+Open the city menu and choose **Export** to keep a portable JSON file. Use **Import** in another browser to preview the name, budget and stamps before switching cities. The language setting stays on each device. In VR, **Manage → City saves** lets you switch between local slots. File selection is available outside immersive mode.
+
+Want to see a larger town? Run `node tools/campaign.mjs` after setup. Import `review/Cityscale-Grown-City.json` to visit the result of a complete playthrough with the starting budget. Save your own city first.
 
 ## Project notes
 

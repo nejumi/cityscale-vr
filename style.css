@@ -1241,3 +1241,108 @@ aside .paper {
 .sectionFlow + .meter {
   margin-bottom: 11px;
 }
+
+/* Construction estimates sit above the tool dock. */
+#bid {
+  position: absolute;
+  bottom: calc(var(--edge) + 92px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  color: #cce1e6;
+  line-height: 1.6;
+  width: min(470px, calc(100vw - 20px));
+  padding: 14px 16px;
+  border: 1px solid #6edbc870;
+  z-index: 4;
+}
+#bid:not(.locked) {
+  pointer-events: none;
+  padding: 10px 16px;
+}
+#bid header,
+#bid footer,
+#bid .layouts {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+#bid header {
+  justify-content: space-between;
+}
+#bid header b {
+  font-size: 16px;
+  color: white;
+}
+#bid header strong {
+  font-size: 17px;
+  color: #ffe5b2;
+}
+#bid footer {
+  border-top: 1px solid #55768170;
+  margin-top: 8px;
+  padding-top: 10px;
+  justify-content: flex-end;
+}
+#bid footer span {
+  font-size: 12px;
+  margin-right: auto;
+  color: #c5d7e2;
+}
+#bid p {
+  margin: 4px 0;
+}
+#bid .amber {
+  color: #ffca79;
+}
+#bid button {
+  padding: 9px 12px;
+  font-size: 13px;
+  background: #35526a;
+  color: #e7f8ff;
+  border-radius: 8px;
+}
+#bid button.sel {
+  background: #70e9ce;
+  color: #132634;
+  font-weight: 650;
+}
+#bid button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#bid .layouts {
+  margin: 9px 0;
+  gap: 5px;
+}
+#bid .layouts button {
+  flex: 1 1 auto;
+  padding: 7px 8px;
+}
+#bid button:enabled:hover {
+  box-shadow: 0 0 0 1px #c4ebdf;
+}
+#overview:has(#bid:not([hidden])) #tip {
+  display: none;
+}
+@media (max-width: 600px) {
+  #bid {
+    bottom: 80px;
+    font-size: 12px;
+    padding: 10px;
+  }
+  #bid .layouts button {
+    font-size: 12px;
+    padding: 7px 4px;
+  }
+  #bid header {
+    gap: 4px;
+  }
+  #bid header b {
+    font-size: 14px;
+  }
+  #bid footer span {
+    display: none;
+  }
+}

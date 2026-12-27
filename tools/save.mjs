@@ -1,3 +1,4 @@
+import { playCampaign } from './campaign.mjs'
 import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -87,6 +88,29 @@ try {
   await p.waitForFunction(() => window.qa)
   await p.evaluate(() => qa.pause(0))
   assert.equal(await p.locator('#name').textContent(), 'ひなた市')
+  await p.click('#save')
+  await action(p, 'loadbackup')
+  await action(p, 'yes')
+  assert.deepEqual(JSON.parse(await current()), JSON.parse(original))
+  const { output, state } = playCampaign()
+  await p.click('#save')
+  await importCity({
+    name: 'Cityscale-Grown-City.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(output)
+  })
+  await action(p, 'yes')
+  assert.equal(await p.evaluate(() => qa.s().pop), state.pop)
+  assert.equal(await p.evaluate(() => qa.c().medal), 4)
+  await p.evaluate(() => {
+    qa.angle({ x: -62, z: -10, dist: 495, yaw: -0.62, pitch: 0.48 })
+    document.querySelector('#ui').hidden = true
+  })
+  await p.waitForTimeout(990)
+  await p.screenshot({ path: 'review/campaign.jpg', quality: 94 })
+  await p.evaluate(() => {
+    document.querySelector('#ui').hidden = false
+  })
   await p.click('#save')
   await action(p, 'loadbackup')
   await action(p, 'yes')

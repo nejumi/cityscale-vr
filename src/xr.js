@@ -1,3 +1,5 @@
+import { options, quoteLines } from './blueprint.js'
+import { plannable } from './planning.js'
 import { busyFirst, sectionTint } from './transit.js'
 import { project, offers, codeFor } from './letters.js'
 import { stationery, address, fee, impact, ratio, progressLine, advice, emptyMail } from './mailbox.js'
@@ -30,6 +32,30 @@ export function xrControls(app) {
     recenter = false,
     next = 0,
     show = true
+  let multi = false,
+    startLot = null
+  function clearSelection() {
+    multi = false
+    startLot = null
+    app.cancelBid()
+    if (page === 13) page = 0
+  }
+  function armSelection() {
+    clearSelection()
+    multi = true
+    until = 0
+    page = 0
+    show = false
+    refresh()
+  }
+  function commitSelection() {
+    if (!app.bid()?.valid) return
+    multi = false
+    startLot = null
+    page = 0
+    app.handleBid('apply')
+    refresh()
+  }
   let draft,
     base,
     projection,
@@ -246,6 +272,7 @@ export function xrControls(app) {
         a,
         () => {
           if (draft) finish()
+          if (i !== 3 && multi) clearSelection()
           if (i === 3) show = false
           else page = i
           refresh()
@@ -264,6 +291,7 @@ export function xrControls(app) {
           name + (cost ? ' ' + amount(cost) : ''),
           () => {
             if (walk) app.leave()
+            clearSelection()
             app.pick(t)
             page = 0
             refresh()
@@ -272,9 +300,47 @@ export function xrControls(app) {
           col
         )
       })
-      btn(1014, 445, 234, 87, tr('取り消す'), app.rollback)
-      text(42, 594, types[tool][4], 34, '#aff1e4')
-      text(42, 653, tr('右トリガーで決定　左で移動　右で旋回・縮尺　A で市庁舎前へ'), 32)
+      btn(1014, 445, 234, 87, tr('取り消す'), () => {
+        if (multi) {
+          clearSelection()
+          refresh()
+        } else app.rollback()
+      })
+      text(
+        42,
+        594,
+        multi
+          ? startLot
+            ? tr('もう一つの角を選んでください')
+            : tr('最初の角を選んでください')
+          : types[tool][4],
+        34,
+        '#aff1e4',
+        plannable(tool) ? 831 : 1190
+      )
+      if (plannable(tool))
+        btn(
+          897,
+          548,
+          350,
+          74,
+          multi ? tr('範囲指定をやめる') : tr('まとめて指定'),
+          () => {
+            if (multi) {
+              clearSelection()
+              refresh()
+            } else armSelection()
+          },
+          true
+        )
+      text(
+        42,
+        657,
+        multi
+          ? tr('右トリガーで始点と終点を選択　B で取り消し')
+          : tr('右トリガーで決定　左で移動　右で旋回・縮尺　A で市庁舎前へ'),
+        32
+      )
       text(
         42,
         707,
@@ -287,6 +353,36 @@ export function xrControls(app) {
           '%',
         30
       )
+    } else if (page === 13 && app.bid()) {
+      const bid = app.bid()
+      const { title, price, lots, accounts, residents, note } = quoteLines(bid)
+      text(38, 292, tr('工事計画') + '  /  ' + title + '    ' + lots, 38, '#bcefe1', 921)
+      text(982, 292, price, 42, '#fbe2ae', 258)
+      const changes = options(bid)
+      changes.forEach(([mode, name], i) => {
+        const w = 1218 / changes.length
+        btn(
+          35 + i * w,
+          319,
+          w - 10,
+          77,
+          name,
+          () => {
+            app.handleBid(mode)
+            refresh()
+          },
+          bid.mode === mode
+        )
+      })
+      text(38, 456, accounts, 35, '#e0eefc')
+      text(38, 515, residents || tr('計画中は時間停止'), 34, '#d9e5ed')
+      text(38, 580, note, 35, !bid.valid ? '#ff8f87' : bid.isolated ? '#ffce7e' : '#80f4cf')
+      btn(35, 620, 326, 93, tr('計画をやめる'), () => {
+        clearSelection()
+        refresh()
+      })
+      btn(375, 620, 412, 93, tr('範囲を選び直す'), armSelection)
+      if (bid.valid) btn(801, 620, 432, 93, tr('まとめて着工'), commitSelection, true)
     } else if (page === 3 && draft) {
       ;[tr('住宅税'), tr('商業税'), tr('工業税'), tr('運賃'), tr('毎時')].forEach((v, i) => {
         let x = 34 + i * 244
@@ -796,6 +892,7 @@ export function xrControls(app) {
     tex.needsUpdate = true
   }
   function change() {
+    clearSelection()
     if (receipt) receipt.visible = false
     if (!active) return
     const { walk, foot } = state()
@@ -852,7 +949,8 @@ export function xrControls(app) {
         let m = app.getXY(local.x, local.z)
         if ((land(m.x, m.z) || (state().walk && app.valid(local.x, local.z))) && (!state().walk || d < 36)) {
           target = m
-          app.mark(m)
+          if (multi && startLot && page !== 13) app.proposeLots(startLot, m, false)
+          else app.mark(m)
         } else app.mark(null)
       } else app.mark(null)
     }
@@ -865,6 +963,23 @@ export function xrControls(app) {
   function trigger() {
     if (!target || (draft && !target.fn)) return
     if (target.fn) return target.fn()
+    if (multi) {
+      if (page === 13) {
+        show = true
+        first = true
+        refresh()
+      } else if (!startLot) {
+        startLot = { x: target.x, z: target.z }
+        app.proposeLots(startLot, target, false)
+        show = false
+      } else if (app.proposeLots(startLot, target)) {
+        page = 13
+        show = first = true
+        until = 0
+        refresh()
+      }
+      return
+    }
     if (state().walk && !app.vehicle()) {
       if (app.teleport(target.wx, target.wz)) {
         recenter = true
@@ -903,7 +1018,7 @@ export function xrControls(app) {
         v = b || 0
         reverse = pad.buttons[0]?.value || 0
         press('drop', pad.buttons[0]?.pressed, () => {
-          if (!walk && target && !target.fn && !draft) app.enter(target)
+          if (!multi && !walk && target && !target.fn && !draft) app.enter(target)
         })
         press('x', pad.buttons[4]?.pressed, () => {
           if (draft) finish()
@@ -921,7 +1036,7 @@ export function xrControls(app) {
         z = b || 0
         gas = pad.buttons[0]?.value || 0
         press('overlay', pad.buttons[1]?.pressed, () => {
-          if (!walk && !draft) message(tr('地図　') + app.cycle())
+          if (!multi && !walk && !draft) message(tr('地図　') + app.cycle())
         })
         press('a', pad.buttons[4]?.pressed, () => {
           if (draft) return
@@ -939,7 +1054,12 @@ export function xrControls(app) {
           }
         })
         press('b', pad.buttons[5]?.pressed, () => {
-          if (draft) finish()
+          if (multi) {
+            clearSelection()
+            show = true
+            locate()
+            refresh()
+          } else if (draft) finish()
           else if (walk) app.leave()
           else if (show) show = false
           else {
@@ -1024,6 +1144,7 @@ export function xrControls(app) {
         optionalFeatures: ['bounded-floor']
       })
       session.addEventListener('end', () => {
+        clearSelection()
         if (draft) finish()
         if (receipt) receipt.visible = false
         active = false
@@ -1094,6 +1215,7 @@ export function xrControls(app) {
     const cursor = panel.worldToLocal(dot.position.clone())
     return {
       page,
+      multi,
       show,
       target: target?.fn ? 'panel' : target?.x,
       lotZ: target?.z,

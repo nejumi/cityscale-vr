@@ -29,13 +29,18 @@ The unit suite exercises the city economy, movement and translation catalogs. Us
 
 ```sh
 node tools/stress.mjs
+node tools/campaign.mjs
 ```
+
+[The campaign](../tools/campaign.mjs) buys each upgrade and street layout with the regular starting treasury. It checks that none of the projects pushes the city into debt, validates each goal and exports a playable example to `review/Cityscale-Grown-City.json`. The test suite also runs this playthrough.
 
 The browser tests require Google Chrome on the development machine. They open fresh Playwright contexts and use software WebGL when needed. Run them individually after rebuilding.
 
 ```sh
 mkdir -p review
 node tools/desktop.mjs
+node tools/plan.mjs
+TEST_LOCALE=en-US node tools/xrplan.mjs
 node tools/language.mjs
 TEST_LOCALE=en-US node tools/xrbuild.mjs
 node tools/transport.mjs
@@ -59,6 +64,7 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 
 ![Comparing policy outcomes at the mayor’s desk](images/en-policy-ui.jpg)
 
+- [District planning](../src/planning.js) tests street alignments on a temporary road network. Approval checks the quote again and uses a single undo record.
 - [Rail networks](../src/transit.js) find a path that accounts for platform changes. Each commuter group needs space on every segment of its journey. The same station graph powers the in-game journey planner. The moving two-car trains show a representative service, with one train on each of up to 60 straight lines.
 - [City simulation](../src/sim.js) computes service areas, commuting, demand, jobs, population and the monthly budget. Compare a forecast with advancing a copy of the same city for 12 months.
 - [Desktop controls](../src/main.js) and [WebXR](../src/xr.js) offer the same city to the player. Check both paths when adding a new action.
