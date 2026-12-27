@@ -166,7 +166,10 @@ export async function graphics(renderer) {
  vec3 haze(){return mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset);}
  vec3 sky(vec3 d){
    vec2 uv=vec2(atan(d.x,d.z)*.159155+.47,clamp(asin(clamp(d.y,0.,1.))*.63662,.001,.999));
-   vec3 s=mix(texture2D(day,uv).rgb,texture2D(dawn,uv).rgb,sunset);
+   // Avoid a bright vertical stripe along the wrap of atan at -Z.
+   vec2 dx=dFdx(uv),dy=dFdy(uv);
+   dx.x-=round(dx.x);dy.x-=round(dy.x);
+   vec3 s=mix(textureGrad(day,uv,dx,dy).rgb,textureGrad(dawn,uv,dx,dy).rgb,sunset);
    return mix(haze(),s,smoothstep(-.08,.25,d.y));
  }`
   const mat = new T.ShaderMaterial({
@@ -244,7 +247,50 @@ export async function graphics(renderer) {
   }
   if(k>=10.&&k<14.)base*=atlas(facade,k-10.,vec2(2.),v).rgb;
   if(k>=14.&&k<18.)base*=atlas(cladding,k-14.,vec2(2.),v).rgb;
-  if(k>=20.&&k<30.)base*=atlas(houses,k-20.,vec2(2.),v).rgb;
+  if(k>=20.&&k<28.){
+    vec2 room=v;
+    if(k>=24.){
+      // Crop the window and cladding from the lower floor. A side or rear
+      // elevation has two bays per floor, with no entrance or balcony.
+      vec2 q=fract(v*2.);
+      float u=clamp(1.4*q.x-.2,0.,1.);
+      room=vec2(mix(.388,.835,u),mix(.014,.467,q.y));
+      if(k==25.)room.x=mix(.327,.97,u);
+      if(k==26.)room.x=mix(.447,.895,u);
+      if(k==27.)room.x=mix(.463,.875,u);
+      float beam=1.-smoothstep(.013,.022,min(q.x,1.-q.x));
+      base*=.928-.215*beam-.21*step(.953,q.y);
+    }
+    base*=atlas(houses,mod(k,4.),vec2(2.),room).rgb;
+    base*=.74+.26*smoothstep(0.,.105,v.y);
+    base*=1.-.29*smoothstep(.89,1.,v.y);
+    if(k<24.&&v.y<.49)base*=1.-.179*smoothstep(.385,.49,v.y);
+  }
+  // The ceramic ridges fade out before the roof becomes subpixel.
+  if(k==65.&&dist<87.){
+    float u=abs(n.z)>.01?p.x:p.z;
+    float grain=texture2D(stone,p.xz*.425).g;
+    vec2 ridge=fract(vec2(u*3.74,p.y*9.));
+    float seam=.084*(1.-smoothstep(.13,.39,abs(ridge.x-.22)))-.192*smoothstep(.855,.999,ridge.y);
+    base*=mix(.819+.386*grain+seam,1.,smoothstep(32.,87.,dist));
+  }
+  if(k==66.){
+    vec2 t=(v-vec2(.367,.5))*vec2(1.488,1.);
+    float r=length(t);
+    float grille=.17+.41*smoothstep(.665,.91,fract(r*24.));
+    if(r<.431)base=vec3(.63,.732,.782)*(r<.087?.78:grille);
+    else if(v.x>.694&&v.x<.93&&v.y>.778&&v.y<.892)base=vec3(.23,.46,.53);
+    else base=vec3(.837,.85,.83);
+  }
+  if(k==68.){
+    vec4 leaf=texture2D(tree,v*vec2(.83,.604)+vec2(.083,.391));
+    if(leaf.a<.42)discard;
+    base*=leaf.rgb*(.81+.64*v.y);
+  }
+  if(k==67.){
+    vec2 uv=abs(n.y)>.5?p.xz:vec2(abs(n.z)>.5?p.x:p.z,p.y);
+    base*=.32+1.65*texture2D(grass,uv*.77).g;
+  }
   if(k>=30.&&k<40.)base*=atlas(storefront,k-30.,vec2(2.,4.),v).rgb;
   if(k==46.||k==64.){
     base*=atlas(signs,k==46.?12.:14.,vec2(2.,16.),v).rgb;
@@ -366,6 +412,15 @@ export async function graphics(renderer) {
     vec3 warmth=mix(vec3(1.,.59,.29),vec3(.82,.90,.9),home?.04:smoothstep(.78,.99,light));
     color+=warmth*(.34+.35*light)*frame*pane*step(home?.46:.60,light)*sunset;
   }
+  if(sunset>.002&&k>=20.&&k<24.){
+    bool top=v.y>.5;
+    float x=top?.5:k==21.?.648:.635;
+    vec2 a=abs(v-vec2(x,top?.779:.264));
+    float glass=(1.-smoothstep(.15,.185,a.y))*(1.-smoothstep(top?.265:.155,top?.296:.189,a.x));
+    float level=smoothstep(.16,.433,base.b);
+    float intensity=fract(dot(floor((p.xz+1.)/12.),vec2(.54,.303))+(top?.37:0.));
+    color+=vec3(1.,.57,.18)*sunset*(.19+.57*intensity)*glass*level;
+  }
   if(k>=30.&&k<56.)color=mix(color,base*vec3(1.15,1.05,.93),.28+.48*sunset);
   if(k==5.)color=base*(1.+.4*sunset);
   if(k==9.){
@@ -383,7 +438,7 @@ export async function graphics(renderer) {
     color+=shine*(lens*(.097+.85*on)+vec3(.18)*on*(1.-smoothstep(.02,.27,r)));
     color+=lens*on*(1.-smoothstep(.3,.524,r))*.26;
   }
-  if(k==4.&&abs(dot(d,n))<.22)discard;
+  if(k==4.&&abs(dot(d,n))<mix(.42,.22,smoothstep(3.,12.,dist)))discard;
   if(k>=10.&&k<30.)color*=.82+.18*smoothstep(0.,12.,p.y);
   float f=1.-exp(-pow(dist*fog,1.85));
   gl_FragColor=vec4(mix(color,haze(),f),1.);

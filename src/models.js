@@ -1,3 +1,4 @@
+import { residences, doorsteps } from './residential.js'
 import { freightCar, cargoRun, assignCargo } from './cargo-rail.js'
 import { hall } from './city-hall.js'
 import { crossing, harbor } from './harbor.js'
@@ -20,7 +21,6 @@ const pi = Math.PI,
   grey = 0xb7bec2,
   coal = 0x263441,
   teal = 0x0b858e
-const roof = [0x4b535f, 0x445869, 0x965740, 0x5b5957, 0x4a6377]
 const trees = [0xd9ffed, 0xcdedc6, 0xe0fdcb, 0xfff9db, 0xd3fffc]
 function tree(b, x, z, h, r, y = 0.04) {
   for (let i = 0; i < 3; i++)
@@ -100,22 +100,7 @@ function lot(b, a, obs, profile, curb) {
     b.box(-1, 9, -4, 15, 0.37, 0.5, 0xf0b934)
     obs(0, 0, 18, 18, 2)
   } else if (t === 'r' && l === 1) {
-    for (let i of [-1, 1])
-      for (let j of [-1, 1]) {
-        let u = rand(x + i, z, j),
-          w = 7.7 + u,
-          d = 7.5 + q,
-          H = 6.1 + u * 0.55,
-          X = i * 5.35,
-          Z = j * 5
-        b.floor(X, 0.071, Z, 10.1, 10, 0xece6da, 2, 3.2)
-        b.box(X, 0.1, Z, w, H, d, 0xfffcf4, 20 + Math.floor(4 * u))
-        pitched(b, X, Z, w + 0.72, d + 0.91, H + 0.1, roof[Math.floor(5 * u)], 1.1 + u)
-        b.box(X, H - 2.7, Z + j * d * 0.5, w * 0.85, 0.15, 1.2, 0x71665a)
-        b.box(X - 2, 0.12, Z + j * 5.56, 5, 0.66, 0.18, 0xc4bcb1)
-        tree(b, X + i * 3.9, Z + j * 4.63, 3.4 + 2 * u, u)
-        obs(X, Z, w, d, H + 1.3)
-      }
+    residences(b, a, obs, tree)
   } else if (['c', 'r', 'hospital', 'school'].includes(t)) {
     tower(b, a, r, profile, obs)
     tree(b, 10.5, 9.8, 5.5 + q * 2, r)
@@ -463,12 +448,18 @@ function makeDistant(mat) {
     }
   }
 }
+let neighborhood, currentCity
 export function cityModel(c, s, mat, old) {
   if (old) {
     old.removeFromParent()
   }
   const root = new T.Group(),
     blocks = new Map()
+  currentCity = c
+  neighborhood = old?.userData.homes || doorsteps(mat)
+  root.userData.homes = neighborhood
+  neighborhood.reset()
+  root.add(neighborhood.root)
   let dirty = false
   for (let minX = xmin; minX <= xmax; minX += side)
     for (let minZ = zmin; minZ <= zmax; minZ += side) {
@@ -535,6 +526,7 @@ export function fidelity(x, z, walking, lightweight = false, bake = false, zoom 
           ? 200
           : 370
   const edge = bake ? 490 : eco && walking ? 335 : walking ? (lightweight ? 490 : 720) : Infinity
+  neighborhood.sync(currentCity, x, z, !bake && walking ? (eco ? 11 : lightweight ? 16 : 23) : 0)
   currentRail.userData.sync(x, z, near + 20, edge, walking, lightweight || eco)
   let changed = false
   for (let ch of chunks.values()) {
