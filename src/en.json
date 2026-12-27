@@ -628,5 +628,15 @@
   "同じ道路沿いか、案内できない場所です。": "This stop is already nearby or has no road route.",
   "ハンドルは自動。右トリガーで前進、離すと減速、左トリガーでブレーキ。": "Auto steering. Hold the right trigger to go, release to slow down or brake with the left trigger.",
   "右折 ": "Right in ",
-  "左折 ": "Left in "
+  "左折 ": "Left in ",
+  "街の模型": "Scale model",
+  "　右トリガーでこの区画へ": " · Right trigger to visit",
+  "　クリックでこの区画へ": " · Click to visit",
+  "街の模型　｜　建物を指して右トリガーで街の中へ": "Scale model · Point at a building and press the right trigger to visit",
+  "街の模型　｜　建物をクリックして街の中へ": "Scale model · Click a building to step into the city",
+  "市長席で政策を試算": "Preview a policy at the desk",
+  "ベルで街の手紙を開く": "Ring for neighborhood mail",
+  "　右トリガーで開く": " · Right trigger to open",
+  "　クリックで開く": " · Click to open",
+  "ロビー　｜　ベルで手紙を確認　左奥に執務室、右に街の模型": "Lobby · Ring for mail. Office to the left, scale model to the right."
 }

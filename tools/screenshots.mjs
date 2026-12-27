@@ -8,6 +8,7 @@ for (const locale of ['en-US', 'ja-JP']) {
   const shots = ['city-ui', 'office', 'car', 'guide-ui', 'steering', 'train', 'policy-ui', 'album-ui']
   if (lang === 'en') shots.push('day', 'gold', 'streets', 'gondola', 'glow', 'moorings')
   shots.push('mail-ui', 'proposal-ui', 'dispatch-ui', 'loads-ui', 'busfleet-ui', 'artery-ui', 'project-ui')
+  shots.push('miniature', 'mayor')
   if (!process.argv.includes('--reuse'))
     execFileSync(process.execPath, ['tools/gallery.mjs', ...shots], {
       env: { ...process.env, TEST_LOCALE: locale },

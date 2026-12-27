@@ -56,7 +56,7 @@ try {
           high: { dist: 309, x: 17, z: 9, pitch: 0.536, yaw: -0.99 }
         }
         if (sites[name]) qa.angle(sites[name])
-        if (['hall', 'office', 'lobby', 'seat', 'shops'].includes(name)) qa.enter(name)
+        if (['hall', 'office', 'lobby', 'seat', 'miniature', 'shops'].includes(name)) qa.enter(name)
         if (name === 'streets') {
           qa.enter('hall')
           qa.angle({ x: 76, z: 37, yaw: -0.28, pitch: 0.025 })
@@ -165,6 +165,12 @@ try {
           document.querySelector('[data-do^="accept-park"]').click()
         }
         if (name === 'finance') qa.action('budget')
+        // Last in the sequence, so the budget bars include simulated months.
+        if (name === 'mayor') {
+          qa.c().stamps = { hall: 0, desk: 1, bay: 4, car: 7, park: 8, rail: 10 }
+          for (let i = 0; i < 11; i++) qa.tickMonth()
+          qa.enter('seat')
+        }
       },
       [shot, mode]
     )

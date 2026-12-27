@@ -22,6 +22,16 @@ A **viewpoint** remembers what the neighborhood was like. Save one near a busy r
 
 Drag an area with **Housing**, **Retail** or **Industry**. Compare the cost, road access and initial capacity before you build. In VR, choose **Plan an area** and point at two opposite corners with the right trigger. **Z** or **Undo** reverses the whole project within the same month.
 
+## Step through the scale model
+
+| Choose a building | Take the mayor’s seat |
+| --- | --- |
+| ![A model of the city center and the larger municipal map in the lobby](docs/images/en-miniature.jpg) | ![Monthly cash flow on the desk monitor, with the stamp display and rail board on the wall](docs/images/en-mayor.jpg) |
+
+Turn right in the lobby or choose **Scale model** while walking. The 1:144 model changes as you build. Click a roof or point with the right trigger in VR to visit that lot. The little orange flag marks City Hall.
+
+Ring the **bell** for neighborhood mail. In the office, choose the **monitor** to try a policy, the **framed stamps** to start an outing or the **rail board** to review train loads.
+
 ## A first drive to the waterfront
 
 | Pick a destination | Follow the route |
@@ -111,7 +121,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.7.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.7.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.8.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.8.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.

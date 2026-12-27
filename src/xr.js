@@ -1114,12 +1114,11 @@ export function xrControls(app) {
         [tr('市長執務室'), 'office'],
         [tr('商店街'), 'shops'],
         [tr('海辺'), 'bay'],
-        [tr('上空'), 'sky']
+        [tr('街の模型'), 'miniature']
       ].forEach(([n, k], i) =>
-        btn(35 + (i % 3) * 407, 255 + Math.floor(i / 3) * 113, 391, 99, n, () =>
-          k === 'sky' ? app.leave() : app.enter(k)
-        )
+        btn(35 + (i % 3) * 407, 255 + Math.floor(i / 3) * 113, i === 5 ? 221 : 391, 99, n, () => app.enter(k))
       )
+      btn(1085, 368, 155, 99, tr('上空'), app.leave)
       btn(35, 492, 389, 94, tr('昼・夕景'), app.toggleLight)
       if (app.vehicle()?.hold !== undefined)
         btn(443, 492, 389, 94, app.vehicle().hold ? tr('動かす') : tr('眺める'), () => app.action('hold'))
@@ -1204,17 +1203,61 @@ export function xrControls(app) {
     axis = new V(0, 1, 0),
     pt = new V(),
     offset = new V()
+  let guidance
+  function pointCaption(value, distance) {
+    if (!guidance) {
+      const label = document.createElement('canvas')
+      label.width = 640
+      label.height = 88
+      const g = label.getContext('2d')
+      const texture = new T.CanvasTexture(label)
+      texture.colorSpace = T.SRGBColorSpace
+      const sprite = new T.Sprite(
+        new T.SpriteMaterial({ map: texture, depthWrite: false, depthTest: false, transparent: true })
+      )
+      sprite.renderOrder = 102
+      scene.add(sprite)
+      guidance = { sprite, texture, g }
+    }
+    const { sprite, texture, g } = guidance
+    if (value !== guidance.text) {
+      g.clearRect(0, 0, 640, 88)
+      g.fillStyle = 'rgba(12,36,51,.95)'
+      g.beginPath()
+      g.roundRect(4, 3, 632, 82, 20)
+      g.fill()
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillStyle = '#fff0bf'
+      g.font = 'bold 41px JP, sans-serif'
+      g.fillText(value, 320, 44, 591)
+      guidance.text = value
+      texture.needsUpdate = true
+    }
+    const scale = limit(distance, 0.78, 7)
+    sprite.scale.set(0.52 * scale, 0.0715 * scale, 1)
+    sprite.position.copy(dot.position)
+    sprite.position.y += 0.118 * scale
+    sprite.visible = true
+  }
   function aim() {
     let hand = primary()
     target = null
     beam.visible = dot.visible = !!hand
-    if (!hand) return
+    if (guidance) guidance.sprite.visible = false
+    if (!hand) return app.hideTarget()
     hand.getWorldPosition(origin)
     hand.getWorldDirection(dir).negate()
     rc.set(origin, dir)
     let hit = show ? rc.intersectObject(panel, false)[0] : null,
       d = 1.9
-    if (hit) {
+    const model = !show && app.pickModel(rc)
+    if (!model) app.hideTarget()
+    if (model) {
+      target = { fn: () => app.visitModel(model), model }
+      app.mark(null)
+      d = model.distance
+    } else if (hit) {
       let x = hit.uv.x * can.width,
         y = (1 - hit.uv.y) * can.height
       target = layout.find((m) => x >= m.x && y >= m.y && x < m.x + m.w && y < m.y + m.h) || { fn: () => {} }
@@ -1237,7 +1280,8 @@ export function xrControls(app) {
     beam.quaternion.copy(hand.getWorldQuaternion(new T.Quaternion()))
     beam.scale.z = Math.min(36, d)
     dot.position.copy(origin).addScaledVector(dir, Math.min(36, d))
-    dot.material.color.set(target ? 0x65ffde : 0xff9978)
+    dot.material.color.set(model?.action ? 0xffce67 : target ? 0x65ffde : 0xff9978)
+    if (model) pointCaption(state().place, d)
   }
   function trigger() {
     if (!target || (draft && !target.fn)) return
@@ -1410,6 +1454,7 @@ export function xrControls(app) {
       next = performance.now() + 950
     }
     if (transport && !show) {
+      if (guidance) guidance.sprite.visible = false
       target = null
       beam.visible = dot.visible = false
     } else aim()
@@ -1427,6 +1472,8 @@ export function xrControls(app) {
         if (draft) finish()
         if (receipt) receipt.visible = false
         active = false
+        if (guidance) guidance.sprite.visible = false
+        app.hideTarget()
         panel.visible = beam.visible = dot.visible = false
         camera.near = 0.14
         camera.far = 2450
@@ -1467,6 +1514,15 @@ export function xrControls(app) {
     scale = 0.0054
     angle = -0.36
     change()
+  }
+  function civicPage(k) {
+    if (!active || show) return
+    if (k === 'letters') return openLetters()
+    show = first = true
+    until = 0
+    if (k === 'plan') return propose()
+    page = k === 'album' ? 6 : 11
+    refresh()
   }
   function openLetters(thanks = false) {
     if (!active) return
@@ -1531,6 +1587,7 @@ export function xrControls(app) {
     openRoad,
     focusRoad,
     openLetters,
+    civicPage,
     focusSite,
     aimStats,
     resetCity

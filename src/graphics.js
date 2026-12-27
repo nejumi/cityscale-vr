@@ -221,9 +221,63 @@ export async function graphics(renderer) {
     vec2 scale=vec2(k==53.?176.:336.,256.);
     base*=texture2D(signs,(origin+2.+v*(scale-4.))/1024.).rgb;
   }else if(k>=40.&&k<56.)base*=atlas(signs,k-40.,vec2(2.,8.),v).rgb;
+  // The civic interior is covered by a solid roof. Use the baked-in room
+  // layout for the soft lights instead of sampling the outdoor shadow map.
+  vec3 o=vec3(p.x-civic.x,p.y,p.z-civic.y);
+  if(abs(o.x)<9.31&&abs(o.z)<8.91&&o.y<4.2){
+   vec2 spot=mod(o.xz+vec2(3.,.5),vec2(6.,3.))-vec2(3.,1.5);
+   float light=exp(-dot(spot,spot)*.4)*.16;
+   float edge=1.-smoothstep(0.,.82,min(9.36-abs(o.x),9.-abs(o.z)));
+   float desk=length(max(abs(o.xz-vec2(.5,-5.1))-vec2(1.96,.76),0.));
+   float reception=length(max(abs(o.xz-vec2(.36,1.58))-vec2(3.25,.64),0.));
+   float model=length(max(abs(o.xz-vec2(6.43,3.55))-vec2(1.38,1.07),0.));
+   float ao=1.-.50*(1.-smoothstep(.0,.77,min(model,min(desk,reception))))*(1.-smoothstep(.08,.33,o.y));
+   ao*=1.-.35*edge*(1.-smoothstep(.06,1.33,o.y));
+   float glow=pow(max(0.,-o.z/9.),2.)*.37;
+   vec3 amb=vec3(.797,.746,.658)+vec3(1.,.84,.62)*light;
+   vec3 reflected=mix(vec3(.72,.925,1.),vec3(1.,.53,.21),sunset);
+   vec3 lamp=o-vec3(1.62,1.33,-4.73);
+   vec3 pend=o-vec3(6.48,2.36,3.32);
+   vec3 room=amb+reflected*glow;
+   room+=vec3(1.,.79,.48)*(.41/(1.+dot(lamp,lamp)*5.)+.34/(1.+dot(pend,pend)*.44));
+   vec3 interior=base*room*ao;
+   if(k==5.)interior=base*1.29;
+   if(o.y>4.05)interior+=vec3(.32,.26,.2)*light*3.;
+   if(o.y<.156){
+     interior*=.896+.14*texture2D(stone,p.xz*.28).r;
+     if(o.z>-.5){
+       float edge=abs(fract(o.x*.86)*2.-1.);
+       float beam=pow(clamp(1.+d.y,0.,1.),4.);
+       interior+=vec3(.99,.85,.65)*beam*.15*(.45+.55*smoothstep(.62,.76,edge));
+     }
+   }
+   if(k==0.||k==6.)interior*=.855+.138*n.y+.076*n.x-.082*n.z;
+   if(k==60.){
+     vec2 cell=abs(fract(v*vec2(5.,1.))-.5);
+     float pane=1.-smoothstep(.22,.4,max(cell.x*.71,cell.y));
+     interior=base*(.93+.12*n.x-.21*n.z-.21*pane)*(.78+.31*smoothstep(.84,.95,o.y));
+   }
+   if(k==61.){
+     vec3 ray=reflect(d,n);
+     float rim=1.-min(1.,abs(dot(n,d)));
+     interior=base*(.75+.33*ray.y+.27*rim)+vec3(.31,.28,.19)*(1.-smoothstep(.0,.23,abs(ray.y-.51)));
+   }
+   if(k==62.){
+     vec2 st=abs(n.y)>.5?p.xz:vec2(abs(n.z)>.5?p.x:p.z,p.y);
+     interior*=.75+.13*n.y+.11*n.x-.06*n.z+.28*texture2D(stone,st*1.12).r;
+     interior+=vec3(.113,.102,.083)*pow(1.-min(1.,abs(dot(n,d))),3.);
+   }
+   if(o.y>.91&&o.y<.928&&desk<.01){
+     float pad=length(max(abs(o.xz-vec2(.47,-5.12))-vec2(.72,.39),0.));
+     float column=length(o.xz-vec2(-.4,-5.05));
+     interior*=.7+.30*smoothstep(0.,.093,min(pad,column-.15));
+   }
+   gl_FragColor=vec4(interior,1.);
+   return;
+  }
   // Poured concrete and bridge soffits. Only nearby beams sample grain or
   // show formwork ties. The existing stone image supplies the aggregate.
-  if(k>=56.&&dist<147.){
+  if(k>=56.&&k<60.&&dist<147.){
     vec2 st=abs(n.y)>.5?p.xz:vec2(abs(n.z)>.5?p.x:p.z,p.y);
     vec2 part=abs(fract((st+.062)/vec2(1.5,.92))-.5);
     float grain=texture2D(stone,st*vec2(.328,.299)).g;
@@ -299,22 +353,6 @@ export async function graphics(renderer) {
   }
   if(k==4.&&abs(dot(d,n))<.22)discard;
   if(k>=10.&&k<30.)color*=.82+.18*smoothstep(0.,12.,p.y);
-  vec3 o=vec3(p.x-civic.x,p.y,p.z-civic.y);
-  if(abs(o.x)<9.31&&abs(o.z)<8.91&&o.y<4.2){
-   vec2 spot=mod(o.xz+vec2(3.,.5),vec2(6.,3.))-vec2(3.,1.5);
-   float light=exp(-dot(spot,spot)*.4)*.18;
-   float edge=1.-smoothstep(0.,.69,min(9.36-abs(o.x),9.-abs(o.z)));
-   float chair=length(max(abs(o.xz-vec2(.5,-5.1))-vec2(1.96,.8),0.));
-   float reception=length(max(abs(o.xz-vec2(.36,1.58))-vec2(3.25,.64),0.));
-   float ao=1.-.44*(1.-smoothstep(.0,.7,min(chair,reception)))*(1.-smoothstep(.08,.28,o.y));
-   ao*=1.-.3*edge*(1.-smoothstep(.06,1.2,o.y));
-   float windowGlow=pow(max(0.,-o.z/9.),2.)*.38;
-   color=base*(vec3(.75,.693,.59)+vec3(1.,.81,.58)*light+vec3(.76,.92,1.)*windowGlow)*ao;
-   if(k==5.)color=base*1.29;
-   if(o.y>4.05)color+=vec3(.32,.26,.2)*light*3.;
-   if(o.y<.15)color*=.9+.12*texture2D(stone,p.xz*.28).r;
-   if(k==0.)color*=.87+.14*n.y+.06*n.x-.06*n.z;
-  }
   float f=1.-exp(-pow(dist*fog,1.85));
   gl_FragColor=vec4(mix(color,haze(),f),1.);
  }`

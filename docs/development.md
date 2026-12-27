@@ -39,6 +39,8 @@ The browser tests require Google Chrome on the development machine. They open fr
 ```sh
 mkdir -p review
 node tools/desktop.mjs
+node tools/diorama.mjs
+TEST_LOCALE=en-US node tools/xrdiorama.mjs
 node tools/plan.mjs
 TEST_LOCALE=en-US node tools/xrplan.mjs
 node tools/language.mjs

@@ -1,3 +1,6 @@
+import { civicBoards, hallTouch, ringBell } from './civic-art.js'
+import { officeFurniture } from './city-hall.js'
+import { makeCursor, makeRelief, insideLobby, neighborhoodKey, scaleTracks } from './diorama.js'
 import {
   drives,
   assist,
@@ -189,7 +192,9 @@ let renderer,
   map,
   grid,
   hall,
-  signs = []
+  signs,
+  furniture,
+  boardsChanged = true
 const camera = new T.PerspectiveCamera(48, 1, 0.14, 2450),
   scene = new T.Scene(),
   rig = new T.Group()
@@ -234,35 +239,6 @@ function save(slot = 'auto') {
     notify(tr('保存できませんでした。ストレージを確認してください'))
     return false
   }
-}
-function planes() {
-  for (let o of signs) {
-    world.remove(o.mesh)
-    o.tex.dispose()
-    o.mesh.material.dispose()
-    o.mesh.geometry.dispose()
-  }
-  signs = []
-  function panel(x, y, z, w, h, angle, mode) {
-    let can = document.createElement('canvas')
-    can.width = 1024
-    can.height = Math.round((1024 * h) / w)
-    let tex = new T.CanvasTexture(can)
-    tex.colorSpace = T.SRGBColorSpace
-    tex.anisotropy = 4
-    let mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex }))
-    mesh.position.set(x + hall.x * L, y, z + hall.z * L)
-    mesh.rotation.y = angle
-    world.add(mesh)
-    signs.push({ mesh, can, tex, mode })
-  }
-  panel(0.08, 2.85, -0.42, 5.42, 2.34, 0, 'stats')
-  panel(-5.64, 3.69, -0.441, 3.4, 0.67, 0, 'door')
-  panel(5.72, 2.31, -0.79, 4.88, 2.42, pi, 'rail')
-  panel(-0.71, 1.49, -5.271, 0.89, 0.48, pi, 'desk')
-  panel(-0.71, 1.51, -5.187, 0.32, 0.12, 0, 'seal')
-  panel(0.54, 0.56, -4.4, 1.17, 0.226, 0, 'seal')
-  panel(-5.4, 2.08, 8.74, 3, 1.1, pi, 'exit')
 }
 let timetableKey = '',
   named = '',
@@ -312,72 +288,94 @@ function askName(isNew) {
 }
 function readouts() {
   setTitle()
-  for (let { can, tex, mode } of signs) {
-    let g = can.getContext('2d'),
-      w = can.width,
-      h = can.height
-    const fill = (c, x, y, a, b) => {
-      g.fillStyle = c
-      g.fillRect(x, y, a, b)
-    }
-    fill('#153442', 0, 0, w, h)
-    fill('#55d8c6', 0, 0, w, 9)
-    function label(s, x, y, size, color = 'white') {
-      g.fillStyle = color
-      g.font = size + 'px ' + (lang === 'ja' ? 'JP, sans-serif' : 'Arial, JP, sans-serif')
-      g.fillText(s, x, y, g.textAlign === 'center' ? 976 : x === 46 ? (y === 82 ? 632 : 945) : 265)
-    }
-    if (mode === 'seal') {
-      g.textAlign = 'center'
-      label(c.name, 512, h * 0.65, h * 0.4, '#ffdf99')
-    } else if (mode === 'door' || mode === 'exit') {
-      g.textAlign = 'center'
-      label(
-        mode === 'door' ? tr('市 長 執 務 室') : prefix() + tr('市役所　正面玄関'),
-        512,
-        h * 0.52,
-        h * 0.38,
-        '#ffe1a5'
-      )
-      label(
-        mode === 'door' ? 'O F F I C E   O F   T H E   M A Y O R' : 'C I T Y   H A L L',
-        512,
-        h * 0.82,
-        h * 0.14
-      )
-    } else {
-      let rail = mode === 'rail',
-        finance = mode === 'desk'
-      label(
-        rail ? tr('汐風線　運行報告') : finance ? tr('市長決裁　月次予算') : c.name + tr('　市政だより'),
-        46,
-        82,
-        53
-      )
-      label(now(c.m), 723, 79, 37, '#98c4ca')
-      let items = rail
-        ? [
-            tr('鉄道通勤　') + num(s.riders) + tr('人'),
-            tr('運賃　') + c.fare + tr('円　　毎時 ') + c.freq + tr(' 本'),
-            tr('営業収支　') + format(s.fareIncome - s.railCost)
-          ]
-        : finance
-          ? [
-              tr('税収　') + cash(s.income - s.fareIncome - s.busIncome),
-              tr('歳出　') + cash(s.expenses + s.debt),
-              tr('当月収支　') + format(s.netCash)
-            ]
-          : [
-              tr('人口　') + num(s.pop) + tr('人　　　満足度　') + s.happiness + '%',
-              tr('月間収支　') + format(s.netCash),
-              tr('次の目標　') + (goals[c.medal]?.[0] || tr('全目標達成'))
-            ]
-      items.forEach((v, i) =>
-        label(v, 46, 116 + (h - 130) * ((i + 0.7) / 3), i === 2 ? 38 : 46, i === 0 ? '#75e5cc' : '#e4f0ef')
-      )
-    }
-    tex.needsUpdate = true
+  boardsChanged = true
+}
+// These objects live outside the solar bake. A high-detail model and a
+// single cursor are only needed for visitors in the lobby.
+let relief,
+  modelKey = '',
+  modelChanged = true,
+  modelCursor,
+  modelTarget
+function modelDetail(near) {
+  if (near && !signs) {
+    signs = civicBoards()
+    world.add(signs.mesh)
   }
+  if (near && !furniture) {
+    furniture = officeFurniture(hall, mat)
+    world.add(furniture)
+  }
+  if (near && boardsChanged) {
+    signs.paint(c, s, hall)
+    boardsChanged = false
+  }
+  if (signs) signs.mesh.visible = near
+  if (furniture) furniture.visible = near
+  if (near && modelChanged) {
+    const rail = scaleTracks(hall, s.tracks),
+      key = neighborhoodKey(c, hall, rail)
+    if (key !== modelKey) {
+      if (relief) {
+        world.remove(relief.mesh)
+        relief.mesh.geometry.dispose()
+      }
+      relief = makeRelief(c, hall, mat, rail)
+      world.add(relief.mesh)
+      modelKey = key
+    }
+    modelChanged = false
+  }
+  if (relief) relief.mesh.visible = near && foot.z > hall.z * L - 1.35 && !vehicle
+  if (!near || !walk || vehicle) hideTarget()
+}
+function hideTarget() {
+  modelTarget = null
+  if (modelCursor) modelCursor.visible = false
+}
+function pickModel(rc) {
+  hideTarget()
+  if (
+    !walk ||
+    vehicle ||
+    !signs?.mesh.visible ||
+    Math.abs(foot.x - hall.x * L) > 9.4 ||
+    Math.abs(foot.z - hall.z * L) > 8.9 ||
+    tab === 'plan'
+  )
+    return
+  const m = (insideLobby(hall, foot) && relief?.hit(rc)) || hallTouch(rc, signs.mesh, hall, foot)
+  if (m) {
+    if (!modelCursor) {
+      modelCursor = makeCursor()
+      world.add(modelCursor)
+    }
+    modelTarget = m
+    modelCursor.rotation.x = m.wall ? pi / 2 : 0
+    modelCursor.scale.setScalar(m.scale || 1)
+    modelCursor.material.color.set(m.action ? 0xffce67 : 0x43fff1)
+    modelCursor.position.set(m.wx, m.roof + 0.004, m.wz)
+    modelCursor.visible = true
+    return m
+  }
+}
+function visitModel(m) {
+  if (!m || !walk || vehicle) return
+  if (m.action) {
+    hideTarget()
+    if (m.action === 'letters' && !mute) ringBell()
+    if (xr) return vr.civicPage(m.action)
+    return action(m.action)
+  }
+  if (!insideLobby(hall, foot)) return
+  const a = at(c, m.x, m.z)
+  hideTarget()
+  if (a?.t === 'hall') return enter('hall')
+  return enter(m)
+}
+function modelMouse(e) {
+  ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, camera)
+  return pickModel(ray)
 }
 let shadowX = Infinity,
   shadowZ = 0,
@@ -391,6 +389,7 @@ function detail(eye, lite) {
     x = center.x
     z = center.z
   }
+  modelDetail(walk && Math.abs(x - hall.x * L) < 26 && Math.abs(z - hall.z * L) < 29)
   const bayDistance = Math.hypot(x - 265, z + 45)
   const closeBay = walk
     ? bayDistance < 225 || vehicle?.kind === 'boat'
@@ -409,14 +408,20 @@ function detail(eye, lite) {
 }
 function rebuild() {
   let model = cityModel(c, s, mat, built)
+  modelChanged = true
   built = model.mesh
   blocks = model.blocks
   city.add(built)
   let a = Object.values(c.map).find((b) => b.t === 'hall')
   if (hall !== a) {
+    if (furniture && (hall?.x !== a.x || hall?.z !== a.z)) {
+      world.remove(furniture)
+      furniture.geometry.dispose()
+      furniture = null
+    }
     hall = a
     U.civic.value.set(a.x * L, a.z * L)
-    planes()
+    boardsChanged = true
   }
   // World local coordinates also define the fixed solar shadow projection.
   shadowX = Infinity
@@ -619,6 +624,7 @@ function postedLetter(was) {
 }
 function mark(p) {
   hover = p
+  if (!p && walk && !xr) hideTarget()
   if (!p || walk || bid || !land(p.x, p.z)) {
     highlight.visible = false
     return
@@ -790,14 +796,19 @@ function enter(which) {
   const options = {
     hall: [X, Z + 17.68, 0],
     office: [X - 3.75, Z - 2.36, -0.775],
-    seat: [X + 0.04, Z - 6.62, 2.87],
+    seat: [X + 0.45, Z - 6.54, 3.09],
     bay: [184, 10, -0.85],
     dock: [218, 10, -pi / 2],
     marina: [185, -20, -pi / 2],
     shops: [L * 3 + 9.7, 36, -0.87],
-    lobby: [X, Z + 6.4, 0]
+    lobby: [X, Z + 6.4, 0],
+    miniature: [X + 4.27, Z + 5.62, -0.77]
   }
   let [x, z, yaw] = options[which] || [which.x * L, which.z * L + 11.3, 0]
+  if (typeof which === 'object' && at(c, which.x, which.z)?.t === 'road') {
+    const sidewalk = sidewalkExit(c, { x, z: which.z * L + 3, yaw }, valid)
+    if (sidewalk) ({ x, z, yaw } = sidewalk)
+  }
   if (!valid(x, z)) {
     if (typeof which === 'string') {
       if (which === 'hall') return enter('lobby')
@@ -823,7 +834,16 @@ function enter(which) {
     x,
     z,
     yaw,
-    pitch: which === 'hall' ? 0.206 : which === 'lobby' ? 0.16 : which === 'seat' ? -0.144 : 0
+    pitch:
+      which === 'miniature'
+        ? -0.228
+        : which === 'hall'
+          ? 0.206
+          : which === 'lobby'
+            ? 0.16
+            : which === 'seat'
+              ? -0.144
+              : 0
   }
   mark(null)
   layers()
@@ -989,7 +1009,7 @@ function drivingPose() {
   return vehicle ? vehiclePose(vehicle) : null
 }
 function chairView() {
-  return Math.abs(foot.x - hall.x * L - 0.04) < 0.36 && Math.abs(foot.z - hall.z * L + 6.56) < 0.35
+  return Math.abs(foot.x - hall.x * L - 0.45) < 0.36 && Math.abs(foot.z - hall.z * L + 6.56) < 0.35
 }
 function place() {
   let dx = foot.x - hall.x * L,
@@ -1003,13 +1023,41 @@ function place() {
         : ''
     return progress + caption(vehicle, xr)
   }
-  if (trail?.start)
+  if (modelTarget?.action)
+    return (
+      (modelTarget.action === 'letters'
+        ? tr('ベルで街の手紙を開く')
+        : modelTarget.action === 'album'
+          ? tr('スタンプ旅')
+          : modelTarget.action === 'rail'
+            ? tr('鉄道の混雑')
+            : tr('政策試算')) + (xr ? tr('　右トリガーで開く') : tr('　クリックで開く'))
+    )
+  if (trail?.start && !modelTarget)
     return stampHints()[trail.id] + '　' + Math.ceil(Math.hypot(foot.x - trail.x, foot.z - trail.z)) + ' m'
   if (desk)
     return Math.hypot(dx - 0.5, dz + 5) < 3.45
       ? tr('市長執務室　｜　机で市政を開く　') + (xr ? tr('A ボタン') : tr('E キー'))
       : tr('市長執務室　｜　窓側の机で市政を確認')
-  if (Math.abs(dx) < 9.5 && dz >= -0.55 && dz < 9) return tr('市庁舎ロビー　｜　受付の左奥が市長執務室です')
+  if (insideLobby(hall, foot)) {
+    if (modelTarget) {
+      const m = modelTarget,
+        a = at(c, m.x, m.z)
+      return (
+        (a ? types[a.station ? 'rail' : a.t][0] : tr('空き地')) +
+        '　' +
+        (m.x + 40) +
+        '−' +
+        (m.z + 26) +
+        (xr ? tr('　右トリガーでこの区画へ') : tr('　クリックでこの区画へ'))
+      )
+    }
+    return xr
+      ? tr('街の模型　｜　建物を指して右トリガーで街の中へ')
+      : tr('街の模型　｜　建物をクリックして街の中へ')
+  }
+  if (Math.abs(dx) < 9.5 && dz >= -0.55 && dz < 9)
+    return tr('ロビー　｜　ベルで手紙を確認　左奥に執務室、右に街の模型')
   if (Math.abs(dx) < 9 && dz >= 9 && dz < 23)
     return (
       tr('市庁舎前　｜　中央の玄関から入れます　') +
@@ -1041,6 +1089,7 @@ function inspectLocal(a) {
 }
 function moveFoot(dx, dz) {
   if (ride !== -1) return
+  if (!xr && (dx || dz)) hideTarget()
   if (valid(foot.x + dx, foot.z)) foot.x += dx
   if (valid(foot.x, foot.z + dz)) foot.z += dz
 }
@@ -1127,7 +1176,10 @@ function stampTour() {
   const { id } = trail
   trail = null
   marker(null, false, t)
-  if (addStamp(c, id)) save()
+  if (addStamp(c, id)) {
+    boardsChanged = true
+    save()
+  }
   ui()
   const label = stampTitles()[id] + tr('　スタンプ獲得！')
   if (xr) return vr.stamp(id, label)
@@ -1320,6 +1372,7 @@ function ui() {
         : [
             ['leave', 'Map', tr('上空へ')],
             ['hall', 'Landmark', tr('市庁舎')],
+            ['miniature', 'Building2', tr('街の模型')],
             ['shops', 'Building2', tr('商店街')],
             ['bay', 'Trees', tr('海辺')],
             ['ride', 'TrainFront', tr('電車')],
@@ -2078,7 +2131,7 @@ function action(k) {
   }
   if (['help', 'save', 'city', 'budget', 'rail', 'layers', 'buses'].includes(k))
     return panel(tab === k ? '' : k)
-  if (['hall', 'bay', 'shops', 'office', 'lobby', 'seat'].includes(k)) return enter(k)
+  if (['hall', 'bay', 'shops', 'office', 'lobby', 'seat', 'miniature'].includes(k)) return enter(k)
   if (k === 'site') return enter(at(c, sel.x, sel.z)?.t === 'hall' ? 'hall' : sel)
   if (k === 'transfer') return changeTrain()
   if (k === 'nextStop' || k === 'prevStop') {
@@ -2340,6 +2393,7 @@ function controls() {
   }
   game.onpointerdown = (e) => {
     if (xr) return
+    hideTarget()
     game.setPointerCapture(e.pointerId)
     ptr = { x: e.clientX, y: e.clientY, dist: 0, rot: e.button === 2 || e.shiftKey }
     if (bidLocked) {
@@ -2358,6 +2412,7 @@ function controls() {
     if (xr) return
     if (!ptr) {
       if (!walk) mark(tool === 'look' ? null : point(e))
+      else if (!vehicle) modelMouse(e)
       return
     }
     let x = e.clientX - ptr.x,
@@ -2395,6 +2450,7 @@ function controls() {
       cancelBid()
       return
     }
+    if (stroke.dist < 5 && walk && !vehicle && !stroke.rot) return visitModel(modelMouse(e))
     if (stroke.dist < 5 && !walk) {
       if (stroke.rot) back()
       else act(point(e, ['look', 'up', 'del'].includes(tool)))
@@ -2406,6 +2462,7 @@ function controls() {
   }
   game.onpointerleave = () => {
     if (!ptr) mark(null)
+    hideTarget()
   }
   window.onkeydown = (e) => {
     if ($('#namebox').open || xr || e.metaKey || e.ctrlKey || e.altKey) return
@@ -2519,6 +2576,9 @@ async function start() {
     shadowX = Infinity
   }
   vr = xrControls({
+    pickModel,
+    visitModel,
+    hideTarget,
     roadOffer,
     roadApprove,
     roadMap,
@@ -2701,6 +2761,17 @@ async function start() {
     window.qa = {
       bid: () => bid,
       proposeLots,
+      modelTarget: () => modelTarget,
+      hallPoint: (x, y, z) => {
+        const p = new V(hall.x * L + x, y, hall.z * L + z).project(camera)
+        return { x: ((p.x + 1) * innerWidth) / 2, y: ((1 - p.y) * innerHeight) / 2 }
+      },
+      modelPoint: (x, z) => {
+        const cell = relief?.cells.find((a) => a.x === x && a.z === z)
+        if (!cell) return
+        const point = new V(cell.wx, cell.roof, cell.wz).project(camera)
+        return { x: ((point.x + 1) * innerWidth) / 2, y: ((1 - point.y) * innerHeight) / 2, cell }
+      },
       projectLot: (x, z) => {
         const point = new V(x * L, 0, z * L).project(camera)
         return { x: ((point.x + 1) * innerWidth) / 2, y: ((1 - point.y) * innerHeight) / 2 }

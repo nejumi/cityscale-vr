@@ -53,3 +53,21 @@ The stop signs reuse two cells of the existing city atlas. Signs redraw after a 
 Distant boats, shared terrain and detailed boats occupy consecutive ranges in a single indexed mesh. Sliding the draw range switches the outer section without rebuilding the coastline. The close passenger deck is created at first boarding, with 3,064 triangles. The water reuses the baked solar depth map for shadows and the existing surface noise for the wake.
 
 The initial version of this harbor pushed the dense stereo overview to 241,034 triangles. With the distance switch, reduced ridge detail and fewer degenerate faces, the same shot measured 227,918 triangles in 58 calls, or 189,394 in 52 calls in light mode. The City Hall view measured 85,990 in 38 calls. The train interior and exterior together took 114,822 in 50 calls. Overview geometry and instance arrays occupied 35,353,344 bytes.
+
+## City Hall and the car
+
+The desk, lobby model and signs are built when someone approaches City Hall at street level. Ten boards share a 2,048 × 1,024 canvas and a single draw per eye. Changes to zoning, building size or active tracks can rebuild the model. An increase in occupancy alone leaves the vertex buffers alone. The touch label redraws its canvas when the label changes.
+
+The 0.8 comparison uses the same developed map and the new driving cabin on both sides of the City Hall changes. Each pair shows the sum for both eyes. The new lobby and desk views include the pointer and its label when aimed at an interactive object.
+
+| Scene | Triangles before | Triangles after | Calls before | Calls after |
+| --- | ---: | ---: | ---: | ---: |
+| City model | 227,918 | 220,194 | 58 | 44 |
+| City model, light mode | 189,394 | 181,670 | 52 | 38 |
+| City Hall entrance | 85,990 | 93,294 | 38 | 30 |
+| Lobby | 98,350 | 100,406 | 40 | 36 |
+| Mayor’s seat | 107,054 | 108,774 | 42 | 36 |
+| Driver’s seat | 119,194 | 111,498 | 40 | 40 |
+| Train | 114,822 | 107,098 | 50 | 36 |
+
+The overview uses 35,121,484 bytes for geometry and instance data. In particular, the entrance now submits more triangles to show the lobby model and furniture. The overhead view saves work by excluding them. The car interior has a separate wheel and cabin shell, limited to a combined 5,400 triangles. The digital instruments and navigator have independent update checks. A stopped vehicle with no changes to its instruments can skip both canvas uploads.
