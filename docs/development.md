@@ -100,6 +100,14 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 
 [The file codec](../src/save.js) writes a versioned JSON envelope with a city and its local history. Imported files are limited to 2 MiB. The reader copies the supported fields into fresh data objects, checks map coordinates, validates population limits and requires the gateway and one City Hall. Add new persistent state to this codec and [its round-trip tests](../tests/save.test.js) alongside changes to the model. The stress test exports and reopens a full map. A file import requires a preview and confirmation before a backup and an autosave are written.
 
+### Send a city with the game
+
+The [local sender](../tools/quest/send.js) validates a selected JSON file with the game codec and encodes a new copy using only known fields. The [receiver](../tools/quest/receive.js) accepts one optional save on the same channel as the game. The [frame reader](../tools/quest/parcel.js) requires a declared length and checksum for the save. It limits individual frames to 16 KiB and separates the two byte streams. Only a game matching the independently embedded release digest can start. A save is untrusted data, including when its transport checksum matches.
+
+If the current game is already in IndexedDB, **Receive a city only** uses that verified copy and skips the game transfer. The receiver hands the save to the game as a single in-memory string. The game deletes that property, validates the save, pauses time and presents the usual confirmation dialog. The receiver never writes a city directly into a save slot.
+
+Serve `receiver/` on loopback port 5241 after `npm run quest`. Run `node tools/transfertest.mjs` for a game-only transfer and `node tools/citytransfer.mjs` for combined delivery, a second city, cancellation and backup restoration. Both tests use isolated browser profiles. Use `TEST_LOCALE=en-US` to repeat in English. The city test writes preview screenshots without transfer codes. Run `node tools/linkshots.mjs` after both locales to update the two READMEs.
+
 ## Scenarios
 
 [Scenario setup](../src/courses.js) creates ordinary cities. The harbor start funds the project and runs the same monthly simulation that a player would until the crane unlocks. The transit start removes Central Station and cuts the passenger service. [Award rules](../src/assignments.js) have no dependency on rendering. The commuter streak uses the closed month's ridership, traffic and operating result plus the actual closing balance. A forecast only settles its own copy. Stamp, crane and mail milestones can settle even while paused. Awards stay on the desk in that city after subsequent edits. The [browser](../tools/courses.mjs) and [headset](../tools/xrcourses.mjs) scripts follow the highlighted lots through to the desk.

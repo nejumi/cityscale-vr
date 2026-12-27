@@ -195,7 +195,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.14.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.14.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.15.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.15.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
@@ -204,7 +204,16 @@ For the public receiver, use the matching [v0.14.0 source](https://github.com/ne
 
 The hosted receiver accepts only the matching build. For a modified game, configure your own HTTPS receiver address in [the build script](tools/quest/build.mjs) before building, then serve only `receiver/index.html` at that address. Keep the sender local. WebRTC carries the game between devices. PeerJS and Google STUN help establish the connection and receive network information such as IP addresses.
 
-**Saves are per browser.** Transferring the game does not copy your city. The city menu has three manual slots in addition to autosave. Clearing site data removes local saves.
+### Take your own city into VR
+
+Choose **Export** in the city menu on your computer. In the sender, click **Choose a city save (optional)** and select the exported JSON before sending. Leave this field empty to send only the game.
+
+| Already have this build? | Check the incoming city |
+| --- | --- |
+| ![Quest offers Launch game, Receive a city only and Remove game](docs/images/en-transfer-saved.jpg) | ![A new city with 7,005 residents awaits confirmation while the original city remains open](docs/images/en-transfer-confirm.jpg) |
+| Choose **Receive a city only** on Quest. Select your file on the computer and enter the new code. Only the save travels this time. | Check the name, date and population before entering VR. Choose **Replace city** or **Cancel**. Switching keeps one backup of the previous city. |
+
+**Saves are per browser.** The transfer copies one city. Later changes stay on each device. The city menu has three manual slots in addition to autosave. Clearing site data removes local saves.
 
 Open the city menu and choose **Export** to keep a portable JSON file. Use **Import** in another browser to preview the name, budget and stamps before switching cities. The language setting stays on each device. In VR, **Manage → City saves** lets you switch between local slots. File selection is available outside immersive mode.
 
