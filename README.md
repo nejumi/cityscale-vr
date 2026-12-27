@@ -32,6 +32,16 @@ Open **Manage → Rail loads** in VR or the **Rail** tab in the budget on deskto
 
 Press **R → Plan a journey** or use the train menu in **Explore**. Pick **West Industrial** and **Harbor Park** to stay on board through **Shiomi Central**. Add a station where two tracks cross to open an interchange. The train waits there until you select **Transfer** or press **K** on desktop.
 
+## Take the bus network to street level
+
+| Check service on the map | Watch a bus pull in |
+| --- | --- |
+| ![City buses, operating balance, and the route between two stops](docs/images/en-busfleet-ui.jpg) | ![Bus B01 at a stop beneath the elevated railway](docs/images/en-bus.jpg) |
+
+Try **Budget → Buses** on desktop or **Manage → City buses** in VR. Stops on different roads connect automatically. Change the frequency, check seat availability and compare your budget under both timetables. Each transfer uses space on the next bus and costs passengers a single fare for the entire trip.
+
+Walk down to the curb. The sign shows the same route map and frequency. Watch buses pull in, cars queue at the lights and pedestrians wait for a safe crossing window.
+
 ## Read the mail at City Hall
 
 | A letter from Haru | Two sites for a new park |
@@ -76,7 +86,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.5.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.5.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.6.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.6.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.

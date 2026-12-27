@@ -82,6 +82,11 @@ try {
           })
         }
         if (name === 'loads') qa.action('layer7')
+        if (name === 'busfleet') {
+          qa.action('layer8')
+          qa.angle({ x: 24, z: 0, dist: 265, yaw: -0.31, pitch: 0.749 })
+          qa.action('buses')
+        }
         if (name === 'dispatch') {
           qa.action('rail')
           document.querySelector('.sectionFlow').scrollIntoView({ block: 'center' })

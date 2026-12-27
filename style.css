@@ -1346,3 +1346,31 @@ aside .paper {
     display: none;
   }
 }
+
+/* Keep the layer key in the map area when a management panel is open. */
+#legend {
+  max-width: min(390px, calc(100vw - 320px));
+}
+#legend button {
+  color: var(--mint);
+  padding: 5px 0 0;
+}
+#ui:has(aside:not([hidden])) #legend {
+  right: calc(var(--edge) + 478px);
+  max-width: min(342px, calc(100vw - 790px));
+}
+@media (max-width: 986px) {
+  #ui:has(aside:not([hidden])) #legend {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  #legend {
+    top: auto;
+    bottom: 158px;
+    left: 10px;
+    right: auto;
+    max-width: calc(100vw - 78px);
+    padding: 8px 12px;
+  }
+}

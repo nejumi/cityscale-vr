@@ -218,7 +218,36 @@ export async function graphics(renderer) {
     vec2 origin=vec2(k==53.?512.:688.,0.);
     vec2 scale=vec2(k==53.?176.:336.,256.);
     base*=texture2D(signs,(origin+2.+v*(scale-4.))/1024.).rgb;
-  }else if(k>=40.)base*=atlas(signs,k-40.,vec2(2.,8.),v).rgb;
+  }else if(k>=40.&&k<56.)base*=atlas(signs,k-40.,vec2(2.,8.),v).rgb;
+  // Poured concrete and bridge soffits. Only nearby beams sample grain or
+  // show formwork ties. The existing stone image supplies the aggregate.
+  if(k>=56.&&dist<147.){
+    vec2 st=abs(n.y)>.5?p.xz:vec2(abs(n.z)>.5?p.x:p.z,p.y);
+    vec2 part=abs(fract((st+.062)/vec2(1.5,.92))-.5);
+    float grain=texture2D(stone,st*vec2(.328,.299)).g;
+    float seam=smoothstep(.485,.498,max(part.x,part.y));
+    float amount=1.-smoothstep(33.,128.,dist);
+    base*=mix(1.,.889+.31*grain-.127*seam,amount);
+    if(dist<29.){
+      vec2 hole=(part-vec2(.327,.274))*vec2(1.5,.92);
+      base*=1.-.34*(1.-smoothstep(.012,.028,length(hole)));
+    }
+    if(k==59.){
+      base*=.67+.33*smoothstep(.09,1.2,p.y);
+      if(p.y>.19&&p.y<1.14){
+        float stripe=step(.5,fract((p.y+st.x*.78)*2.63));
+        base=mix(base,mix(vec3(.133,.143,.168),vec3(.9,.64,.14),stripe),.92*amount);
+      }
+      if(p.y>1.14&&p.y<1.19)base*=.6;
+    }
+    if(k==57.||k==58.){
+      float u=k==57.?p.z:p.x;
+      float a=abs(fract((u+.33)/.75)-.5);
+      float side=1.-smoothstep(.24,.47,a);
+      float bay=abs(fract(((k==57.?p.x:p.z)+12.)/24.)-.5);
+      base*=mix(1.,.67+.29*side-.245*smoothstep(.45,.5,bay),amount);
+    }
+  }
   float lit=k==4.?.75:max(dot(sun,n),0.);
   float vis=lit>.01?sh(p+n*.16):0.;
   vec3 ambient=mix(vec3(.565,.636,.74),vec3(.47,.49,.61),sunset);
@@ -249,7 +278,7 @@ export async function graphics(renderer) {
     vec3 warmth=mix(vec3(1.,.59,.29),vec3(.82,.90,.9),home?.04:smoothstep(.78,.99,light));
     color+=warmth*(.34+.35*light)*frame*pane*step(home?.46:.60,light)*sunset;
   }
-  if(k>=30.)color=mix(color,base*vec3(1.15,1.05,.93),.28+.48*sunset);
+  if(k>=30.&&k<56.)color=mix(color,base*vec3(1.15,1.05,.93),.28+.48*sunset);
   if(k==5.)color=base*(1.+.4*sunset);
   if(k==9.){
     vec2 junction=floor(p.xz/24.+.5);
@@ -407,7 +436,7 @@ export class Batch {
       v
     )
   }
-  box(x, y, z, w, h, d, col, k = 0, u = 1, v = 1, top = col) {
+  box(x, y, z, w, h, d, col, k = 0, u = 1, v = 1, top = col, underside = 0) {
     if (h <= 0) return
     this.wall(x, y, z + d / 2, w, h, 0, col, k, u, v)
     this.wall(x + w / 2, y, z, d, h, Math.PI / 2, col, k, u, v)
@@ -420,7 +449,8 @@ export class Batch {
         [x + w / 2, y, z - d / 2],
         [x + w / 2, y, z + d / 2],
         [x - w / 2, y, z + d / 2],
-        col
+        col,
+        underside
       )
   }
   beam(a, b, r, col, sides = 5, rt = r) {

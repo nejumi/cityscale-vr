@@ -1,5 +1,5 @@
 // Prepare matching English and Japanese screenshots for the two READMEs.
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, copyFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import sharp from 'sharp'
 mkdirSync('docs/images', { recursive: true })
@@ -7,12 +7,20 @@ for (const locale of ['en-US', 'ja-JP']) {
   const lang = locale.slice(0, 2)
   const shots = ['city-ui', 'office', 'car', 'train', 'policy-ui', 'album-ui']
   if (lang === 'en') shots.push('day', 'gold', 'streets', 'gondola')
-  shots.push('mail-ui', 'proposal-ui', 'dispatch-ui', 'loads-ui')
+  shots.push('mail-ui', 'proposal-ui', 'dispatch-ui', 'loads-ui', 'busfleet-ui')
   if (!process.argv.includes('--reuse'))
     execFileSync(process.execPath, ['tools/gallery.mjs', ...shots], {
       env: { ...process.env, TEST_LOCALE: locale },
       stdio: 'inherit'
     })
+  if (!process.argv.includes('--reuse')) {
+    execFileSync(process.execPath, ['tools/traffic.mjs'], {
+      env: { ...process.env, TEST_LOCALE: locale },
+      stdio: 'inherit'
+    })
+    copyFileSync('review/bus-front.jpg', 'review/' + lang + '-bus.jpg')
+  }
+  shots.push('bus')
   for (const shot of shots) {
     let single = ['day', 'streets', 'gold', 'gondola'].includes(shot)
     const width = shot === 'day' ? 1600 : shot.includes('-ui') ? 1280 : 960

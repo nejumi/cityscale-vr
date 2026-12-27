@@ -252,7 +252,7 @@ export function bodyPaint(atlas, U) {
     side: T.DoubleSide,
     uniforms: { atlas: { value: atlas }, sunset: U.sunset, eye: U.eye, fog: U.fog },
     vertexShader: `
- attribute vec4 tint;attribute vec3 motion; varying float braking;
+ attribute vec4 tint;attribute vec3 motion; varying float braking;varying vec3 coat;
  uniform vec3 eye;uniform float sunset,fog;
  varying vec2 coord; varying vec4 color; varying vec3 varnish;
  void main(){
@@ -263,7 +263,9 @@ export function bodyPaint(atlas, U) {
   vec3 n=normalize(mat3(instanceMatrix)*normal);
   float shade=.86+.13*max(n.y,0.)+.075*dot(n,vec3(.7,.2,.6));
   float edge=1.-abs(dot(n,dir));
-  color=vec4(tint.rgb*shade*mix(vec3(1.),vec3(1.,.81,.69),sunset)*instanceColor,tint.a);
+  coat=instanceColor;
+  color=vec4(tint.rgb*shade*mix(vec3(1.),vec3(1.,.81,.69),sunset),tint.a);
+  if(tint.a<.5&&tint.r>.81)color.rgb*=coat;
   varnish=vec3(.095*edge*edge*smoothstep(.3,1.,position.y)*(1.-.66*sunset),1.-exp(-dist*dist*fog*fog),sunset);
   braking=tint.a==12.?motion.z:motion.y;
   coord=uv;
@@ -278,7 +280,7 @@ export function bodyPaint(atlas, U) {
  }`,
     fragmentShader: `
  varying vec2 coord;varying vec4 color;varying vec3 varnish;
- uniform sampler2D atlas; varying float braking;
+ uniform sampler2D atlas; varying float braking;varying vec3 coat;
  float lamp(vec2 p,vec2 center,vec2 extent){
     return 1.-smoothstep(.72,1.14,length((p-center)/extent));
  }
@@ -304,8 +306,16 @@ export function bodyPaint(atlas, U) {
   if(color.a>11.5){
     base=vec3(.083,.102,.119)+vec3(.95,.57,.076)*numberLed(coord,braking);
   }else if(color.a>8.){
-    base*=texture2D(atlas,coord).rgb;
+    vec3 skin=texture2D(atlas,coord).rgb;
     vec2 px=vec2(coord.x,1.-coord.y)*1254.;
+    // Tint the bright, neutral body panels. Spokes, tires, glass, lamps
+    // and the grille retain their original colors and reflected scenery.
+    if(px.y>930.&&color.a<9.5){
+      float paint=smoothstep(.365,.72,min(skin.r,min(skin.g,skin.b)));
+      vec3 reflections=.08*vec3(.42,.66,.93)*(1.-paint)*smoothstep(.09,.32,skin.b);
+      skin=skin*mix(vec3(1.),coat,paint)+reflections;
+    }
+    base*=skin;
     // Brake lights, dusk headlights and the tail cab use the original UVs.
     if(px.x>730.){
       float red=0.,beam=0.;

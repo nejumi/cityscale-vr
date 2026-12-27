@@ -244,22 +244,49 @@ function railway(mat, c, s) {
       D = len * L,
       H = dx ? 7 : 14
     b.move(a.x * L + (dx * D) / 2, a.z * L + (dz * D) / 2)
-    let box = (x, y, z, w, h, d, color) =>
-      b.box(x * dx + z * dz, y, x * dz + z * dx, dx ? w : d, h, dx ? d : w, color)
+    let box = (x, y, z, w, h, d, color, finish = 0, soffit = 0) =>
+      b.box(
+        x * dx + z * dz,
+        y,
+        x * dz + z * dx,
+        dx ? w : d,
+        h,
+        dx ? d : w,
+        color,
+        finish,
+        1,
+        1,
+        color,
+        soffit
+      )
     // Leave the full two-car train on rails at either terminus.
     const start = buffers[index] & 1 ? 13 : 0,
       end = buffers[index] & 2 ? 13 : 0
     const shifted = (end - start) / 2,
       deck = D + start + end
-    box(shifted, H - 1, 0, deck, 1, 4.5, 0xadafac)
+    box(shifted, H - 1, 0, deck, 1, 4.5, 0xb5b5b0, 56, dx ? 57 : 58)
     for (let i of [-1, 1]) {
+      // Inverted channel girders without the buried top or hidden ends.
+      const u = shifted * dx + i * 1.62 * dz,
+        v = shifted * dz + i * 1.62 * dx
+      for (const q of [-1, 1])
+        b.wall(
+          u + q * 0.13 * dz,
+          H - 1.27,
+          v + q * 0.13 * dx,
+          deck,
+          0.27,
+          dx ? (q > 0 ? 0 : pi) : (q * pi) / 2,
+          0x5d6c72
+        )
+      b.floor(u, H - 1.26, v, dx ? deck : 0.36, dx ? 0.36 : deck, 0x778084)
       box(shifted, H, i * 0.75, deck, 0.18, 0.16, iron)
       box(shifted, H, i * 2.23, deck, 0.42, 0.15, grey)
     }
     for (let i = 0; i < len; i++) {
       let x = -D / 2 + L * (i + 0.5)
-      for (let k of [-1, 1]) box(x, 0, 5.5 * k, 0.89, H, 0.88, 0xb5b3ad)
-      box(x, H - 1.6, 0, 1.5, 0.75, 11.7, grey)
+      for (let k of [-1, 1]) box(x, 0, 5.5 * k, 0.89, H, 0.88, 0xb5b3ad, 59)
+      box(x, H - 1.6, 0, 1.5, 0.75, 11.7, grey, 56, 56)
     }
     section(
       () => {
@@ -283,7 +310,7 @@ function railway(mat, c, s) {
       aligned.add(t)
       b.move(t.x * L, t.z * L)
       for (let q of [-1, 1]) {
-        box(0, H - 0.4, 3.62 * q, 23.96, 1, 4.1, grey)
+        box(0, H - 0.4, 3.62 * q, 23.96, 1, 4.1, grey, 56, dx ? 57 : 58)
         box(0, H + 4.5, 3.86 * q, 22, 0.35, 4, 0xcee1e0)
         box(0, H + 0.6, 2.06 * q, 23.89, 0.035, 0.29, 0xffc853)
         for (let k = -9; k <= 9; k += 6) box(k, H + 0.6, 5.34 * q, 0.2, 4, 0.2, iron)
@@ -700,7 +727,7 @@ export function fleet(batch, n, colors, paint) {
 }
 export function life(root, U) {
   const paint = bodyPaint(U.fleet.value, U)
-  const colors = [0xffffff, 0xa1bbc2, 0x85abca, 0xffb2aa, 0xf4f1e1, 0x7295ae, 0xfdfdfd, 0xe0bc5e]
+  const colors = [0xffffff, 0xa1bbc2, 0x6896c6, 0xf4877a, 0xf4f1e1, 0x5a6a7a, 0xfdfdfd, 0xe0bc5e]
   const palette = colors.map((c) => new T.Color(c))
   const cars = fleet(exterior('auto'), 60, colors, paint),
     smallCars = fleet(exterior('auto', true), 60, colors, paint),

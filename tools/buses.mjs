@@ -56,6 +56,23 @@ try {
   await click('layer8')
   assert.equal(await p.evaluate(() => qa.state().layer), 8)
   await snap('bus-network')
+  await p.locator('#finance').click()
+  await click('buses')
+  for (const width of [1440, 1070, 876, 390]) {
+    await p.setViewportSize({ width, height: 800 })
+    const clear = await p.evaluate(() => {
+      const legend = document.querySelector('#legend').getBoundingClientRect()
+      const desk = document.querySelector('aside').getBoundingClientRect()
+      return (
+        !legend.width ||
+        (legend.right < desk.left &&
+          legend.left > document.querySelector('#goal').getBoundingClientRect().right)
+      )
+    })
+    assert(clear, 'Layer key conflicts at ' + width)
+  }
+  await p.setViewportSize({ width: 1420, height: 860 })
+  await p.locator('#close').click()
   await click('layer0')
   await p.evaluate(() => qa.action('letters'))
   await p.locator('[data-do^="accept-bus"]').click()
