@@ -1,0 +1,38 @@
+import { checkPanel } from './xr-panel.mjs'
+import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+const lang = (process.env.TEST_LOCALE || 'ja-JP').slice(0, 2)
+await checkPanel(async ({ p, snap, press, point }) => {
+  assert.equal(await p.evaluate(() => qa.state().walk), false)
+  await point(771, 184)
+  await point(918, 540)
+  assert.equal(await p.evaluate(() => qa.vr.aimStats().page), 25)
+  await snap('xr-cards-open')
+  await point(955, 447)
+  await p.waitForFunction(() => qa.cardState().image || qa.cardState().failed, null, { timeout: 8600 })
+  assert.equal(await p.evaluate(() => qa.cardState().image?.naturalWidth), 1080)
+  const url = await p.evaluate(() => qa.cardState().url)
+  writeFileSync('review/' + lang + '-xrpostcard.jpg', Buffer.from(url.split(',')[1], 'base64'))
+  await snap(lang + '-xr-cards')
+  await point(961, 680)
+  assert.equal(await p.evaluate(() => qa.vr.aimStats().page), 2)
+  await point(171, 305)
+  assert.equal(await p.evaluate(() => qa.state().walk), true)
+  await press('left', 'x-button')
+  await point(930, 534)
+  assert.equal(await p.evaluate(() => qa.vr.aimStats().page), 25)
+  await point(978, 445)
+  await p.waitForFunction(() => qa.cardState().count === 2, null, { timeout: 8000 })
+  writeFileSync(
+    'review/' + lang + '-xrstreetcard.jpg',
+    Buffer.from((await p.evaluate(() => qa.cardState().url)).split(',')[1], 'base64')
+  )
+  await snap(lang + '-xr-walk-cards')
+  await point(964, 518)
+  await p.waitForFunction(() => qa.cardState().index === 1 && qa.cardState().image, null, { timeout: 8000 })
+  assert.equal(await p.evaluate((url) => qa.cardState().url === url, url), true)
+  await point(970, 607)
+  await p.waitForFunction(() => qa.exhibit() && !qa.vr.aimStats().show, null, { timeout: 6100 })
+  await snap(lang + '-xr-office-photo')
+  console.log('VR postcards, camera and album in flight and on foot passed.')
+})

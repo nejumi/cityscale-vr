@@ -1,3 +1,12 @@
+import {
+  framedPrint,
+  cardTitle,
+  cardHTML,
+  cardState,
+  selectCard,
+  takePhoto,
+  downloadCard
+} from './postcards.js'
 import { gridSession, refit } from './grid-plan.js'
 import { gridHTML, gridTitle } from './grid-board.js'
 import {
@@ -375,6 +384,16 @@ function modelDetail(near) {
   }
   if (signs) signs.mesh.visible = near
   if (furniture) furniture.visible = near
+  if (exhibit) {
+    const picture = exhibit.picture
+    picture.visible =
+      near &&
+      !vehicle &&
+      foot.z < hall.z * L - 0.48 &&
+      foot.z > hall.z * L - 9.2 &&
+      Math.abs(foot.x - hall.x * L) < 9.5
+    if (picture.visible) picture.position.set(hall.x * L - 9.17, 2.04, hall.z * L - 4.47)
+  }
   if (near && modelChanged) {
     const rail = scaleTracks(hall, s.tracks),
       key = neighborhoodKey(c, hall, rail)
@@ -931,6 +950,7 @@ function enter(which) {
   const options = {
     hall: [X, Z + 17.68, 0],
     office: [X - 3.75, Z - 2.36, -0.775],
+    gallery: [X - 4.99, Z - 3.98, 1.454],
     seat: [X + 0.45, Z - 6.54, 3.09],
     bay: [184, 10, -0.85],
     dock: [218, 10, -pi / 2],
@@ -986,6 +1006,7 @@ function enter(which) {
                   ? -0.144
                   : 0
   }
+  if (which === 'gallery') foot.pitch = 0.096
   mark(null)
   layers()
   ui()
@@ -1683,6 +1704,26 @@ function lineReport() {
     pill('layer7', icon('TrainTrack') + tr('混雑区間を地図に表示'))
   )
 }
+let photoRequested = false,
+  exhibit
+async function frameCard() {
+  if (cardState().busy) return
+  if (!cardState().image) await selectCard(0, updateAlbum)
+  const { image } = cardState()
+  if (!image) return
+  exhibit ??= framedPrint(world)
+  exhibit.set(image)
+  enter('gallery')
+}
+function updateAlbum() {
+  if (xr) vr.refresh()
+  else if (tab === 'cards') panel('cards', true)
+}
+function shutter() {
+  if (photoRequested || cardState().busy) return
+  photoRequested = true
+  if (!xr) panel('cards')
+}
 function panel(k, steady = false) {
   if (plan && k !== 'plan') {
     plan = null
@@ -1702,7 +1743,11 @@ function panel(k, steady = false) {
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'powerGrid') {
+  if (k === 'cards') {
+    title = cardTitle()
+    ic = 'Camera'
+    html = cardHTML(pill)
+  } else if (k === 'powerGrid') {
     title = gridTitle()
     ic = 'Zap'
     html = gridHTML(gridFile(), { row, pill, badge })
@@ -1958,6 +2003,7 @@ function panel(k, steady = false) {
     html += pill('plan', icon('ChartSpline') + tr('1年後の政策効果を試算'))
     if (k === 'city' || k === 'budget')
       html +=
+        pill('cards', icon('Camera') + cardTitle() + '<small>0</small>') +
         pill('services', icon('School') + serviceTitle() + '<small>Y</small>') +
         pill('festival', icon('Sparkles') + festivalTitle() + '<small>G</small>')
     if (k === 'budget') {
@@ -2636,6 +2682,11 @@ function courseAdvance() {
 function action(k) {
   if (k.startsWith('bid-')) return handleBid(k.slice(4))
   if (!['language', 'light'].includes(k)) cancelBid()
+  if (k === 'cards') return panel(tab === 'cards' ? '' : 'cards')
+  if (k === 'frameCard') return frameCard()
+  if (k === 'cardSave') return downloadCard()
+  if (k === 'shoot') return shutter()
+  if (k === 'cardNext') return selectCard(1, updateAlbum)
   if (k === 'powerGrid') return tab === 'powerGrid' ? panel('') : openGrid()
   if (k.startsWith('grid-')) return gridAction(k.slice(5))
   if (k === 'services') return tab === 'services' ? panel('') : openServices(serviceType(layer) || 'school')
@@ -3140,6 +3191,7 @@ function controls() {
       action(atPort() ? (readyToLift(c) ? 'port-game' : 'freight') : desk ? 'plan' : 'budget')
     if (k === 'KeyU' && !vehicle) action('diary')
     if (k === 'KeyO' && !vehicle) action('freight')
+    if (k === 'Digit0' && !bid) shutter()
     if (k === 'KeyX' && !vehicle) action('powerGrid')
     if (k === 'KeyY' && !vehicle) action('services')
     if (k === 'KeyG' && !vehicle) action('festival')
@@ -3237,6 +3289,8 @@ async function start() {
     endDisplay,
     startForecast,
     openGrid,
+    shutter,
+    frameCard,
     gridAction,
     gridFile,
     openServices,
@@ -3465,12 +3519,33 @@ async function start() {
       $('#spot').textContent = place()
     }
     showInterior(vehicle, c, ms, xr || mobile)
+    const cleanView = photoRequested
+      ? [highlight, grid, map, modelCursor].filter((obj) => obj?.visible)
+      : null
+    if (cleanView) for (const obj of cleanView) obj.visible = false
     renderer.render(scene, camera)
+    if (cleanView) {
+      photoRequested = false
+      const kind = vehicle?.kind
+      takePhoto(
+        { xr, renderer, scene, camera, hide: xr ? vr.photoProps() : [] },
+        {
+          name: c.name,
+          date: now(c.m),
+          pop: s.pop,
+          seal: kind === 'car' || kind === 'rail' ? kind : desk ? 'desk' : walk && !vehicle ? 'hall' : 'bay'
+        },
+        updateAlbum
+      )
+      for (const obj of cleanView) obj.visible = true
+    }
     frames++
   })
   // Local QA access requires a #review launch.
   if (location.hash === '#review')
     window.qa = {
+      cardState,
+      exhibit: () => exhibit?.picture.visible,
       bid: () => bid,
       freightFile,
       proposeLots,

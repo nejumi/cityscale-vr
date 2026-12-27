@@ -1,3 +1,4 @@
+import { cardTitle, cardXR, selectCard } from './postcards.js'
 import { journalVR, shelfVR, missionName } from './journal-ui.js'
 import { startCourse, chapters } from './courses.js'
 import { poster } from './course-art.js'
@@ -673,6 +674,19 @@ export function xrControls(app) {
         !!c.festival
       )
       btn(965, 697, 273, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 25) {
+      cardXR({
+        g,
+        text,
+        btn,
+        refresh,
+        shutter: app.shutter,
+        frameCard: app.frameCard,
+        back: () => {
+          page = 2
+          refresh()
+        }
+      })
     } else if (page === 24) {
       gridVR(app.gridFile(), {
         g,
@@ -1285,7 +1299,12 @@ export function xrControls(app) {
           page = 4
           refresh()
         })
-      btn(850, 492, 389, 94, tr('VR 終了'), () => renderer.xr.getSession()?.end())
+      btn(850, 492, 214, 94, cardTitle(), () => {
+        page = 25
+        refresh()
+        selectCard(0, refresh)
+      })
+      btn(1078, 492, 161, 94, tr('VR 終了'), () => renderer.xr.getSession()?.end())
       const riding = app.vehicle()
       if (riding?.arrived && riding.change) btn(35, 602, 389, 94, tr('乗り換え'), app.changeTrain, true)
       else
@@ -1814,6 +1833,7 @@ export function xrControls(app) {
     stamp,
     openRoad,
     openGrid,
+    photoProps: () => [rig, beam, dot, guidance?.sprite, panel, receipt],
     gridVisible: () => active && show && page === 24,
     openServices,
     focusService,
