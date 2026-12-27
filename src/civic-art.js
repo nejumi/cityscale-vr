@@ -136,7 +136,7 @@ function draw(g, mode, w, h, c, s, hall) {
     label(money(s.netCash), 412, 175, 56, s.netCash >= 0 ? cyan : red, 356)
     fill(border, 31, 222, w - 62, 2)
     label(tr('税収　'), 31, 262, 28, pale, 168)
-    label(cash(s.income - s.fareIncome - s.busIncome), 348, 262, 33, white, 182, 'right')
+    label(cash(s.taxes), 348, 262, 33, white, 182, 'right')
     label(tr('歳出　'), 31, 313, 28, pale, 161)
     label(cash(s.expenses + s.debt), 348, 313, 33, cream, 182, 'right')
     const values = [...c.history.slice(-11).map((row) => row[1]), s.netCash]

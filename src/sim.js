@@ -1,3 +1,4 @@
+import { freight } from './freight.js'
 import { distribute, upkeep } from './commute.js'
 import { busNetwork, regularBuses } from './bus.js'
 import { assignRail } from './transit.js'
@@ -414,6 +415,7 @@ export function assess(c) {
   const railCost =
     tiles.filter((a) => a.station).length * 35 + total(tracks, (t) => Math.round(t.len * c.freq * 0.85))
   const materials = Math.round(factory / 34) + 2
+  const cargo = freight(c, tracks, I, materials, supply, climate)
   const { traffic } = drive
   const dR = limit(
     0.58 + ((jobs + 32 - pop * 0.54) / Math.max(80, pop * 0.55)) * 1.25 - (c.tax[0] - 9) * 0.055
@@ -424,7 +426,7 @@ export function assess(c) {
   const dI = limit(
     0.55 + (pop * 0.235 * climate.demand + 30 - factory) / Math.max(65, pop * 0.28) - (c.tax[2] - 10) * 0.058
   )
-  let expenses = railCost + busReport.busRuns,
+  let expenses = railCost + busReport.busRuns + cargo.cost,
     bad = 0
   for (let a of tiles) {
     let m = get(a)
@@ -487,7 +489,8 @@ export function assess(c) {
         (i === 2 ? climate.demand : i === 1 ? 0.94 + 0.06 * climate.travel : 1)
     )
   )
-  const income = total(revenue, (n) => n) + fareIncome + busReport.busIncome,
+  const taxes = total(revenue, (n) => n),
+    income = taxes + fareIncome + busReport.busIncome + cargo.sales,
     debt = c.loan > 0 ? 180 : 0,
     netCash = income - expenses - debt
   const issues = []
@@ -524,6 +527,8 @@ export function assess(c) {
     factory,
     happiness,
     revenue,
+    taxes,
+    cargo,
     income,
     expenses,
     netCash,
@@ -567,7 +572,11 @@ export function tick(c, s = assess(c)) {
   }
   c.history.push([s.pop, s.netCash, s.happiness])
   if (c.history.length > 24) c.history.shift()
-  c.stock = Math.min(120, c.stock + s.materials)
+  c.stock = Math.min(120, c.stock + s.materials - s.cargo.loads)
+  if (c.freight) {
+    c.freight.shipped += s.cargo.loads
+    c.freight.profit += s.cargo.net
+  }
   for (let [k, b] of Object.entries(c.map))
     if (zoned(b.t)) {
       const m = s.info[k],
@@ -594,12 +603,20 @@ export function forecast(city, changes = {}, months = 12) {
   c.busFreq = changes.busFreq ?? c.busFreq
   c.freq = changes.freq ?? c.freq
   c.fare = changes.fare ?? c.fare
+  if (c.freight && changes.freight) {
+    c.freight.trains = changes.freight.trains ?? c.freight.trains
+    c.freight.reserve = changes.freight.reserve ?? c.freight.reserve
+  }
+  let shipped = 0,
+    freightNet = 0
   let s = assess(c),
     peak = s.traffic,
     wait = 0,
     low = c.money,
     supply = s.supply
   for (let i = 0; i < months; i++) {
+    shipped += s.cargo.loads
+    freightNet += s.cargo.net
     s = tick(c, s)
     wait += s.delayMinutes
     supply = Math.min(supply, s.supply)
@@ -609,6 +626,9 @@ export function forecast(city, changes = {}, months = 12) {
   return {
     money: c.money,
     cash: c.money - baseline,
+    shipped,
+    freightNet,
+    stock: c.stock,
     pop: s.pop,
     jobs: s.jobs,
     sat: s.happiness,

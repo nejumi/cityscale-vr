@@ -1704,10 +1704,10 @@ function panel(k, steady = false) {
         tr('月次予算　') +
         now(c.m) +
         '</h3>' +
-        row(tr('税収'), cash(s.income - s.fareIncome - s.busIncome)) +
+        row(tr('税収'), cash(s.taxes)) +
         row(tr('鉄道運賃収入'), cash(s.fareIncome)) +
         row(tr('バス運賃収入'), cash(s.busIncome)) +
-        row(tr('インフラ・施設維持費'), format(-s.expenses + s.railCost + s.busCost)) +
+        row(tr('インフラ・施設維持費'), format(-s.expenses + s.railCost + s.busCost + s.cargo.cost)) +
         row(tr('バス停・バス運行費'), format(-s.busCost)) +
         row(tr('駅・列車の運行費'), format(-s.railCost)) +
         row(tr('起債返済'), format(-s.debt)) +
