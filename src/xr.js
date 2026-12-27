@@ -1,3 +1,6 @@
+import { journalVR, shelfVR, missionName } from './journal-ui.js'
+import { startCourse, chapters } from './courses.js'
+import { poster } from './course-art.js'
 import { readyToLift } from './crane.js'
 import { cargoXR, title as portTitle } from './port-display.js'
 import { drives, routeTitle } from './guidance.js'
@@ -19,6 +22,7 @@ const V = T.Vector3,
   P = Math.PI
 export function xrControls(app) {
   const { scene, renderer, world, rig, camera, state } = app
+  let newStory
   let slots = [],
     choice = null
   let offerId = null,
@@ -350,7 +354,9 @@ export function xrControls(app) {
         multi
           ? tr('右トリガーで始点と終点を選択　B で取り消し')
           : tr('右トリガーで決定　左で移動　右で旋回・縮尺　A で市庁舎前へ'),
-        32
+        32,
+        '#e7f3fa',
+        multi ? 1190 : 820
       )
       text(
         42,
@@ -362,7 +368,71 @@ export function xrControls(app) {
           tr('%　工 ') +
           Math.round(s.demand[2] * 100) +
           '%',
-        30
+        30,
+        '#e7f3fa',
+        multi ? 1190 : 820
+      )
+      if (!multi) btn(897, 641, 350, 83, missionName(c), diaryPage, true)
+    } else if (page === 19) {
+      shelfVR(
+        {
+          g,
+          text,
+          btn,
+          select: (id) => {
+            newStory = startCourse(id)
+            if (!newStory) return
+            page = 21
+            refresh()
+          },
+          back: () => {
+            page = c.course ? 20 : 0
+            refresh()
+          }
+        },
+        !!c.course
+      )
+    } else if (page === 20 && c.course) {
+      journalVR(c, s, {
+        g,
+        text,
+        btn,
+        next: app.courseAdvance,
+        browse: () => {
+          page = 19
+          refresh()
+        },
+        close: () => app.enter('seat')
+      })
+    } else if (page === 21 && newStory) {
+      const q = chapters().find((q) => q.id === newStory.course.id)
+      g.drawImage(poster(q.id), 36, 253, 440, 159)
+      text(508, 308, q.title, 42, '#8cead6', 706)
+      text(
+        508,
+        375,
+        newStory.name + '     ' + now(newStory.m) + '   ' + cash(newStory.money),
+        35,
+        '#ffeab4',
+        710
+      )
+      text(39, 479, q.intro, 35)
+      text(39, 554, tr('現在の自動保存が置き換わります。入れ替え前の街は復元用に1件保存します。'), 33)
+      btn(40, 628, 574, 99, tr('キャンセル'), () => {
+        newStory = null
+        page = 19
+        refresh()
+      })
+      btn(
+        641,
+        628,
+        591,
+        99,
+        tr('入れ替える'),
+        () => {
+          if (app.loadCity(newStory)) newStory = null
+        },
+        true
       )
     } else if (page === 13 && app.bid()) {
       const bid = app.bid()
@@ -846,7 +916,8 @@ export function xrControls(app) {
         }
       })
     } else if (page === 9) {
-      text(38, 292, tr('街の記録') + '    ' + tr('このブラウザーに自動保存'), 36, '#8ff2e4')
+      text(38, 292, tr('街の記録') + '    ' + tr('このブラウザーに自動保存'), 36, '#8ff2e4', 817)
+      btn(877, 239, 359, 65, missionName(c), diaryPage)
       slots.forEach((entry, i) => {
         const y = 316 + i * 104
         text(38, y + 49, i === 3 ? tr('復元用') : tr('記録 ') + (i + 1), 33, '#afc7d6', 142)
@@ -1554,6 +1625,20 @@ export function xrControls(app) {
     page = 10
     refresh()
   }
+  function diaryPage() {
+    if (!active) return
+    until = 0
+    page = state().c.course ? 20 : 19
+    show = first = true
+    refresh()
+  }
+  function topic(id) {
+    page = { traffic: 15, rail: 11, letters: 7, album: 6 }[id] || 1
+    roadOffset = 0
+    roadFilter = false
+    show = first = true
+    refresh()
+  }
   function resetCity(x, z) {
     slots = []
     choice = null
@@ -1564,6 +1649,7 @@ export function xrControls(app) {
   }
   function civicPage(k) {
     if (!active || show) return
+    if (k === 'diary') return diaryPage()
     if (k === 'letters') return openLetters()
     show = first = true
     until = 0
@@ -1647,6 +1733,8 @@ export function xrControls(app) {
     civicPage,
     focusSite,
     aimStats,
+    topic,
+    diaryPage,
     resetCity
   }
 }

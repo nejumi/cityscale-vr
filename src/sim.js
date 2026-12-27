@@ -1,3 +1,4 @@
+import { settleCourse } from './assignments.js'
 import { freight } from './freight.js'
 import { distribute, upkeep } from './commute.js'
 import { busNetwork, regularBuses } from './bus.js'
@@ -594,7 +595,9 @@ export function tick(c, s = assess(c)) {
       let delta = s.info[k].target - b.n
       if (delta) b.n += Math.sign(delta) * Math.ceil(Math.abs(delta) * 0.195)
     }
-  return assess(c)
+  const next = assess(c)
+  if (c.course) settleCourse(c, s, next)
+  return next
 }
 export function forecast(city, changes = {}, months = 12) {
   const c = structuredClone(city)

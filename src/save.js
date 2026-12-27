@@ -1,3 +1,4 @@
+import { courseIds } from './assignments.js'
 import { buffers, targetUnits } from './freight.js'
 import { regularBuses } from './bus.js'
 // A portable city is plain game data. No markup, asset URLs or device settings.
@@ -134,6 +135,19 @@ export function cityData(raw) {
     if (f.shifts !== undefined) {
       check(f.shipped >= targetUnits)
       city.freight.shifts = int(f.shifts, 1, 99999)
+    }
+  }
+  if (v.course !== undefined) {
+    const q = record(v.course)
+    check(courseIds.includes(q.id))
+    const start = int(q.start, 0, m)
+    city.course = { id: q.id, start }
+    if (q.won !== undefined) city.course.won = int(q.won, start, m)
+    if (q.id === 'port') check(city.freight?.shipped >= targetUnits)
+    if (q.id === 'rush') {
+      city.course.streak = int(q.streak, 0, Math.min(m - start, 3))
+      check((q.streak === 3) === (q.won !== undefined))
+      if (q.won !== undefined) check(q.won - start >= 3)
     }
   }
   if (v.pins !== undefined) city.pins = list(v.pins, 3).map((p) => pin(p, m))

@@ -1403,3 +1403,199 @@ aside .portPermit .wide {
 aside .portPermit .wide:hover {
   background: #b1ffe6;
 }
+
+/* Illustrated course selector and mayor's journal */
+#diary {
+  position: absolute;
+  top: calc(var(--edge) + 343px);
+  left: var(--edge);
+  gap: 9px;
+  font-size: 13px;
+  color: #95f3da;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+#diary.walking {
+  top: calc(var(--edge) + 181px);
+}
+#diary.complete,
+#diary:hover {
+  background: #226866;
+  color: #fff6c3;
+}
+#diary b {
+  color: var(--mint);
+  padding: 0 6px;
+  background: #081e344d;
+  border-radius: 6px;
+}
+.scenario {
+  width: 100%;
+  text-align: left;
+  display: block;
+  background: #1f394b;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 0;
+  margin: 11px 0;
+  overflow: hidden;
+}
+.scenario > span {
+  display: block;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #e4f4f8;
+  padding: 10px 14px 13px;
+}
+.scenario:hover,
+.scenario:focus-visible {
+  background: #204957;
+  border-color: var(--mint);
+}
+.lessonCover {
+  height: 101px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+}
+.scenario .lessonCover {
+  border-radius: 0;
+  height: 88px;
+}
+.lessonCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.lessonCover::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(90deg, #051628df, #10243510 82%), linear-gradient(transparent 45%, #07142e80);
+}
+.lessonCover strong,
+.lessonCover small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  text-shadow: 0 1px 4px #0d1b28;
+}
+.lessonCover strong {
+  bottom: 13px;
+  font-size: 18px;
+  color: white;
+}
+.lessonCover small {
+  top: 12px;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  font-weight: bold;
+  color: #fce5b5;
+}
+.nextStep {
+  margin: 13px 0;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: #183647;
+}
+.nextStep small {
+  font-weight: bold;
+  color: var(--mint);
+}
+.nextStep .meter {
+  margin: 8px 0 12px;
+}
+.nextStep strong {
+  font-size: 16px;
+  color: #fff9e9;
+}
+aside .nextStep .wide {
+  background: var(--mint);
+  color: #072939;
+  justify-content: center;
+  font-weight: bold;
+  margin: 9px 0 0;
+}
+aside .nextStep p {
+  margin: 6px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.diaryRows > div {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.diaryRows b {
+  margin-left: auto;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.diaryRows i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #c7ecf512;
+  display: grid;
+  place-items: center;
+  font: bold 12px Arial;
+  flex-shrink: 0;
+}
+.diaryRows .earned {
+  color: #a3eddb;
+}
+.diaryRows .earned i {
+  color: #174039;
+  background: #8ae2cb;
+}
+.diaryRows .current {
+  color: #ffd281;
+}
+.certificate {
+  margin: 12px 0 4px;
+  border: 4px double #957347;
+  background: #fff4db;
+  color: #173b42;
+  border-radius: 12px;
+  padding: 19px 12px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.certificate svg {
+  color: #b14d37;
+}
+.certificate strong {
+  font-size: 19px;
+}
+.certificate small {
+  font-size: 13px;
+  color: #97644c;
+}
+.certificate span {
+  font-size: 14px;
+}
+@media (max-width: 960px) {
+  #diary {
+    top: calc(var(--edge) + 181px);
+  }
+}
+@media (max-width: 570px) {
+  #diary {
+    padding: 8px;
+    gap: 5px;
+  }
+}
+@media (max-height: 515px) {
+  #diary {
+    display: none;
+  }
+}

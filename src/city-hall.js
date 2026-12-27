@@ -1,3 +1,4 @@
+import { deskMedal } from './medal.js'
 import { plinth } from './diorama.js'
 import { Batch } from './graphics.js'
 import { L, rand } from './sim.js'
@@ -84,10 +85,11 @@ export function hall(b, obs, tree) {
   pot(-8.2, -7.6)
   seat(2.4, -1.68)
 }
-export function officeFurniture(hall, mat) {
+export function officeFurniture(hall, mat, award = '') {
   const b = new Batch()
   b.move(hall.x * L, hall.z * L)
   desk(b)
+  if (award) deskMedal(b, award)
   lobby(b)
   for (let i of [-1, 1]) {
     b.box(i * 9.18, 0.1, 0, 0.1, 0.22, 17.9, 0x956242)
@@ -150,6 +152,7 @@ export function officeFurniture(hall, mat) {
     }
   const mesh = b.cityMesh(mat)
   mesh.name = 'City Hall furnishings'
+  mesh.userData.award = award
   return mesh
 }
 function desk(b) {

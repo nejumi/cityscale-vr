@@ -1,3 +1,6 @@
+import { awardPort } from './assignments.js'
+import { journal, startCourse, chapterTitle } from './courses.js'
+import { missionName, courseHTML, shelfHTML } from './journal-ui.js'
 import { craneShift, craneCaption, craneAction, craneStep, readyToLift } from './crane.js'
 import { loadingBay } from './loading-bay.js'
 import { terminal, dockPath } from './south-pier.js'
@@ -241,6 +244,10 @@ function notify(msg) {
 }
 function save(slot = 'auto') {
   try {
+    if (awardPort(c)) {
+      boardsChanged = true
+      notify(tr('コース達成'))
+    }
     localStorage.setItem(saveKey + slot, JSON.stringify(c))
     return true
   } catch {
@@ -250,7 +257,8 @@ function save(slot = 'auto') {
 }
 let timetableKey = '',
   named = '',
-  newCity = false
+  newCity = false,
+  lessonPin = null
 const prefix = () => c.name.replace(/市$/, '') || c.name
 function setTitle() {
   const stamp = boardKey(c, s)
@@ -289,7 +297,7 @@ function switchLanguage() {
 function askName(isNew) {
   newCity = isNew
   held = {}
-  $('#namefield').value = isNew ? tr('潮見市') : c.name
+  $('#namefield').value = isNew ? snap?.name || tr('潮見市') : c.name
   $('#namemessage').textContent = tr('市役所の看板、中央駅、車のナビにも表示されます。')
   $('#namebox').showModal()
   $('#namefield').select()
@@ -310,8 +318,13 @@ function modelDetail(near) {
     signs = civicBoards()
     world.add(signs.mesh)
   }
-  if (near && !furniture) {
-    furniture = officeFurniture(hall, mat)
+  const won = c.course?.won !== undefined ? c.course.id : ''
+  if (near && furniture?.userData.award !== won) {
+    if (furniture) {
+      world.remove(furniture)
+      furniture.geometry.dispose()
+    }
+    furniture = officeFurniture(hall, mat, won)
     world.add(furniture)
   }
   if (near && boardsChanged) {
@@ -352,7 +365,9 @@ function pickModel(rc) {
     tab === 'plan'
   )
     return
-  const m = (insideLobby(hall, foot) && relief?.hit(rc)) || hallTouch(rc, signs.mesh, hall, foot)
+  const m =
+    (insideLobby(hall, foot) && relief?.hit(rc)) ||
+    hallTouch(rc, signs.mesh, hall, foot, c.course?.won !== undefined)
   if (m) {
     if (!modelCursor) {
       modelCursor = makeCursor()
@@ -465,8 +480,18 @@ function layers() {
   if (walk) return
   let task = project(c, s)
   const guiding = task?.valid && !task.ready && tool === task.request.type && !layer
-  if (layer === 0 && !guiding) return
+  const activeLesson = lessonPin && !layer && tool === lessonPin.tool
+  if (layer === 0 && !guiding && !activeLesson) return
   let b = new Batch()
+  if (activeLesson) {
+    const { x, z } = lessonPin
+    for (const q of [-1, 1]) {
+      b.floor(x * L + q * 10.3, 0.56, z * L, 2.8, 23.4, 0xffc449)
+      b.floor(x * L, 0.56, z * L + q * 10.3, 18.1, 2.8, 0xffc449)
+    }
+    b.floor(x * L, 0.64, z * L, 5.4, 15, 0xffefcc)
+    b.floor(x * L, 0.64, z * L, 15, 5.4, 0xffefcc)
+  }
   if (guiding) {
     const l = task.request
     let h = Math.max(0.35, ...(blocks.get(key(l.x, l.z)) || []).map((b) => b.h + 0.6))
@@ -714,7 +739,17 @@ function act(p) {
     remember()
     const was = c.request && project(c, s)?.ready
     build(c, x, z, tool)
+    const shown = lessonPin && lessonPin.tool === tool && lessonPin.x === x && lessonPin.z === z
+    lessonPin = null
+    if (shown) tool = 'look'
     refresh()
+    if (shown) {
+      $('#notice').hidden = true
+      mark(null)
+      if (xr) vr.diaryPage()
+      else panel('diary')
+      return true
+    }
     if (postedLetter(was)) return true
     mark(p)
     let m = s.info[key(x, z)]
@@ -731,6 +766,7 @@ function act(p) {
   } else notify(cost)
 }
 function pick(t) {
+  lessonPin = null
   cancelBid()
   proposal = null
   if (tab === 'plan') panel('')
@@ -807,6 +843,8 @@ function teleport(x, z) {
   return true
 }
 function enter(which) {
+  if (tab === 'diary') $('#notice').hidden = true
+  lessonPin = null
   cancelBid()
   trail = null
   if (tab === 'plan') panel('')
@@ -1078,13 +1116,15 @@ function place() {
   }
   if (modelTarget?.action)
     return (
-      (modelTarget.action === 'letters'
-        ? tr('ベルで街の手紙を開く')
-        : modelTarget.action === 'album'
-          ? tr('スタンプ旅')
-          : modelTarget.action === 'rail'
-            ? tr('鉄道の混雑')
-            : tr('政策試算')) + (xr ? tr('　右トリガーで開く') : tr('　クリックで開く'))
+      (modelTarget.action === 'diary'
+        ? missionName(c)
+        : modelTarget.action === 'letters'
+          ? tr('ベルで街の手紙を開く')
+          : modelTarget.action === 'album'
+            ? tr('スタンプ旅')
+            : modelTarget.action === 'rail'
+              ? tr('鉄道の混雑')
+              : tr('政策試算')) + (xr ? tr('　右トリガーで開く') : tr('　クリックで開く'))
     )
   if (trail?.start && !modelTarget)
     return stampHints()[trail.id] + '　' + Math.ceil(Math.hypot(foot.x - trail.x, foot.z - trail.z)) + ' m'
@@ -1270,6 +1310,18 @@ function spinWheel() {
 }
 function ui() {
   bidPanel()
+  const entry = $('#diary')
+  const q = journal(c, s)
+  entry.hidden = !!vehicle
+  entry.title = missionName(c) + ' (U)'
+  entry.innerHTML =
+    icon('Flag', 18) +
+    '<span>' +
+    missionName(c) +
+    '</span>' +
+    (q ? '<b>' + (q.complete ? '✓' : q.done + '/' + q.entries.length) + '</b>' : '')
+  entry.classList.toggle('walking', walk)
+  entry.classList.toggle('complete', !!q?.complete)
   $('#passport').innerHTML =
     icon('Stamp', 18) + '<span>' + tr('スタンプ旅') + '</span><b>' + stampCount(c) + '/6</b>'
   $('#passport').classList.toggle('walking', walk)
@@ -1542,7 +1594,11 @@ function panel(k, steady = false) {
   let html = '',
     title = c.name,
     ic = 'Landmark'
-  if (k === 'navigator' && vehicle?.kind === 'car') {
+  if (k === 'diary' || k === 'courses') {
+    title = k === 'courses' ? chapterTitle() : missionName(c)
+    ic = 'Flag'
+    html = k === 'diary' ? courseHTML(c, s, { pill, meter }) : shelfHTML(c, pill)
+  } else if (k === 'navigator' && vehicle?.kind === 'car') {
     title = tr('カーナビ')
     ic = 'MapPinned'
     const list = drives(c, vehicle)
@@ -1993,6 +2049,7 @@ function panel(k, steady = false) {
   } else {
     title = tr('都市メニュー')
     html =
+      pill('diary', icon('Flag') + missionName(c) + '<small>U</small>') +
       pill('language', tr('言語') + ' / ' + otherLanguage()) +
       pill('rename', icon('Landmark') + (tr('市名を変更　') + '<small>') + c.name + '</small>') +
       pill('city', icon('ChartLine') + tr('都市概況・予算・鉄道')) +
@@ -2075,8 +2132,12 @@ function rollback() {
   if (bid) return cancelBid()
   if (plan) return panel('')
   if (undo.length) {
-    let { pins, stamps, request, letters } = c
+    lessonPin = null
+    let { pins, stamps, request, letters, course, freight } = c
     c = JSON.parse(undo.pop())
+    // Construction undo must leave earned awards and completed crane shifts intact.
+    if (course) c.course = course
+    if (c.freight && freight?.shifts) c.freight.shifts = freight.shifts
     c.pins = pins
     c.request = request
     c.letters = letters
@@ -2218,9 +2279,44 @@ function freightAction(cmd) {
   if (xr) vr.refresh()
   else panel('freight', true)
 }
+function courseAdvance() {
+  const n = journal(c, s)?.next
+  if (!n) return
+  if (n.go === 'site' && n.site) {
+    cancelBid()
+    if (walk) leave()
+    layer = 0
+    pick(n.site.tool)
+    lessonPin = n.site
+    layers()
+    const x = n.site.x * L,
+      z = n.site.z * L
+    if (xr) return vr.focusRoad(x, z)
+    Object.assign(view, { x, z, yaw: -0.15, dist: 160, pitch: 0.824 })
+    notify(tr('金色の枠を選んで着工します'))
+    return
+  }
+  if (n.go === 'run') {
+    if (tab === 'plan' || bid) return
+    speed = 0
+    month = 0
+    tickMonth()
+    return
+  }
+  if (n.go === 'game') return freightAction('game')
+  if (xr) return vr.topic(n.go)
+  action(n.go)
+}
 function action(k) {
   if (k.startsWith('bid-')) return handleBid(k.slice(4))
   if (!['language', 'light'].includes(k)) cancelBid()
+  if (k === 'diary' || k === 'courses') return panel(tab === k ? '' : k)
+  if (k === 'diary-next') return courseAdvance()
+  if (k.startsWith('start-')) {
+    snap = startCourse(k.slice(6))
+    if (snap) askName(true)
+    return
+  }
   if (k === 'freight') {
     if (tab !== 'freight') freightFile(true)
     return panel(tab === k ? '' : k)
@@ -2402,6 +2498,7 @@ function loadCity(next) {
   held = {}
   mark(null)
   c = next
+  lessonPin = null
   snap = null
   undo = []
   tab = ''
@@ -2418,7 +2515,11 @@ function loadCity(next) {
   }
   refresh()
   if (xr) vr.resetCity(view.x, view.z)
-  notify(tr('街を開きました。再生ボタンで時間が進みます'))
+  if (c.course) {
+    $('#notice').hidden = true
+    if (xr) vr.diaryPage()
+    else panel('diary')
+  } else notify(tr('街を開きました。再生ボタンで時間が進みます'))
   return true
 }
 function exportFile() {
@@ -2464,7 +2565,12 @@ function tickMonth() {
     .map((a) => a.l)
     .join('')
   const ready = readyToLift(c)
+  const prior = c.course?.won
   s = tick(c, s)
+  if (prior === undefined && c.course?.won !== undefined) {
+    c.news = tr('コース達成') + '　' + journal(c, s).prize
+    boardsChanged = true
+  }
   if (!ready && readyToLift(c)) c.news = tr('出荷100単位達成！ 南ふ頭のクレーンに乗れます')
   undo = []
   if (c.news) notify(c.news)
@@ -2673,6 +2779,7 @@ function controls() {
     if (k === 'KeyV') walk ? leave() : enter('hall')
     if (k === 'KeyE' && walk)
       action(atPort() ? (readyToLift(c) ? 'port-game' : 'freight') : desk ? 'plan' : 'budget')
+    if (k === 'KeyU' && !vehicle) action('diary')
     if (k === 'KeyO' && !vehicle) action('freight')
     if (k === 'KeyJ' && !vehicle) action('traffic')
     if (k === 'KeyB') action('budget')
@@ -2763,6 +2870,7 @@ async function start() {
     shadowX = Infinity
   }
   vr = xrControls({
+    courseAdvance,
     atPort,
     freightAction,
     freightFile,

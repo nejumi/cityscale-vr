@@ -1,5 +1,6 @@
 // A single texture holds every board inside the town hall. Artwork is
 // repainted only when it is visible and its data has changed.
+import { medal } from './medal.js'
 import * as T from 'three'
 import { goals, now, land, key, xmin, zmin, xmax, zmax, L } from './sim.js'
 import { lang, tr, cash, yen } from './i18n.js'
@@ -262,13 +263,27 @@ export function civicBoards() {
   return { mesh, paint }
 }
 
+const badge = new T.Sphere(new T.Vector3(), 0.173)
 const bell = new T.Sphere(new T.Vector3(), 0.21),
   spot = new T.Vector3()
 const touch = { budget: 'plan', passport: 'album', rail: 'rail', welcome: 'letters' }
-export function hallTouch(rc, mesh, hall, foot) {
+export function hallTouch(rc, mesh, hall, foot, awarded = false) {
   const x = hall.x * L,
     z = hall.z * L
   const behind = foot.z < z - 0.55
+  if (awarded && behind && foot.z < z + medal.z - 0.13) {
+    badge.center.set(x + medal.x, medal.y, z + medal.z)
+    if (rc.ray.intersectSphere(badge, spot))
+      return {
+        action: 'diary',
+        wx: badge.center.x,
+        roof: medal.y,
+        wz: badge.center.z - 0.031,
+        wall: true,
+        scale: 1.5,
+        distance: rc.ray.origin.distanceTo(spot)
+      }
+  }
   if (!behind && foot.z >= z + 2.5 && Math.abs(foot.x - x) < 4.3) {
     bell.center.set(x + 0.36, 1.342, z + 1.962)
     if (rc.ray.intersectSphere(bell, spot))
