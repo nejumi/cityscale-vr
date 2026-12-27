@@ -106,3 +106,9 @@ The [visibility pass](../src/visibility.js) builds each eye's frustum in city co
 | Overview in light mode | 182,534 | 155,938 | 38 |
 
 Both columns use the updated houses, flowers, jets and birds. Counts can vary with a moving object or the sample time. The overview vertex, index and instance arrays reached 35,773,280 bytes, up from 35,121,484 bytes in 0.10. The filter changes draw ranges, so it reduces geometry submitted per frame without shrinking those arrays. A physical headset is still needed to measure GPU time, thermals and sustained frame rate.
+
+## Fireworks from the pier
+
+The first viewing creates an instanced ribbon mesh, one additive pass for the bridge and halos, and a batch of lanterns. All three are hidden outside playback. A shared uniform colors the water and the night sky. There is no new reflection camera, shadow pass or full-screen bloom. The same star buffers are reused until the page is closed. The GPU evaluates drag, wind and gravity from the show clock. The CPU only changes the instance attributes when a shell enters or leaves the active set or the player changes quality.
+
+On the initial city, frame 41.1 seconds into the local show, [the stereo controller test](../tools/xrfestival.mjs) measured 69,606 triangles in 16 draws at standard quality, and 59,622 in 16 at light quality. Repeated player launches share the cap of 1,190 instances at standard quality and 714 at light quality. The ribbons still incur transparent overdraw. Check the GPU frame time on hardware during the finale.

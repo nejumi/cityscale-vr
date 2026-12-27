@@ -42,6 +42,9 @@ node tools/desktop.mjs
 node tools/courses.mjs
 TEST_LOCALE=en-US node tools/xrcourses.mjs
 node tools/visibility.mjs
+node tools/festival.mjs
+TEST_LOCALE=en-US node tools/festival.mjs --regional
+TEST_LOCALE=en-US node tools/xrfestival.mjs
 node tools/ducklings.mjs
 TEST_LOCALE=en-US node tools/xrducklings.mjs
 node tools/diorama.mjs
@@ -112,6 +115,12 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 [Monthly dispatch](../src/freight.js) uses the passenger graph. Each staffed factory can contribute to one nearby station. The stations with the lowest unit cost ship first. Distance and transfers increase that cost. Exports consume inventory after production and before building work. Each path carries up to six units a month. Passenger service has priority. A freight plan set to zero stops the monthly cargo costs while the city still pays for the roads and stations.
 
 [Container trains](../src/cargo-rail.js) take turns with the commuter trains on active corridors. The visible round trips illustrate the service mix. They do not advance the city's inventory. [Training](../src/crane.js) records completed manifests and uses the same three shape cues in both languages. It never awards resources. [Tests](../tests/terminal.test.js) check all six layouts, the visitor path, shape mismatch handling, save validation, mesh sizes and train assignments.
+
+## Harbor fireworks
+
+[Booking and turnout](../src/harbor-fest.js) reserve evening capacity on every rail segment used, then limit attendance by room at the venue, access, spare power and spare water. [The booking desk](../src/festival-plan.js) advances a copy of the city to the scheduled month and shares that forecast across all three sizes. The player prepays once. The month-end ledger credits sponsors and vendors once. A saved booking carries the month and size, and the most recent result unlocks a replay without touching the city ledger.
+
+[The show](../src/fireworks.js) uses city coordinates and a clock independent of the simulation. Tests compare the projection against settlement, restore a booking between turns, and exercise the full finale at both particle limits. Sound uses a short filtered noise burst with a delay based on the distance to the pier.
 
 ## Excursions
 

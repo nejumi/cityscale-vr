@@ -38,6 +38,16 @@ A **viewpoint** remembers what the neighborhood was like. Save one near a busy r
 
 Drag an area with **Housing**, **Retail** or **Industry**. Compare the cost, road access and initial capacity before you build. In VR, choose **Plan an area** and point at two opposite corners with the right trigger. **Z** or **Undo** reverses the whole project within the same month.
 
+## A night on the pier
+
+![Fireworks reflected in the harbor between the paper lanterns on the pier](docs/images/fireworks.jpg)
+
+| Book the show | Fill the waterfront |
+| --- | --- |
+| ![A local fireworks booking with expected attendance, cost, and closing city funds](docs/images/en-fest-ui.jpg) | Press **G** on foot or on the map, or choose **Manage → Harbor fireworks** in VR. The local show fits the starting city. Compare August with the earliest possible date. Extra rail seats can bring more people to the waterfront, but a shortage of water can still limit attendance. |
+
+Select **Review booking**, approve the cost and advance to the end of the event month. Choose **Watch from the pier**. Press **Space** or the **right trigger** to launch a heart, rings or a shower of gold. **F** or **A** returns you to the pier in daylight or at sunset. Replaying the show has no effect on the treasury.
+
 ## A walk to the fountain
 
 | A neighborhood at eye level | Three ducklings to find |
@@ -155,12 +165,13 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 | Car navigation | I, then hold W to drive | **Explore → Car navigation**, right trigger to drive |
 | Freight | O for dispatch and construction | **Manage → Rail loads → Rail freight & port** |
 | Manage | B for budget, E in the office | **Manage** tab |
-| Pause or resume | Space outside a vehicle | Y |
+| Fireworks | G on foot or on the map, Space to launch, F to finish | **Manage → Harbor fireworks**, right trigger to launch, A to finish |
+| Pause or resume | Space outside a vehicle or show | Y |
 | Return to the map | V or Esc | B |
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.11.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.11.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.12.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.12.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.

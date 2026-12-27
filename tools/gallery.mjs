@@ -224,6 +224,20 @@ try {
           Object.assign(qa.vehicle(), { clock, hold: true })
           qa.angle({ yaw, pitch })
         }
+        if (name === 'fest') qa.action('festival')
+        if (name === 'fireworks') {
+          for (const event of [
+            'festival',
+            'fest-check',
+            'fest-approve',
+            'fest-step',
+            'fest-step',
+            'fest-step',
+            'fest-watch'
+          ])
+            qa.action(event)
+          if (!qa.showClock()) throw Error('The event did not open')
+        }
         if (name === 'courses') qa.action('diary')
         if (name === 'medal') {
           qa.action('start-block')
@@ -263,7 +277,14 @@ try {
       [shot, mode]
     )
     await p.waitForTimeout(['glow', 'gold', 'gondola', 'evening', 'sunset'].includes(shot) ? 1650 : 780)
-    if (shot === 'flock' || shot === 'pond') {
+    if (shot === 'fireworks') {
+      await p.waitForTimeout(1060)
+      await p.evaluate(() => {
+        qa.freeze(true)
+        qa.showClock().clock = 43.102
+      })
+      await p.waitForTimeout(389)
+    } else if (shot === 'flock' || shot === 'pond') {
       await p.waitForFunction(
         () => {
           const a = (qa.sceneTime() * 0.296) % (2 * Math.PI)
