@@ -7,6 +7,9 @@ for (const locale of ['en-US', 'ja-JP']) {
   const lang = locale.slice(0, 2)
   const shots = [
     'city-ui',
+    'school',
+    'clinic',
+    'service-ui',
     'courses-ui',
     'office',
     'car',
@@ -36,13 +39,18 @@ for (const locale of ['en-US', 'ja-JP']) {
       env: { ...process.env, TEST_LOCALE: locale },
       stdio: 'inherit'
     })
+    execFileSync(process.execPath, ['tools/charter-view.mjs'], {
+      env: { ...process.env, TEST_LOCALE: locale },
+      stdio: 'inherit'
+    })
+    copyFileSync('review/' + lang + '-gold-crest.jpg', 'review/' + lang + '-crest.jpg')
     execFileSync(process.execPath, ['tools/traffic.mjs'], {
       env: { ...process.env, TEST_LOCALE: locale },
       stdio: 'inherit'
     })
     copyFileSync('review/bus-front.jpg', 'review/' + lang + '-bus.jpg')
   }
-  shots.push('bus', ...port, ...show)
+  shots.push('bus', 'crest', ...port, ...show)
   for (const shot of shots) {
     let single = [
       'day',

@@ -224,6 +224,19 @@ try {
           Object.assign(qa.vehicle(), { clock, hold: true })
           qa.angle({ yaw, pitch })
         }
+        if (name === 'school' || name === 'clinic') {
+          qa.enter('hall')
+          qa.angle(
+            name === 'school'
+              ? { x: -40, z: -2, yaw: 0.346, pitch: 0.34 }
+              : { x: 110, z: 76, yaw: 0.433, pitch: 0.392 }
+          )
+        }
+        if (name === 'service') {
+          qa.action('services')
+          qa.action('svc-1')
+          qa.action('svc-site0')
+        }
         if (name === 'fest') qa.action('festival')
         if (name === 'fireworks') {
           for (const event of [

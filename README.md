@@ -38,6 +38,18 @@ A **viewpoint** remembers what the neighborhood was like. Save one near a busy r
 
 Drag an area with **Housing**, **Retail** or **Industry**. Compare the cost, road access and initial capacity before you build. In VR, choose **Plan an area** and point at two opposite corners with the right trigger. **Z** or **Undo** reverses the whole project within the same month.
 
+## A school within reach
+
+A crowded school and a distant one call for different investments. On the map, orange homes have a school nearby with too few places. A new wing can help. Red homes lie beyond its reach. Look for land closer to those families.
+
+| Open a school | Expand a hospital |
+| --- | --- |
+| ![The clock and entrance canopy of a public school](docs/images/en-school.jpg) | ![Shiomi General Hospital seen from across the street](docs/images/en-clinic.jpg) |
+| **Compare sites** | **Earn the gold crest** |
+| ![Proposal to provide 53 extra patients with care and its effect on the budget](docs/images/en-service-ui.jpg) | ![Two gold crests above the entrance to City Hall](docs/images/en-crest.jpg) |
+
+Press **Y** or open **Manage → Schools & hospitals** in VR. Check how many people a proposal would help and how much it would cost each month. After the four city milestones, try **City for all**. Keep at least 6,000 residents, provide school and hospital places for at least 95% of each group, maintain full road and utility access and stay out of the red for 12 consecutive months. See your award at City Hall.
+
 ## A night on the pier
 
 ![Fireworks reflected in the harbor between the paper lanterns on the pier](docs/images/fireworks.jpg)
@@ -165,13 +177,14 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 | Car navigation | I, then hold W to drive | **Explore → Car navigation**, right trigger to drive |
 | Freight | O for dispatch and construction | **Manage → Rail loads → Rail freight & port** |
 | Manage | B for budget, E in the office | **Manage** tab |
+| Schools & hospitals | Y on foot or on the map | **Manage → Schools & hospitals** |
 | Fireworks | G on foot or on the map, Space to launch, F to finish | **Manage → Harbor fireworks**, right trigger to launch, A to finish |
 | Pause or resume | Space outside a vehicle or show | Y |
 | Return to the map | V or Esc | B |
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.12.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.12.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.13.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.13.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
@@ -184,7 +197,7 @@ The hosted receiver accepts only the matching build. For a modified game, config
 
 Open the city menu and choose **Export** to keep a portable JSON file. Use **Import** in another browser to preview the name, budget and stamps before switching cities. The language setting stays on each device. In VR, **Manage → City saves** lets you switch between local slots. File selection is available outside immersive mode.
 
-Want to see a larger town? Run `node tools/campaign.mjs` after setup. Import `review/Cityscale-Grown-City.json` to visit the result of a complete playthrough with the starting budget. Save your own city first.
+Want to see a larger town? Run `node tools/campaign.mjs` after setup. Import `review/Cityscale-Grown-City.json` to visit the result of a complete playthrough with the starting budget. Run `node tools/charter.mjs` for a second save, `review/Cityscale-Gold-City.json`, with 7,005 residents and the gold crest. Save your own city first.
 
 ## Project notes
 

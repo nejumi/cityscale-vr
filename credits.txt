@@ -1,4 +1,4 @@
-Cityscale VR   0.12
+Cityscale VR   0.13
 Build a city. Step inside.
 建築・都市設計・モデルはゲーム用に制作したフィクションです。
 外壁・店舗・住宅・ケヤキ・車両外装は OpenAI 画像生成、街・車・鉄道の環境音は OpenAI Sound で制作。

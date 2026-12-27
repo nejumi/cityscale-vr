@@ -116,6 +116,21 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 
 [Container trains](../src/cargo-rail.js) take turns with the commuter trains on active corridors. The visible round trips illustrate the service mix. They do not advance the city's inventory. [Training](../src/crane.js) records completed manifests and uses the same three shape cues in both languages. It never awards resources. [Tests](../tests/terminal.test.js) check all six layouts, the visitor path, shape mismatch handling, save validation, mesh sizes and train assignments.
 
+## Schools and hospitals
+
+```sh
+node tools/services.mjs
+TEST_LOCALE=en-US node tools/services.mjs --grown
+TEST_LOCALE=en-US node tools/xrservices.mjs
+node tools/charter.mjs
+node tools/charter-view.mjs
+node tools/materials.mjs
+```
+
+[The allocator](../src/public-services.js) uses a sparse flow network for each service. A home may share its demand between nearby providers. A residual path can reassign a place so another household with fewer choices can use it. The [site planner](../src/service-plan.js) ranks vacant land near unmet demand. Each displayed proposal runs the normal assessment on a copy, including the effect on utilities and the budget. Confirming a project rechecks it against the current month.
+
+[The extended campaign](../tools/charter.mjs) buys four schools, three hospitals and one hospital extension for a combined 8,340 budget units. It validates all eight projections, plays twelve months with a save and reload halfway through, and exports a city with the gold crest. The browser check earns the award using the month button and inspects the emblem and lobby after reload. The materials check compares close views with and without packed texture coordinates.
+
 ## Harbor fireworks
 
 [Booking and turnout](../src/harbor-fest.js) reserve evening capacity on every rail segment used, then limit attendance by room at the venue, access, spare power and spare water. [The booking desk](../src/festival-plan.js) advances a copy of the city to the scheduled month and shares that forecast across all three sizes. The player prepays once. The month-end ledger credits sponsors and vendors once. A saved booking carries the month and size, and the most recent result unlocks a replay without touching the city ledger.
