@@ -1,3 +1,4 @@
+import { busNetwork, regularBuses } from './bus.js'
 import { assignRail } from './transit.js'
 import { tr, lang } from './i18n.js'
 // Coordinates are city lots. Currency is in 10,000 yen.
@@ -70,6 +71,7 @@ export function cityName(s) {
   return /^[\p{L}\p{M}\p{N}ー・々 \u3000-]{1,10}$/u.test(str) ? str : ''
 }
 export function migrate(c) {
+  c.busFreq ??= regularBuses
   c.name = cityName(c.name) || tr('潮見市')
   if (!c.expanded) {
     for (let x = xmin; x < -13; x++) c.map[key(x, 0)] = { x, z: 0, l: 1, n: 0, t: 'road', main: true }
@@ -236,9 +238,8 @@ export function lines(c, info) {
     }
   return tracks
 }
-function journeys(net, get, res, work, tracks, c) {
+function journeys(net, get, res, work, tracks, c, service) {
   let routes = [],
-    byBus = 0,
     trips = 0,
     km = 0
   // Search outwards in road order, stopping when all slots or commuters
@@ -272,8 +273,7 @@ function journeys(net, get, res, work, tracks, c) {
         trips += count
         open -= count
         const train = rail.ride(a, w, count)
-        const bus = Math.round((count - train) * 0.68 * Math.min(get(a).bus, get(w).bus))
-        byBus += bus
+        const bus = service.ride(a, w, count - train)
         const traffic = count - train - bus
         let path = []
         for (let r = get(w).street; r; r = prev.get(r)) {
@@ -292,7 +292,7 @@ function journeys(net, get, res, work, tracks, c) {
           }
     }
   }
-  return { trips, routes, ...rail.totals, byBus, commute: Math.round(km / Math.max(1, trips)) }
+  return { trips, routes, ...rail.totals, commute: Math.round(km / Math.max(1, trips)) }
 }
 // Monthly tourism, energy load and regional business cycle are shared by forecasts and gameplay.
 export function economy(m) {
@@ -365,17 +365,31 @@ export function assess(c) {
     }
     return regions.get(id)
   }
-  for (let a of tiles) get(a).bus = buses.length < 2 ? 0 : coverage(a, region(a).bus, serviceRadii.bus)
+  const service = busNetwork(c, net, buses, get, c.busFreq)
+  for (const a of tiles) {
+    const m = get(a)
+    m.bus = 0
+    if (!service.active) continue
+    for (const b of region(a).bus) {
+      const access = reach(a, b, serviceRadii.bus)
+      if (access > m.bus) {
+        m.bus = access
+        m.stop = b
+      }
+    }
+  }
   const tracks = lines(c, info),
     stations = [...new Set(tracks.flatMap((t) => [t.a, t.b]))]
-  const { trips, routes, riders, changing, denied, byBus, commute } = journeys(
+  const { trips, routes, riders, changing, denied, commute } = journeys(
     net,
     get,
     R,
     [...C, ...I],
     tracks,
-    c
+    c,
+    service
   )
+  const busReport = service.finish()
   const tourists = Math.round(
     total(
       stations,
@@ -407,7 +421,7 @@ export function assess(c) {
   const dI = limit(
     0.55 + (pop * 0.235 * climate.demand + 30 - factory) / Math.max(65, pop * 0.28) - (c.tax[2] - 10) * 0.058
   )
-  let expenses = railCost,
+  let expenses = railCost + busReport.busRuns,
     bad = 0
   for (let a of tiles) {
     let m = get(a)
@@ -469,7 +483,7 @@ export function assess(c) {
         (i === 2 ? climate.demand : i === 1 ? 0.94 + 0.06 * climate.travel : 1)
     )
   )
-  const income = total(revenue, (n) => n) + fareIncome,
+  const income = total(revenue, (n) => n) + fareIncome + busReport.busIncome,
     debt = c.loan > 0 ? 180 : 0,
     netCash = income - expenses - debt
   const issues = []
@@ -495,7 +509,8 @@ export function assess(c) {
     riders,
     changing,
     denied,
-    byBus,
+    ...busReport,
+    busCost: busReport.busRuns + tiles.filter((a) => a.t === 'bus').length * types.bus[2],
     tourists,
     fareIncome,
     railCost,
@@ -572,6 +587,7 @@ export function forecast(city, changes = {}, months = 12) {
   const c = structuredClone(city)
   const baseline = c.money
   c.tax = changes.tax?.slice() || c.tax
+  c.busFreq = changes.busFreq ?? c.busFreq
   c.freq = changes.freq ?? c.freq
   c.fare = changes.fare ?? c.fare
   let s = assess(c),
@@ -592,6 +608,8 @@ export function forecast(city, changes = {}, months = 12) {
     sat: s.happiness,
     rail: s.fareIncome - s.railCost,
     riders: s.riders,
+    bus: s.busIncome - s.busCost,
+    byBus: s.byBus,
     peak,
     low,
     supply

@@ -1,3 +1,4 @@
+import { regularBuses } from './bus.js'
 // A portable city is plain game data. No markup, asset URLs or device settings.
 import { area, cap, cityName, gate, key, land, L, zoned } from './sim.js'
 import { stampIds } from './tour.js'
@@ -104,6 +105,7 @@ export function cityData(raw) {
     money: int(v.money, -amount, amount),
     fare: int(v.fare, 80, 400),
     freq: int(v.freq, 1, 10),
+    busFreq: v.busFreq === undefined ? regularBuses : int(v.busFreq, 1, 8),
     stock: int(v.stock, 0, 120),
     tax: v.tax.map((n) => int(n, 5, 18)),
     loan: int(v.loan, 0, 24),

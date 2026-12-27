@@ -45,7 +45,8 @@ test('every site predicts the actual service gain and affected population, inclu
           gains.reduce((n, [, b]) => n + b.n, 0),
           site.people
         )
-        assert.equal(t.expenses - s.expenses, types[type][2])
+        const change = type === 'bus' ? t.busRuns - s.busRuns : 0
+        assert.equal(t.expenses - s.expenses, types[type][2] + change)
         assert(!meet(testCity, t, { x: 21, z: 31 }))
         assert(meet(testCity, t, l))
         assert(!meet(testCity, t, l))

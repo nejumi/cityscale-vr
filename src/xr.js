@@ -1,3 +1,4 @@
+import { busTitle, busHint } from './bus-display.js'
 import { options, quoteLines } from './blueprint.js'
 import { plannable } from './planning.js'
 import { busyFirst, sectionTint } from './transit.js'
@@ -175,6 +176,7 @@ export function xrControls(app) {
       let c = state().c
       c.tax = draft.tax
       c.freq = draft.freq
+      c.busFreq = draft.busFreq
       c.fare = draft.fare
     }
     draft = null
@@ -186,7 +188,7 @@ export function xrControls(app) {
     if (draft) return
     const { c, speed } = state()
     prior = speed
-    draft = { tax: c.tax.slice(), fare: c.fare, freq: c.freq }
+    draft = { tax: c.tax.slice(), fare: c.fare, freq: c.freq, busFreq: c.busFreq }
     page = 3
     base = projection = forecast(c)
     app.pause(0)
@@ -195,6 +197,7 @@ export function xrControls(app) {
   function amend(i, d) {
     if (i < 3) draft.tax[i] = limit(draft.tax[i] + d, 5, 18)
     else if (i === 3) draft.fare = limit(draft.fare + 20 * d, 80, 400)
+    else if (i === 5) draft.busFreq = limit(draft.busFreq + d, 1, 8)
     else draft.freq = limit(draft.freq + d, 1, 10)
     projection = forecast(state().c, draft)
     refresh()
@@ -384,19 +387,27 @@ export function xrControls(app) {
       btn(375, 620, 412, 93, tr('範囲を選び直す'), armSelection)
       if (bid.valid) btn(801, 620, 432, 93, tr('まとめて着工'), commitSelection, true)
     } else if (page === 3 && draft) {
-      ;[tr('住宅税'), tr('商業税'), tr('工業税'), tr('運賃'), tr('毎時')].forEach((v, i) => {
-        let x = 34 + i * 244
-        text(
-          x,
-          296,
-          v + ' ' + (i < 3 ? draft.tax[i] + '%' : i === 3 ? yen(draft.fare) : draft.freq + tr('本')),
-          32,
-          '#e7f3fa',
-          228
-        )
-        btn(x, 318, 107, 82, '−', () => amend(i, -1))
-        btn(x + 114, 318, 107, 82, '＋', () => amend(i, 1))
-      })
+      ;[tr('住宅税'), tr('商業税'), tr('工業税'), tr('運賃'), tr('鉄道・毎時'), tr('バス・毎時')].forEach(
+        (v, i) => {
+          let x = 34 + i * 203
+          text(
+            x,
+            296,
+            v +
+              ' ' +
+              (i < 3
+                ? draft.tax[i] + '%'
+                : i === 3
+                  ? yen(draft.fare)
+                  : (i === 4 ? draft.freq : draft.busFreq) + tr('本')),
+            32,
+            '#e7f3fa',
+            191
+          )
+          btn(x, 318, 93, 82, '−', () => amend(i, -1))
+          btn(x + 97, 318, 93, 82, '＋', () => amend(i, 1))
+        }
+      )
       text(
         36,
         455,
@@ -433,7 +444,11 @@ export function xrControls(app) {
           amount(base.rail) +
           ' / ' +
           amount(projection.rail) +
-          tr('万　　最低供給率 ') +
+          tr('万　 バス月収支 ') +
+          money(base.bus) +
+          ' / ' +
+          money(projection.bus) +
+          tr('　最低供給率 ') +
           Math.round(base.supply * 100) +
           ' / ' +
           Math.round(projection.supply * 100) +
@@ -469,12 +484,24 @@ export function xrControls(app) {
         btn(x + 114, 336, 107, 92, '＋', () => app.policy('up' + k))
       })
       let { fps, eco } = app.meter()
-      text(38, 470, tr('描画　') + (fps || tr('計測中')) + (fps ? ' fps' : ''), 32, '#a5eacf', 370)
       btn(
-        454,
-        414,
-        779,
-        67,
+        969,
+        435,
+        265,
+        65,
+        tr('市営バス'),
+        () => {
+          page = 14
+          refresh()
+        },
+        true
+      )
+      text(38, 474, tr('描画　') + (fps || tr('計測中')) + (fps ? ' fps' : ''), 32, '#a5eacf', 370)
+      btn(
+        379,
+        435,
+        570,
+        62,
         eco ? tr('軽量モード　標準に戻す') : tr('標準モード　軽量に切り替え'),
         () => {
           app.quality()
@@ -516,6 +543,74 @@ export function xrControls(app) {
         refresh()
       })
       btn(876, 697, 362, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 14) {
+      const lines = busyFirst(s.busLines)
+      text(
+        37,
+        285,
+        tr('市営バス') +
+          '    ' +
+          tr('朝の通勤 / 乗り継ぎ') +
+          '  ' +
+          s.byBus +
+          ' / ' +
+          s.busChanges +
+          '     ' +
+          tr('満員でほかの交通へ') +
+          ' ' +
+          s.busDenied,
+        35,
+        '#ffdc99'
+      )
+      text(
+        37,
+        339,
+        tr('月間運賃収入') +
+          ' ' +
+          money(s.busIncome) +
+          '    ' +
+          tr('維持・運行費') +
+          ' ' +
+          money(-s.busCost) +
+          '     ' +
+          tr('営業収支') +
+          ' ' +
+          money(s.busIncome - s.busCost),
+        32,
+        '#77efd1'
+      )
+      if (!lines.length) text(40, 445, busHint(), 34)
+      lines.slice(0, 4).forEach((t, i) => {
+        const y = 395 + i * 51
+        text(44, y, busTitle(t), 34, '#ecf4fa', 660)
+        text(731, y, t.load + ' / ' + t.capacity, 34, sectionTint(t), 225)
+        text(1010, y, Math.round((100 * t.load) / t.capacity) + '%', 34, sectionTint(t), 207)
+      })
+      text(
+        38,
+        610,
+        tr('バス・毎時') +
+          '   ' +
+          c.busFreq +
+          tr('本') +
+          '      ' +
+          tr('最大混雑度') +
+          '  ' +
+          Math.round(s.traffic * 100) +
+          '%',
+        33,
+        '#abe7ef'
+      )
+      btn(38, 640, 171, 91, '−', () => app.policy('dnB'))
+      btn(223, 640, 171, 91, '＋', () => app.policy('upB'))
+      btn(413, 640, 416, 91, tr('バス路線を地図に表示'), () => {
+        app.action('layer8')
+        show = false
+      })
+      btn(849, 640, 388, 91, tr('市政・鉄道'), () => {
+        page = 1
+        refresh()
+      })
     } else if (page === 11) {
       const ranked = busyFirst(s.tracks)
       text(

@@ -89,7 +89,8 @@ export function playCampaign() {
   zone('r', -31, 1, -23, 6)
   add('power', [-23, -1])
   add('water', [-32, 1])
-  pass(6)
+  // Save an extra quarter's receipts to cover the next wave of construction.
+  pass(9)
   add('up', [5, 2], [2, -5], [5, -2], [1, -5], [-5, -2])
   pass(6)
   add('up', [2, -2], [-4, -2], [5, 2], [2, -5], [-1, 4])

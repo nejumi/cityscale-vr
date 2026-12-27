@@ -44,7 +44,12 @@ export function stationery(type) {
   }
 }
 export const ratio = (n) => Math.round(n * 100) + '%'
-export const fee = (type) => tr('建設費 ') + cash(types[type][1]) + tr('　毎月 ') + cash(types[type][2])
+export const fee = (type) =>
+  tr('建設費 ') +
+  cash(types[type][1]) +
+  tr('　毎月 ') +
+  cash(types[type][2]) +
+  (type === 'bus' ? tr(' ＋ 運行費') : '')
 export const address = (b) => tr('地区 ') + lotNumber(b)
 export const impact = (site) =>
   lang === 'ja' ? site.people + '人が利用しやすくなる' : 'Improves access for ' + site.people + ' people'

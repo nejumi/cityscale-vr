@@ -26,8 +26,37 @@ export function returnLoop(city, path) {
   }
   return path.concat(path.slice(1, -1).reverse())
 }
-export function lanePath(city, path) {
-  const route = returnLoop(city, path)
+// Provide a turning space past each terminal, then use the same route in
+// reverse. Dwell on the side of the street that serves the actual shelter.
+export function shuttle(city, path) {
+  const road = path.slice()
+  for (let pass = 0; pass < 2; pass++) {
+    const a = road.at(-1),
+      b = road.at(-2),
+      dx = a.x - b.x,
+      dz = a.z - b.z
+    for (let k = 1; k <= 2; k++) {
+      const next = city.map[key(a.x + k * dx, a.z + k * dz)]
+      if (next?.t !== 'road') break
+      road.push(next)
+      if (approaches(city, next).filter(Boolean).length < 3) break
+    }
+    road.reverse()
+  }
+  return road.concat(road.slice(1, -1).reverse())
+}
+export function terminal(nodes, curb, stop) {
+  let position
+  for (let i = 0; i < nodes.length; i++) {
+    const a = nodes[i]
+    if (a.x !== curb.x || a.z !== curb.z) continue
+    position = (i * L - (a.signal ? 14.5 : a.back ? 8 : 0) + nodes.length * L) % (nodes.length * L)
+    if ((stop.x - curb.x) * a.dz - (stop.z - curb.z) * a.dx > 0) break
+  }
+  return position
+}
+export function lanePath(city, path, bus = false) {
+  const route = bus ? shuttle(city, path) : returnLoop(city, path)
   return route.map((a, i) => {
     const b = route.at(i - 1),
       c = route[(i + 1) % route.length]
@@ -112,6 +141,19 @@ export function driveFleet(list, clock, dt, driver) {
   if (dt <= 0) return
   for (const v of list) {
     let gap = signalGap(v, clock)
+    if (v.stops) {
+      const length = v.nodes.length * L
+      const remaining = (v.stops[v.target] - v.distance + length) % length
+      if (remaining < 0.003 || remaining > length - 0.003) {
+        v.wait ??= 2.85
+        v.wait -= dt
+        if (v.wait > 0) gap = 0
+        else {
+          v.target = 1 - v.target
+          v.wait = null
+        }
+      } else gap = Math.min(gap, remaining)
+    }
     for (const other of list) {
       if (v === other) continue
       gap = Math.min(gap, followGap(v, other))
@@ -133,7 +175,21 @@ export function driveFleet(list, clock, dt, driver) {
     v.turn = ((v.turn || 0) + (dt * v.speed) / (v.bus ? 0.499 : 0.337)) % (Math.PI * 2)
     v.distance = (v.distance + dt * v.speed) % (v.nodes.length * L)
   }
-  for (const v of list) lanePoint(v.nodes, v.distance, lane, v)
+  for (const v of list) fleetPoint(v)
+}
+function fleetPoint(v) {
+  let h = lane
+  if (v.stops) {
+    const length = v.nodes.length * L
+    let d = length
+    for (const stop of v.stops) {
+      const gap = Math.abs(v.distance - stop)
+      d = Math.min(d, gap, length - gap)
+    }
+    const pull = Math.max(0, 1 - d / 19)
+    h += pull * pull * (3 - 2 * pull) * 1.14
+  }
+  return lanePoint(v.nodes, v.distance, h, v)
 }
 export function assignFleet(city, stats, existing = []) {
   const list = [],
@@ -141,29 +197,45 @@ export function assignFleet(city, stats, existing = []) {
     use = new Map()
   for (const v of existing) old.set(v.id, v)
   const allocate = (n, mode) => {
-    const routes = stats.routes.filter((r) => r[mode] > 0)
-    const total = routes.reduce((sum, r) => sum + r[mode], 0)
+    const bus = mode === 'bus'
+    const routes = bus
+      ? stats.busLines.slice().sort((a, b) => b.load - a.load || b.len - a.len)
+      : stats.routes.filter((r) => r[mode] > 0)
+    const total = bus ? 0 : routes.reduce((sum, r) => sum + r[mode], 0)
     if (!routes.length) return
     for (let j = 0; j < n; j++) {
       let q = ((j + 0.5) / n) * total
-      const { path } = routes.find((r) => (q -= r[mode]) <= 0) || routes[0]
-      const nodes = lanePath(city, path)
+      const source = bus ? routes[j % routes.length] : routes.find((r) => (q -= r[mode]) <= 0) || routes[0]
+      const { path } = source
+      const nodes = lanePath(city, path, bus)
       const signature = mode + nodes.map((a) => key(a.x, a.z)).join('/')
       const k = use.get(signature) || 0
       use.set(signature, k + 1)
       const id = signature + ':' + k
       const traffic = path.reduce((sum, r) => sum + stats.info[key(r.x, r.z)].cong, 0) / path.length
-      const bus = mode === 'bus'
       const cruise = (bus ? 6.8 : 7.7) - 4.25 * traffic
       const v = old.get(id) || { id, speed: cruise, bus, half: bus ? 4.78 : 2.27 }
       v.nodes = nodes
       v.cruise = cruise
       const length = nodes.length * L
-      let distance = v.distance ?? length * ((j * 0.61803399 + (bus ? 0.387 : 0.723)) % 1)
+      if (bus) {
+        v.line = source.id
+        v.stops = [terminal(nodes, path[0], source.a), terminal(nodes, path.at(-1), source.b)]
+      }
+      let distance =
+        v.distance ??
+        (bus
+          ? (v.stops[j % 2] - Math.min((path.length - 1) * L * 0.33, 46) + length) % length
+          : length * ((j * 0.61803399 + 0.723) % 1))
       for (let tries = 0; tries < 24; tries++) {
-        lanePoint(nodes, distance, lane, v)
+        v.distance = distance
+        fleetPoint(v)
         if (!list.some((o) => (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < (o.half + v.half + 1.55) ** 2)) {
-          v.distance = distance
+          if (bus && (v.target === undefined || tries)) {
+            v.target =
+              (v.stops[0] - distance + length) % length < (v.stops[1] - distance + length) % length ? 0 : 1
+            v.wait = null
+          }
           list.push(v)
           break
         }
@@ -171,7 +243,7 @@ export function assignFleet(city, stats, existing = []) {
       }
     }
   }
-  allocate(Math.min(6, Math.ceil(stats.byBus / 50)), 'bus')
+  allocate(Math.min(6, stats.busLines.length * (city.busFreq >= 6 ? 2 : 1)), 'bus')
   allocate(Math.min(56, Math.ceil((stats.trips - stats.byBus - stats.riders) / 7)), 'traffic')
   return list
 }

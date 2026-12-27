@@ -96,3 +96,50 @@ export function road(b, c, a, tree, rnd) {
     )
   }
 }
+
+// Orient the platform, waiting seats, timetable and curb markings toward
+// the road actually chosen for service. Only the canopy columns are solid.
+export function shelter(b, stop, street, obs) {
+  const dx = street ? street.x - stop.x : 0,
+    dz = street ? street.z - stop.z : 1
+  const angle = Math.atan2(dx, dz)
+  const x = (u, v) => u * dx + v * dz,
+    z = (u, v) => u * dz - v * dx
+  const box = (v, u, y, w, d, h, t, k = 0) => b.box(x(u, v), y, z(u, v), dx ? d : w, h, dx ? w : d, t, k)
+  const floor = (v, u, y, w, d, t, k = 0) => b.floor(x(u, v), y, z(u, v), dx ? d : w, dx ? w : d, t, k, 0.12)
+  const face = (v, u, y, w, h, t, k = 0) => b.wall(x(u, v), y, z(u, v), w, h, angle, t, k)
+  const solid = (v, u, w, d) => obs(x(u, v), z(u, v), dx ? d : w, dx ? w : d, 2.7)
+  const teal = 0x126c75,
+    silver = 0x99acb4,
+    gold = 0xffc159
+  floor(0, 10.06, 0.092, 5.69, 3.83, 0xe0dbce, 2)
+  box(0, 10.13, 3.05, 6.15, 3.48, 0.17, teal)
+  box(0, 10.13, 3.22, 6.25, 3.57, 0.087, silver)
+  for (const q of [-1, 1]) {
+    box(2.63 * q, 8.78, 0.06, 0.133, 0.136, 3, iron)
+    box(2.63 * q, 10.1, 2.898, 0.099, 3.44, 0.16, iron)
+    solid(2.63 * q, 8.78, 0.12, 0.12)
+  }
+  box(0, 8.78, 2.27, 5.23, 0.11, 0.12, iron)
+  box(-0.69, 9.27, 0.49, 3.34, 0.53, 0.108, teal)
+  box(-0.69, 9.03, 0.64, 3.36, 0.106, 0.447, teal)
+  for (const q of [-1, 1]) box(-0.69 + 1.32 * q, 9.28, 0.09, 0.13, 0.38, 0.44, iron)
+  solid(-0.69, 9.25, 3.34, 0.59)
+  box(1.76, 8.87, 0.932, 1.62, 0.149, 1.235, iron)
+  face(1.76, 8.955, 0.97, 1.52, 1.16, white, 55)
+  box(-0.43, 11.78, 2.52, 3.86, 0.174, 0.565, teal)
+  face(-0.43, 11.875, 2.565, 3.57, 0.46, white, 47)
+  box(-0.52, 10.61, 3.014, 3.4, 0.19, 0.046, 0xffe4b9, 5)
+  if (!street) return
+  floor(0, 18.59, 0.082, 11.5, 0.43, gold)
+  for (let j = -5; j <= 5; j++) floor(j, 19.23, 0.092, 0.67, 0.136, gold)
+  floor(2.92, 14.01, 0.079, 0.35, 6.8, 0xf0b934, 19)
+  const v = 4.34
+  box(v, 18.16, 0.065, 0.089, 0.075, 2.61, iron)
+  box(v, 18.16, 1.87, 0.594, 0.127, 0.857, teal)
+  face(v, 18.232, 1.882, 0.58, 0.832, white, 53)
+  b.wall(x(18.088, v), 1.882, z(18.088, v), 0.58, 0.832, angle + Math.PI, white, 53)
+  box(v, 18.16, 1.001, 0.986, 0.148, 0.757, iron)
+  face(v, 18.246, 1.03, 0.917, 0.698, white, 55)
+  b.wall(x(18.074, v), 1.03, z(18.074, v), 0.917, 0.698, angle + Math.PI, white, 55)
+}

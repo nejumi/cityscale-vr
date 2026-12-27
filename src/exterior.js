@@ -239,6 +239,7 @@ export function exterior(type, distant = false) {
         b.box(0, 0.183, q * (L * 0.5 - 0.29), 2.39, 0.557, 0.58, 0x65717e)
       }
     } else {
+      b.wall(0, height(179), L / 2 + 0.015, 1.57, height(151) - height(179), 0, 0xffffff, 12)
       tires(203, 341, 40, 0.499)
       tires(596, 341, 40, 0.499)
     }
@@ -251,7 +252,7 @@ export function bodyPaint(atlas, U) {
     side: T.DoubleSide,
     uniforms: { atlas: { value: atlas }, sunset: U.sunset, eye: U.eye, fog: U.fog },
     vertexShader: `
- attribute vec4 tint;attribute vec2 motion; varying float braking;
+ attribute vec4 tint;attribute vec3 motion; varying float braking;
  uniform vec3 eye;uniform float sunset,fog;
  varying vec2 coord; varying vec4 color; varying vec3 varnish;
  void main(){
@@ -264,10 +265,10 @@ export function bodyPaint(atlas, U) {
   float edge=1.-abs(dot(n,dir));
   color=vec4(tint.rgb*shade*mix(vec3(1.),vec3(1.,.81,.69),sunset)*instanceColor,tint.a);
   varnish=vec3(.095*edge*edge*smoothstep(.3,1.,position.y)*(1.-.66*sunset),1.-exp(-dist*dist*fog*fog),sunset);
-  braking=motion.y;
+  braking=tint.a==12.?motion.z:motion.y;
   coord=uv;
   // Rotate the wheel UVs around their own axle inside the shared atlas.
-  if(tint.a>9.5){
+  if(tint.a>9.5&&tint.a<11.5){
     vec2 hub=tint.a<10.5?vec2(position.z>0.?155.:556.,1101.):vec2(position.z>0.?203.:596.,341.);
     hub=vec2(hub.x/1254.,1.-hub.y/1254.);
     float c=cos(motion.x),s=sin(motion.x);
@@ -281,9 +282,28 @@ export function bodyPaint(atlas, U) {
  float lamp(vec2 p,vec2 center,vec2 extent){
     return 1.-smoothstep(.72,1.14,length((p-center)/extent));
  }
+ // Segment bitmasks run clockwise from the top, with the centre last.
+ float numberLed(vec2 uv,float id){
+   const int glyph[11]=int[11](63,6,91,79,102,109,125,7,127,111,124);
+   float places=id>999.5?4.:id>99.5?3.:2.;
+   float column=(uv.x-.5)*7.6+(places+1.)*.5;
+   if(column<0.||column>places+1.)return 0.;
+   float i=floor(column);
+   int digit=i<.5?10:int(mod(floor((id+.1)/pow(10.,places-i)),10.));
+   vec2 p=vec2(fract(column),uv.y);
+   vec2 r=abs(p-.5);
+   int bar=r.y>.26? (p.y>.5?0:3):6;
+   int edge=p.x>.5?(p.y>.5?1:2):(p.y>.5?5:4);
+   float line=abs(r.y-(bar==6?0.:.357));
+   bool h=(glyph[digit]&(1<<bar))!=0 && line<.053 && r.x<.31;
+   bool v=(glyph[digit]&(1<<edge))!=0 && abs(r.x-.282)<.077 && r.y<.354;
+   return h||v?1.:0.;
+ }
  void main(){
   vec3 base=color.rgb;
-  if(color.a>8.){
+  if(color.a>11.5){
+    base=vec3(.083,.102,.119)+vec3(.95,.57,.076)*numberLed(coord,braking);
+  }else if(color.a>8.){
     base*=texture2D(atlas,coord).rgb;
     vec2 px=vec2(coord.x,1.-coord.y)*1254.;
     // Brake lights, dusk headlights and the tail cab use the original UVs.

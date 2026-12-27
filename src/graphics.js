@@ -1,3 +1,4 @@
+import { busBoard } from './bus-art.js'
 import { signalHalf, green, amber } from './roads.js'
 import { stationBoard } from './rail-art.js'
 import { lang } from './locale.js'
@@ -33,7 +34,7 @@ export async function graphics(renderer) {
   can.width = 1024
   can.height = 1024
   let ctx = can.getContext('2d')
-  function paint(name) {
+  function paint(name, lines, frequency) {
     let root = name.replace(/市$/, '') || name
     const base = Array.from(root).join(' ')
     const signText =
@@ -52,9 +53,9 @@ export async function graphics(renderer) {
             'シーサイド薬局',
             'みなと不動産',
             root + '中央通り',
-            '駅 前 広 場',
+            null,
             base + ' 工 業',
-            'B A Y   H O T E L'
+            null
           ]
         : [
             root + ' City Hall',
@@ -70,11 +71,12 @@ export async function graphics(renderer) {
             'Seaside Pharmacy',
             'Harbor Realty',
             root + ' Main St',
-            'Station Plaza',
+            null,
             root + ' Industries',
-            'B A Y   H O T E L'
+            null
           ]
     signText.forEach((s, i) => {
+      if (s === null) return
       let x = (i % 2) * 512,
         y = Math.floor(i / 2) * 128
       ctx.fillStyle = [
@@ -103,12 +105,13 @@ export async function graphics(renderer) {
       ctx.textBaseline = 'middle'
       ctx.fillText(s, x + 256, y + 65, 485)
     })
+    busBoard(ctx, root, lines, frequency)
   }
   let signs = new T.CanvasTexture(can)
   signs.anisotropy = 4
   set('signs', signs)
-  signs.paint = (name) => {
-    paint(name)
+  signs.paint = (name, lines, frequency) => {
+    paint(name, lines, frequency)
     signs.needsUpdate = true
   }
   set('civic', new T.Vector2(24, 48))
@@ -211,7 +214,11 @@ export async function graphics(renderer) {
   if(k>=14.&&k<18.)base*=atlas(cladding,k-14.,vec2(2.),v).rgb;
   if(k>=20.&&k<30.)base*=atlas(houses,k-20.,vec2(2.),v).rgb;
   if(k>=30.&&k<40.)base*=atlas(storefront,k-30.,vec2(2.,4.),v).rgb;
-  if(k>=40.)base*=atlas(signs,k-40.,vec2(2.,8.),v).rgb;
+  if(k==53.||k==55.){
+    vec2 origin=vec2(k==53.?512.:688.,0.);
+    vec2 scale=vec2(k==53.?176.:336.,256.);
+    base*=texture2D(signs,(origin+2.+v*(scale-4.))/1024.).rgb;
+  }else if(k>=40.)base*=atlas(signs,k-40.,vec2(2.,8.),v).rgb;
   float lit=k==4.?.75:max(dot(sun,n),0.);
   float vis=lit>.01?sh(p+n*.16):0.;
   vec3 ambient=mix(vec3(.565,.636,.74),vec3(.47,.49,.61),sunset);

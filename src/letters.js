@@ -1,3 +1,4 @@
+import { busCurb } from './bus.js'
 // Resident letters are tied to a real occupied home and a gap in today's service area.
 // Keep only coordinates and numbers in saves. Localization can change during a project.
 import { key, near, land, reach, serviceRadii, at } from './sim.js'
@@ -21,6 +22,10 @@ function vacant(c, s, x, z) {
 // Walking distance follows the very same service curve as the monthly model.
 function candidates(c, s, b, firstOnly = false) {
   const r = serviceRadii[b.type]
+  const checkCurb = b.type === 'bus' && !s.busLines.length
+  const first = checkCurb ? connectedBuses(c, s)[0] : null
+  const curb = first ? s.info[key(first.x, first.z)].curb : null
+  const live = { has: (street) => served(s, street) }
   const extent = Math.floor((1.2 - serviceGoal) * r + 1e-8)
   const result = []
   for (let z = b.z - extent; z <= b.z + extent; z++)
@@ -28,6 +33,7 @@ function candidates(c, s, b, firstOnly = false) {
       const p = { x, z }
       const access = reach(p, b, r)
       if (access + 1e-9 < serviceGoal || !vacant(c, s, x, z)) continue
+      if (curb && busCurb(c, p, live) === curb) continue
       result.push({ ...p, access })
       if (firstOnly) return result
     }
@@ -74,7 +80,8 @@ function benefits(c, s, letter, sites, buses) {
   const field = accessField[letter.type],
     r = serviceRadii[letter.type]
   // A second stop can activate the catchment of the first one as well.
-  const first = letter.type === 'bus' && buses.length === 1 ? buses[0] : null
+  const opened = letter.type === 'bus' && !s.busLines.length ? buses : []
+  const otherAccess = (b) => opened.reduce((best, k) => Math.max(best, reach(k, b, r)), 0)
   const residents = Object.values(c.map)
     .filter((b) => home(c, s, b))
     .map((b) => ({
@@ -82,7 +89,7 @@ function benefits(c, s, letter, sites, buses) {
       z: b.z,
       n: b.n,
       old: s.info[key(b.x, b.z)][field],
-      other: first ? reach(first, b, r) : 0
+      other: otherAccess(b)
     }))
   for (const site of sites) {
     let people = 0,
@@ -96,7 +103,7 @@ function benefits(c, s, letter, sites, buses) {
     }
     site.people = people
     site.gain = gain
-    if (first) site.access = Math.max(site.access, reach(first, letter, r))
+    if (opened.length) site.access = Math.max(site.access, otherAccess(letter))
   }
   sites.sort((a, b) => b.gain - a.gain || b.access - a.access || a.x - b.x || a.z - b.z)
 }

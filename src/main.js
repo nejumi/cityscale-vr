@@ -1,3 +1,5 @@
+import { boardKey } from './bus-art.js'
+import { busDashboard, busOverlay, busRunChange } from './bus-display.js'
 import { survey, applySurvey, plannable } from './planning.js'
 import { bidHTML, draftMap } from './blueprint.js'
 import { busyFirst, occupancy, sectionTint } from './transit.js'
@@ -113,7 +115,8 @@ const layerLabels = () => [
   tr('公害'),
   tr('鉄道圏'),
   tr('接続'),
-  tr('鉄道の混雑')
+  tr('鉄道の混雑'),
+  tr('バス路線')
 ]
 // Keep existing slots readable across the move to Cityscale VR.
 let layerNames = layerLabels()
@@ -246,14 +249,17 @@ function planes() {
   panel(0.54, 0.56, -4.4, 1.17, 0.226, 0, 'seal')
   panel(-5.4, 2.08, 8.74, 3, 1.1, pi, 'exit')
 }
-let named = '',
+let timetableKey = '',
+  named = '',
   newCity = false
 const prefix = () => c.name.replace(/市$/, '') || c.name
 function setTitle() {
-  if (named === c.name) return
+  const stamp = boardKey(c, s)
+  if (named === c.name && timetableKey === stamp) return
+  timetableKey = stamp
   named = c.name
   stationNames(prefix())
-  U.signs.value.paint(named)
+  U.signs.value.paint(named, s.busLines, c.busFreq)
   document.title = 'Cityscale VR — ' + named
   $('#name').textContent = named
   $('#name').style.fontSize = Array.from(named).length > 5 ? '14px' : '19px'
@@ -342,7 +348,7 @@ function readouts() {
           ]
         : finance
           ? [
-              tr('税収　') + cash(s.income - s.fareIncome),
+              tr('税収　') + cash(s.income - s.fareIncome - s.busIncome),
               tr('歳出　') + cash(s.expenses + s.debt),
               tr('当月収支　') + format(s.netCash)
             ]
@@ -434,7 +440,8 @@ function layers() {
       )
     }
   }
-  if (layer === 7) {
+  if (layer === 8) busOverlay(b, c, s)
+  else if (layer === 7) {
     for (const t of s.tracks) {
       const length = t.len * L
       b.floor(
@@ -669,7 +676,9 @@ function inspectText() {
       ? a.n + ' / ' + cap(a) + tr(' 人')
       : a.t === 'road'
         ? tr('通勤車両 ') + num(m.flow) + tr(' 台')
-        : tr('緑地 ') + pct(m.green))
+        : a.t === 'bus'
+          ? tr('乗降客 ') + (m.busUsers || 0) + tr('人')
+          : tr('緑地 ') + pct(m.green))
   )
 }
 function valid(x, z) {
@@ -1169,7 +1178,8 @@ function ui() {
       tr('緑 良好　赤 公害'),
       tr('青 圏外　黄 駅に近い'),
       tr('緑 接続　赤 未接続'),
-      tr('緑 空席　黄 65%以上　赤 満員')
+      tr('緑 空席　黄 65%以上　赤 満員'),
+      tr('白 停留所　緑 空席　黄 65%以上　赤 満員・運休')
     ][layer] +
     ('</div>' + '<button data-do="layer0">' + tr('表示を戻す') + '</button>')
   $('#tools').innerHTML = tools
@@ -1330,6 +1340,7 @@ function panel(k, steady = false) {
       '</div>' +
       row(tr('建設後の資金'), cash(c.money - types[type][1])) +
       row(tr('毎月の維持費'), cash(types[type][2])) +
+      (type === 'bus' ? row(tr('運行費の変化'), cash(busRunChange(c, s, site), true)) : '') +
       '<p>' +
       tr('人数は現在の住民のうち、この施設を利用しやすくなる人の合計です。') +
       '</p>' +
@@ -1417,7 +1428,7 @@ function panel(k, steady = false) {
     if (!plan) {
       pausedSpeed = speed
       speed = 0
-      plan = { tax: c.tax.slice(), fare: c.fare, freq: c.freq }
+      plan = { tax: c.tax.slice(), fare: c.fare, freq: c.freq, busFreq: c.busFreq }
       probable = forecast(c)
       queueMicrotask(ui)
     }
@@ -1426,7 +1437,8 @@ function panel(k, steady = false) {
     html +=
       [tr('住宅税'), tr('商業税'), tr('工業税')].map((v, i) => stepper(i, v, plan.tax[i] + '%')).join('') +
       stepper('F', tr('片道運賃'), yen(plan.fare)) +
-      stepper('N', tr('毎時の本数'), plan.freq + tr('本'))
+      stepper('N', tr('鉄道・毎時'), plan.freq + tr('本')) +
+      stepper('B', tr('バス・毎時'), plan.busFreq + tr('本'))
     html += '<h3>' + tr('1年後　現状維持 / 改定案') + '</h3>'
     for (let [v, name, unit, sgn] of [
       ['pop', tr('人口'), tr('人'), 1],
@@ -1435,15 +1447,17 @@ function panel(k, steady = false) {
       ['money', tr('資金'), '', 1],
       ['rail', tr('鉄道月収支'), '', 1],
       ['riders', tr('鉄道通勤'), tr('人'), 1],
+      ['bus', tr('バス月収支'), '', 1],
+      ['byBus', tr('バス通勤'), tr('人'), 1],
       ['peak', tr('期間最大混雑度'), '%', -1]
     ]) {
       let m = v === 'peak' ? 100 : 1
       html += row(
         name,
-        (['money', 'rail'].includes(v) ? cash(probable[v]) : num(probable[v] * m)) +
+        (['money', 'rail', 'bus'].includes(v) ? cash(probable[v]) : num(probable[v] * m)) +
           ' / ' +
           badge(
-            ['money', 'rail'].includes(v) ? cash(next[v]) : num(next[v] * m) + unit,
+            ['money', 'rail', 'bus'].includes(v) ? cash(next[v]) : num(next[v] * m) + unit,
             sgn * (next[v] - probable[v]) >= 0
           )
       )
@@ -1487,14 +1501,15 @@ function panel(k, steady = false) {
         )
       html += pill('visit' + i, tr('同じ視点に戻る'))
     }
-  } else if (['budget', 'rail', 'city'].includes(k)) {
+  } else if (['budget', 'rail', 'city', 'buses'].includes(k)) {
     title = tr('市政と経営')
     html =
       '<div class="tabs">' +
       [
         ['city', tr('都市概況')],
         ['budget', tr('予算・税率')],
-        ['rail', tr('汐風線')]
+        ['rail', tr('汐風線')],
+        ['buses', tr('バス')]
       ]
         .map(
           ([v, n]) => '<button class="' + (v === k ? 'sel' : '') + '" data-do="' + v + '">' + n + '</button>'
@@ -1508,9 +1523,11 @@ function panel(k, steady = false) {
         tr('月次予算　') +
         now(c.m) +
         '</h3>' +
-        row(tr('税収'), cash(s.income - s.fareIncome)) +
-        row(tr('運賃収入'), cash(s.fareIncome)) +
-        row(tr('インフラ・施設維持費'), format(-s.expenses + s.railCost)) +
+        row(tr('税収'), cash(s.income - s.fareIncome - s.busIncome)) +
+        row(tr('鉄道運賃収入'), cash(s.fareIncome)) +
+        row(tr('バス運賃収入'), cash(s.busIncome)) +
+        row(tr('インフラ・施設維持費'), format(-s.expenses + s.railCost + s.busCost)) +
+        row(tr('バス停・バス運行費'), format(-s.busCost)) +
         row(tr('駅・列車の運行費'), format(-s.railCost)) +
         row(tr('起債返済'), format(-s.debt)) +
         row(tr('差引'), badge(format(s.netCash), s.netCash >= 0)) +
@@ -1531,6 +1548,8 @@ function panel(k, steady = false) {
         (c.loan
           ? row(tr('返済残り'), c.loan + tr('カ月 × 180万'))
           : pill('debt', tr('4,000万円を調達　') + '<small>' + tr('24カ月 × 180万返済') + '</small>'))
+    } else if (k === 'buses') {
+      html += busDashboard(c, s, { stepper, row, meter, badge, pill })
     } else if (k === 'rail') {
       html +=
         '<h3>' +
@@ -1751,6 +1770,7 @@ function policy(id) {
   let step = id.startsWith('up') ? 1 : -1,
     k = id.slice(2)
   if (k === 'F') obj.fare = limit(obj.fare + step * 20, 80, 400)
+  else if (k === 'B') obj.busFreq = limit(obj.busFreq + step, 1, 8)
   else if (k === 'N') obj.freq = limit(obj.freq + step, 1, 10)
   else obj.tax[+k] = limit(obj.tax[+k] + step, 5, 18)
   if (plan) return panel('plan', true)
@@ -1877,6 +1897,7 @@ function action(k) {
   if (k === 'approve' && plan) {
     c.tax = plan.tax
     c.freq = plan.freq
+    c.busFreq = plan.busFreq
     c.fare = plan.fare
     undo = []
     panel('budget')
@@ -1899,7 +1920,8 @@ function action(k) {
     ui()
     return
   }
-  if (['help', 'save', 'city', 'budget', 'rail', 'layers'].includes(k)) return panel(tab === k ? '' : k)
+  if (['help', 'save', 'city', 'budget', 'rail', 'layers', 'buses'].includes(k))
+    return panel(tab === k ? '' : k)
   if (['hall', 'bay', 'shops', 'office', 'lobby', 'seat'].includes(k)) return enter(k)
   if (k === 'site') return enter(at(c, sel.x, sel.z)?.t === 'hall' ? 'hall' : sel)
   if (k === 'transfer') return changeTrain()
@@ -2550,6 +2572,7 @@ async function start() {
         ride,
         desk,
         tab,
+        layer,
         tool,
         place: place(),
         draw: renderer.info.render.calls,

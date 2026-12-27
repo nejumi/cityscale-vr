@@ -1,7 +1,7 @@
 import { walkways, stroll } from './sidewalk.js'
 import { pedestrian, clothing, shirts } from './people.js'
 import { assignFleet, driveFleet } from './traffic.js'
-import { road } from './roads.js'
+import { road, shelter } from './roads.js'
 import { silhouette, distantTower, upperFloors } from './skyline.js'
 import { corridors, trainOffset } from './transit.js'
 import { exterior, bodyPaint } from './exterior.js'
@@ -79,7 +79,7 @@ function tower(b, a, r, p, obs) {
     b.wall(0, 5, d / 2 + 0.25, 7, 1.75, 0, white, t === 'school' ? 42 : 41)
   obs(0, 0, w, d, H + (p.landmark ? 7.2 : 1.47 + p.seed * 2.9))
 }
-function lot(b, a, obs, profile) {
+function lot(b, a, obs, profile, curb) {
   const { x, z, t, l } = a,
     r = rand(x, z),
     q = rand(x, z, 2)
@@ -137,12 +137,7 @@ function lot(b, a, obs, profile) {
       b.beam([0, 0.57, 0], [0, 1.8, 0], 0.3, grey)
       b.beam([0, 1.8, 0], [0, 2.03, 0], 1.2, cream, 12)
       obs(0, 0, 5, 5, 2)
-    } else {
-      for (let j of [-1, 1]) b.box(2 * j, 0, 8, 0.12, 3, 0.12, iron)
-      b.box(0, 3, 8, 5, 0.22, 2.8, teal)
-      bench(b, 0, 8)
-      b.wall(0, 2.33, 9.43, 2.6, 0.65, 0, white, 47)
-    }
+    } else shelter(b, a, curb, obs)
   } else if (t === 'water') {
     for (let i of [-1, 1])
       for (let j of [-1, 1]) {
@@ -442,6 +437,10 @@ export function cityModel(c, s, mat, old) {
         for (let z = minZ - 1; z <= minZ + side; z++) {
           let a = at(c, x, z)
           hash += a ? a.t + a.l + (a.station ? 's' : '') : '_'
+          if (a?.t === 'bus') {
+            const curb = s.info[key(x, z)].curb
+            hash += curb ? key(curb.x, curb.z) : '-'
+          }
         }
       let ch = chunks.get(id)
       if (ch?.hash !== hash) {
@@ -450,7 +449,7 @@ export function cityModel(c, s, mat, old) {
           ch.hi.geometry.dispose()
           ch.low.geometry.dispose()
         }
-        ch = makeChunk(minX, minZ, c, mat)
+        ch = makeChunk(minX, minZ, c, mat, s)
         ch.hash = hash
         chunks.set(id, ch)
       }
@@ -512,7 +511,7 @@ export function fidelity(x, z, walking, lightweight = false, bake = false, zoom 
   if (changed) distant.sync()
   distant.mesh.visible = !bake && distant.mesh.geometry.drawRange.count > 0
 }
-function makeChunk(minX, minZ, c, mat) {
+function makeChunk(minX, minZ, c, mat, s) {
   const b = new Batch(),
     far = new Batch(),
     blocks = new Map()
@@ -545,7 +544,7 @@ function makeChunk(minX, minZ, c, mat) {
           const isTower =
             (a.t === 'r' && a.l > 1) || (a.t === 'c' && a.l > 0) || a.t === 'hospital' || a.t === 'school'
           const profile = isTower ? silhouette(a) : null
-          lot(b, a, obs, profile)
+          lot(b, a, obs, profile, s.info[key(a.x, a.z)].curb)
           if (profile) {
             far.floor(0, 0, 0, 24, 24, 0xc6c7c3)
             distantTower(far, profile)
@@ -691,7 +690,7 @@ export function fleet(batch, n, colors, paint) {
   const geo = batch.geo()
   geo.setAttribute(
     'motion',
-    new T.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(T.DynamicDrawUsage)
+    new T.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage)
   )
   let m = new T.InstancedMesh(geo, paint, n)
   for (let i = 0; i < n; i++) m.setColorAt(i, new T.Color(colors[i % colors.length]))
@@ -720,7 +719,7 @@ export function life(root, U) {
     lastUpdate = 0
   const dummy = new T.Object3D()
   let camera, forward, lite, ride, carLimit, trainLimit
-  function put(m, x, y, z, angle, scale = 1, serial = 0, turn = 0, brake = 0) {
+  function put(m, x, y, z, angle, scale = 1, serial = 0, turn = 0, brake = 0, route = 0) {
     if (forward) {
       const X = x - camera.x,
         Z = z - camera.z,
@@ -746,7 +745,7 @@ export function life(root, U) {
       if (d2 > (lite ? 28 : 43) ** 2) m = tinyPeople
       m.setColorAt(m.count, shirts[serial % shirts.length])
     }
-    m.geometry.attributes.motion.setXY(m.count, turn, brake)
+    m.geometry.attributes.motion.setXYZ(m.count, turn, brake, route)
     dummy.position.set(x, y, z)
     dummy.rotation.y = angle
     dummy.scale.setScalar(scale)
@@ -775,7 +774,7 @@ export function life(root, U) {
       const v = paths[i]
       if (eco && !v.bus && i % 2) continue
       if (!driver || (v.x - driver.x) ** 2 + (v.z - driver.z) ** 2 > (v.bus ? 6.97 : 4.28) ** 2)
-        put(v.bus ? bus : cars, v.x, 0.065, v.z, v.yaw, 1, i, v.turn || 0, v.brake ? 1 : 0)
+        put(v.bus ? bus : cars, v.x, 0.065, v.z, v.yaw, 1, i, v.turn || 0, v.brake ? 1 : 0, v.line || 0)
     }
     for (let i = 0; i < walkers.length; i++) {
       const w = stroll(town, walkers[i], time, dt)
