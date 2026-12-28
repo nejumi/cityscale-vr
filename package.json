@@ -1,6 +1,7 @@
 {
   "name": "cityscale-vr",
-  "version": "0.17.1",
+  "version": "0.17.2",
+  "license": "MIT",
   "description": "Cityscale VR — Build a city. Step inside. A city management sim for the desktop and WebXR.",
   "scripts": {
     "test": "node --test tests/*.test.js",

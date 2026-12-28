@@ -11,8 +11,11 @@ const read = (f) => readFileSync(f, 'utf8')
 const template = read('tools/quest/page.html')
 const styles = read('tools/quest/style.css')
 const library = read('tools/quest/lib/peerjs.min.js').replace(/\/\/# sourceMappingURL=.*/g, '')
-const license = ['peerjs', 'peerjs-deps']
-  .map((f) => read('tools/quest/lib/' + f + '.txt'))
+const license = [
+  'Cityscale VR\n' + read('LICENSE'),
+  read('tools/quest/lib/peerjs.txt'),
+  read('tools/quest/lib/peerjs-deps.txt')
+]
   .join('\n')
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')

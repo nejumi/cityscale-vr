@@ -203,6 +203,7 @@ async function init() {
       return
     }
     const savedVersions = [
+      ['0.17.1', 5808102, '510f3307f0c43c0b19a0844e1629c237bd929edd89a2f41c2eceaf672141a21f'],
       ['0.17.0', 5808139, '7298abe677188ceb6742eaeab2a193dfca111b9de98c14e277e6582b285ac6fe'],
       ['0.16', 5081623, '1696d0dda42a107ecc0b13c0a5c30be5f3fd91af4d268ac6b022146c71f8e7ee'],
       ['0.15', 5072132, 'e251bba8ddcb36874230969d081bca7773ef7c373f857daec26058cf2043becc'],

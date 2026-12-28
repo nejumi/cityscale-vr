@@ -244,7 +244,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.17.1 source](https://github.com/nejumi/cityscale-vr/tree/v0.17.1). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.17.2 source](https://github.com/nejumi/cityscale-vr/tree/v0.17.2). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
@@ -295,3 +295,11 @@ Run `node tools/harbor-city.mjs`. Import `review/Cityscale-Harbor-City.json` for
 - [Testing and asset credits](docs/development.md) include browser checks, a dense-city stress test, translation notes and third-party notices.
 
 The simulation groups residents by lot. Trains connect stations along straight roads. Commuters can change lines and use a seat on every segment they ride. Buses are visible and carry commuters in the simulation. You can drive a car, take a train and unlock the Ferris wheel and harbor cruise. The enterable building is City Hall. WebXR controls have been exercised with an emulator. Performance on a physical Quest 3S remains unverified.
+
+## License
+
+Cityscale VR’s original code and documentation are available under the [MIT License](LICENSE). You may use, modify and distribute them commercially. Include the copyright and permission notices with copies or substantial portions.
+
+- **Japanese font** · The original and subset versions of Noto Sans JP in [fonts/](fonts/) use the [SIL Open Font License 1.1](fonts/OFL.txt). It applies to the font files.
+- **Artwork and audio** · See the [art notes](ART.txt) and [credits](credits.txt) for individual sources. Mint pedestrians, Mesh2Motion walking animation and Poly Haven textures are CC0.
+- **Libraries** · Keep the notices for [Three.js and Lucide](credits.txt), [PeerJS](tools/quest/lib/peerjs.txt) and [its dependencies](tools/quest/lib/peerjs-deps.txt) when redistributing them.

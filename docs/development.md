@@ -198,7 +198,7 @@ sh tools/font.sh
 
 ## Assets and notices
 
-The fictional city, building geometry and vehicle models are made for this game. [Art notes](../ART.txt) record the generation prompts for surface textures. OpenAI Sound supplied the ambient loops. [Credits](../credits.txt) include the Poly Haven sources for skies and ground textures, Three.js and Lucide notices. The font is distributed under the [SIL Open Font License](../OFL.txt). Both transfer pages carry the notices for [PeerJS](../tools/quest/lib/peerjs.txt) and [its dependencies](../tools/quest/lib/peerjs-deps.txt).
+The fictional city, building geometry and vehicle models are made for this game. [Art notes](../ART.txt) record the generation prompts for surface textures. OpenAI Sound supplied the ambient loops. [Credits](../credits.txt) include the Poly Haven sources for skies and ground textures, Three.js and Lucide notices. The font is distributed under the [SIL Open Font License](../fonts/OFL.txt). Both transfer pages carry the notices for [PeerJS](../tools/quest/lib/peerjs.txt) and [its dependencies](../tools/quest/lib/peerjs-deps.txt).
 
 ![A street-level view of the city](images/streets.jpg)
 

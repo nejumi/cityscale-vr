@@ -243,7 +243,7 @@ Chrome で **`dist/Cityscale-VR.html`** を開きます。建物の素材や音�
 
 ## Meta Quest に送る
 
-公開中の受け取りページに対応するのは [v0.17.1](https://github.com/nejumi/cityscale-vr/tree/v0.17.1) です。main ブランチは更新により、別の受け取りページが必要になる場合があります。
+公開中の受け取りページに対応するのは [v0.17.2](https://github.com/nejumi/cityscale-vr/tree/v0.17.2) です。main ブランチは更新により、別の受け取りページが必要になる場合があります。
 
 1. `npm run quest` で本体と送信用ファイル、受け取りページを作ります。
 2. パソコンと Quest を同じ Wi-Fi につなぎ、Quest のブラウザーで[受け取りページ](https://minato.nejumi-dqx.chatgpt.site/)を開きます。
@@ -294,3 +294,11 @@ Chrome で **`dist/Cityscale-VR.html`** を開きます。建物の素材や音�
 - [車両の外観](docs/vehicles.jpg)　実際に走る車、バス、電車のモデル
 
 住民の通勤は区画単位で計算します。鉄道は直線道路沿いの駅を結びます。通勤客は別の路線に乗り換えることができ、定員は区間ごとに計算します。バスは通勤を分散し、街路上を走ります。電車、車、観覧車、遊覧船に乗れます。建物の中に入れるのは市庁舎です。WebXR の動作確認にはエミュレーターを使用しており、Quest 3S 実機での性能と装着感は未検証です。
+
+## ライセンス
+
+Cityscale VR 独自のコードとドキュメントには [MIT ライセンス](LICENSE) を適用しています。商用利用、改変、再配布ができます。複製物やコードの主要部分を配布する際は、著作権表示と許諾文を同梱してください。
+
+- **日本語フォント**　[fonts/](fonts/) にある Noto Sans JP の元ファイルとゲーム用の軽量版には [SIL Open Font License 1.1](fonts/OFL.txt) が適用されます。対象はフォントです。
+- **画像・モデル・音声**　各素材の出典は[制作記録](ART.txt)と[クレジット](credits.txt)に記載しています。Mint の通行人、Mesh2Motion の歩行モーション、Poly Haven のテクスチャは CC0 です。
+- **ライブラリ**　再配布時には [Three.js と Lucide](credits.txt)、[PeerJS](tools/quest/lib/peerjs.txt)、[その依存ライブラリ](tools/quest/lib/peerjs-deps.txt)の各ライセンス表示を残してください。

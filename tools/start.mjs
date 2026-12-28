@@ -14,6 +14,7 @@ function image(file) {
 }
 const shots = slides.map((slide) => (Array.isArray(slide) ? slide.map(image) : [image(slide)]))
 const html = readFileSync('tools/start.html', 'utf8')
+  .replace('<!--LICENSE-->', () => '<!--\n' + readFileSync('LICENSE', 'utf8') + '-->')
   .replaceAll('{{version}}', pkg.version)
   .replace('PHOTO_ARRAY', () => JSON.stringify(shots))
 mkdirSync('dist', { recursive: true })

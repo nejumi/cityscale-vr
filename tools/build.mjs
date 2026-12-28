@@ -8,13 +8,11 @@ for (let f of readdirSync('assets').filter((f) => !f.startsWith('.'))) {
         ? 'application/octet-stream'
         : t === 'mp3'
           ? 'audio/mpeg'
-          : t === 'woff2'
-            ? 'font/woff2'
-            : 'image/' + (t === 'jpg' ? 'jpeg' : t)
+          : 'image/' + (t === 'jpg' ? 'jpeg' : t)
   files[k] = 'data:' + mime + ';base64,' + read('assets/' + f).toString('base64')
 }
-let font = files.jp
-delete files.jp
+const font = 'data:font/woff2;base64,' + read('fonts/jp.woff2').toString('base64')
+const credits = read('credits.txt', 'utf8') + '\nCityscale VR\n' + read('LICENSE', 'utf8')
 let script = (
   await build({
     entryPoints: ['src/main.js'],
@@ -29,6 +27,6 @@ let data = read('index.html', 'utf8')
   .replace('/*CSS*/', () => read('style.css', 'utf8').replace('JPURL', font))
   .replace('/*FILES*/', () => 'window.files=' + JSON.stringify(files))
   .replace('/*JS*/', () => script.replace(/<\/script/gi, '<\\/script'))
-  .replace('CREDITS', () => read('credits.txt', 'utf8').replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
+  .replace('CREDITS', () => credits.replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
 mkdirSync('dist', { recursive: true })
 write('dist/Cityscale-VR.html', data)
