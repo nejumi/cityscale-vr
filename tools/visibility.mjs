@@ -44,7 +44,7 @@ try {
       frame
     )
     // The mirror texture updates independently at most every 310 ms in XR.
-    if (name === 'windshield') await p.waitForTimeout(430)
+    if (name.endsWith('windshield')) await p.waitForTimeout(430)
     const nameTag = name + (flag ? '-on' : '-off')
     const image = await p.screenshot({ path: 'review/clip-' + nameTag + '.png' })
     const pixels = await sharp(image).removeAlpha().raw().toBuffer()
@@ -72,6 +72,9 @@ try {
   await compare('west')
   await p.evaluate(() => qa.enter('hall'))
   await compare('street')
+  // Desktop exercises the non-XR mobile detail check, including the rear camera.
+  await p.evaluate(() => qa.drive())
+  await compare('desktop-windshield')
   await p.evaluate(() => {
     qa.leave()
     document.querySelector('#ui').hidden = false

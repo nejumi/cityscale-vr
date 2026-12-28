@@ -1,6 +1,6 @@
 {
   "name": "cityscale-vr",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "description": "Cityscale VR — Build a city. Step inside. A city management sim for the desktop and WebXR.",
   "scripts": {
     "test": "node --test tests/*.test.js",

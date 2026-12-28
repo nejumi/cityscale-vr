@@ -100,7 +100,7 @@ To exercise the transfer, start `python3 -m http.server 5241 --bind 127.0.0.1 --
 - [City simulation](../src/sim.js) computes service areas, commuting, demand, jobs, population and the monthly budget. Compare a forecast with advancing a copy of the same city for 12 months.
 - [Desktop controls](../src/main.js) and [WebXR](../src/xr.js) offer the same city to the player. Check both paths when adding a new action.
 - [Graphics](../src/graphics.js) sets up the camera, lighting and materials. [Models](../src/models.js) builds the city in chunks. [Vehicles](../src/vehicles.js) handles driving, the rail network and interiors.
-- [Screenshots](../tools/screenshots.mjs) captures the built game in Chrome at matching camera positions for both languages. Run `node tools/screenshots.mjs` and review the resulting images before committing.
+- [Screenshots](../tools/screenshots.mjs) captures the built game in Chrome at matching camera positions for both languages. Run `node tools/screenshots.mjs` for the city views. For the walking sequence, daytime wheel and VR settings, run [the street gallery](../tools/street-gallery.mjs) once with `TEST_LOCALE=en-US node tools/street-gallery.mjs` and once with `TEST_LOCALE=ja-JP node tools/street-gallery.mjs`. The script advances the game at 24 steps per second so the same two pedestrians are mid-stride in both languages. It saves the VR panel directly from its texture in emulated WebXR. Check the images before committing.
 
 ## Portable saves
 

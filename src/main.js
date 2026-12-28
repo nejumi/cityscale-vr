@@ -123,6 +123,7 @@ import { icon } from './icons.js'
 import { xrControls } from './xr.js'
 const $ = (x) => document.querySelector(x),
   game = $('#game'),
+  mobile = /Quest|Android/.test(navigator.userAgent),
   V = T.Vector3,
   pi = Math.PI,
   num = (n) => Math.round(n).toLocaleString('ja-JP'),
@@ -3449,8 +3450,7 @@ async function start() {
     }
   }
   const dir = new V(),
-    up = new V(0, 1, 0),
-    mobile = /Quest|Android/.test(navigator.userAgent)
+    up = new V(0, 1, 0)
   let last = performance.now(),
     stamp = 0,
     frames = 0,

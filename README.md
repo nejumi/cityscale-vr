@@ -12,15 +12,17 @@ Plan a waterfront district from above, then take the train through it. Cityscale
 
 ## On foot and above the bay
 
-| A walk by the park | The boarding platform |
+| By the park fountain | Crossing under the railway |
 | --- | --- |
-| ![A pedestrian passing the park on foot](docs/images/en-residents.jpg) | ![Rounded cabins at the sheltered boarding gate](docs/images/en-wheel-pier.jpg) |
-| **The view from 62 meters** | **The wheel after dark** |
-| ![Cabin number and height above the skyline](docs/images/en-sky-cabin.jpg) | ![Lights along the rim of the harbor wheel](docs/images/en-wheel-night.jpg) |
+| ![A woman in a cream sweater walks along the brick path beside the fountain](docs/images/en-residents.jpg) | ![A man in a navy jacket steps onto the crosswalk beneath the elevated tracks](docs/images/en-crosswalk.jpg) |
+| **The wheel from the water** | **The same view after dark** |
+| ![The white supports and red rim of the observation wheel rise above the pier](docs/images/en-wheel-day.jpg) | ![Colored lights trace the rim and reflect in the harbor](docs/images/en-wheel-night.jpg) |
+| **The boarding platform** | **62 meters above the harbor** |
+| ![Round cabins arrive at the covered boarding gate](docs/images/en-wheel-pier.jpg) | ![Inside the cabin, a panel above the skyline shows the city name, cabin number and height](docs/images/en-sky-cabin.jpg) |
 
-Collect four stamps to board the observation wheel. Look up for your city name, cabin number and height. On the street, pedestrians keep the same face, clothes and stride as you approach. Listen for the drop in engine pitch on a gear change or the pairs of wheels crossing a rail joint.
+Follow the park path to the waterfront. Collect four stamps to board the observation wheel and spot your own streets from the top. Back on the ground, listen for the change in engine pitch when the car shifts gear or the two sets of wheels passing over a rail joint.
 
-**In VR, press X and select Comfort.** Choose teleport only or walk at 1.2 or 1.85 m/s. By default you can look around without steering as long as you keep the left stick engaged. Set your snap angle, peripheral shading, transition blink and eye level. Hold the left grip to pause a ride. Controller vibration has three settings and depends on browser support. These preferences stay on the device.
+Playing in VR? Press **X → [Comfort](#vr-comfort)** to adjust how you move and turn.
 
 ## Choose a scenario
 
@@ -242,7 +244,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.17.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.17.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.17.1 source](https://github.com/nejumi/cityscale-vr/tree/v0.17.1). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.
@@ -250,6 +252,16 @@ For the public receiver, use the matching [v0.17.0 source](https://github.com/ne
 4. Choose **Save and play** on Quest, then **VR**. Open **Manage** to see the frame rate or switch to light mode.
 
 The hosted receiver accepts only the matching build. For a modified game, configure your own HTTPS receiver address in [the build script](tools/quest/build.mjs) before building, then serve only `receiver/index.html` at that address. Keep the sender local. WebRTC carries the game between devices. PeerJS and Google STUN help establish the connection and receive network information such as IP addresses.
+
+### VR comfort
+
+Press **X** and open **Comfort**. These settings stay on this device.
+
+![The in-game Comfort panel with teleport, walk speed, direction, snap turn, vignette, blink, vibration and eye level](docs/images/en-comfort.jpg)
+
+- **On foot**, point the right controller and pull the trigger to teleport. Choose **Teleport only** to disable stick walking, or walk at 1.2 or 1.85 m/s. With **Lock on first step**, you can look to the side without steering while the stick stays engaged.
+- **For turns**, choose 15°, 30° or 45°. Adjust the motion vignette, the blink during teleports and turns, and your walking eye level.
+- **During a ride**, hold the left grip to pause and release it to resume. Vibration has three settings and requires browser support.
 
 ### Take your own city into VR
 
