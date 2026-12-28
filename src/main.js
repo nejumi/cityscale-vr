@@ -1,3 +1,4 @@
+import { rideFeedback } from './ride-sound.js'
 import {
   framedPrint,
   cardTitle,
@@ -251,7 +252,10 @@ let view = { ...fly },
 const audio = new Audio(window.files.city)
 audio.loop = true
 audio.volume = 0.3
+const feedback = rideFeedback()
 function sound() {
+  if (mute) feedback.quiet()
+  else if (vehicle && loops[vehicle.kind]) feedback.prime()
   if (vehicle && loops[vehicle.kind]) {
     let x = loops[vehicle.kind]
     if (mute) x.pause()
@@ -479,6 +483,18 @@ let shadowX = Infinity,
   shadowZ = 0,
   eco = false,
   fps = 0
+// Render mirrors with their own frustum. Restore the eye selection before
+// drawing the cockpit. This only runs when the rear panorama refreshes.
+const rearVisibility = cityVisibility()
+function mirrorDetail(rear) {
+  if (!clipCity) return
+  const eye = U.eye.value
+  if (rear) rear.updateWorldMatrix(true, false)
+  const visible = rear
+    ? rearVisibility(world, rear, rear, null)
+    : visibility(world, rig, camera, xr ? renderer.xr.getCamera().cameras : null)
+  fidelity(eye.x, eye.z, true, xr || mobile, false, view.dist, xr && eco, visible)
+}
 function detail(eye, lite) {
   let x = walk ? eye.x : xr ? -world.position.x / world.scale.x : view.x,
     z = walk ? eye.z : xr ? eye.z - 1.5 / world.scale.x : view.z
@@ -1034,6 +1050,7 @@ for (let a of Object.values(loops)) {
   a.volume = 0
 }
 function unload() {
+  feedback.stop()
   finishShow()
   vehicle = null
   ride = -1
@@ -1065,7 +1082,9 @@ function board(v) {
               ? -0.054
               : -0.032
   }
+  feedback.start(v, mute)
   const a = loops[v.kind]
+  if (a) a.volume = 0
   if (a && !mute) a.play().catch(() => {})
   mark(null)
   layers()
@@ -1184,9 +1203,18 @@ function steer(dt, input) {
   let a = loops[v.kind],
     car = v.kind === 'car',
     k = limit(Math.abs(v.speed) / 14)
-  if (!mute) {
-    a.volume = car ? 0.28 + 0.62 * k : 0.74 * Math.min(1, k * 3.1)
-    a.playbackRate = car ? 0.62 + k * 1.01 : 0.72 + 0.46 * k
+  const dynamics = feedback.step(
+    dt,
+    input,
+    mute,
+    xr ? renderer.xr.getSession() : null,
+    xr ? vr.vibration() : 0
+  )
+  if (!mute && dynamics) {
+    const level = car ? 0.16 + 0.29 * k + 0.11 * dynamics.load : 0.56 * Math.min(1, k * 3.1)
+    a.volume += (level - a.volume) * (1 - Math.exp(-dt * 13))
+    const pitch = car ? 0.67 + dynamics.rpm / 5800 + 0.12 * k : 0.72 + 0.46 * k
+    if (Math.abs(a.playbackRate - pitch) > 0.014) a.playbackRate = pitch
   }
 }
 function drivingPose() {
@@ -3036,6 +3064,7 @@ function controls() {
     if (n != null) return pause(+n)
     const fn = {
       xr: () => {
+        if (!mute) feedback.prime()
         panel('')
         vr.start()
       },
@@ -3264,7 +3293,7 @@ async function start() {
   updateSeats = gondolas(world, U, wheel)
   fleet = life(world, U)
   cargoHandling = loadingBay(world, mat)
-  showInterior = interiors(scene, renderer, world, U.sunset, U.night)
+  showInterior = interiors(scene, renderer, world, U.sunset, U.night, U, mirrorDetail)
   grid = new T.GridHelper(1320, 55, 0xffffff, 0xffffff)
   grid.material.opacity = 0.32
   grid.material.transparent = true
@@ -3284,6 +3313,10 @@ async function start() {
     shadowX = Infinity
   }
   vr = xrControls({
+    silence: () => {
+      feedback.quiet()
+      for (const loop of Object.values(loops)) loop.volume = 0
+    },
     watching: () => !!showClock,
     extraBurst,
     endDisplay,
@@ -3544,6 +3577,7 @@ async function start() {
   // Local QA access requires a #review launch.
   if (location.hash === '#review')
     window.qa = {
+      feedback: feedback.read,
       cardState,
       exhibit: () => exhibit?.picture.visible,
       bid: () => bid,
@@ -3628,6 +3662,7 @@ async function start() {
       steer,
       vehicle: () => vehicle,
       traffic: () => ({ clock: elapsed, vehicles: fleet.vehicles() }),
+      pedestrians: () => ({ walkers: fleet.walkers(), close: fleet.closeCount() }),
       view: () => view,
       foot: () => foot,
       c: () => c,

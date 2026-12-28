@@ -1,90 +1,208 @@
 import * as T from 'three'
-import { Batch } from './graphics.js'
-// One shared mesh. Material numbers also select the limb pivot and cloth dye.
-export const shirts = [0xc6dde9, 0xe79b57, 0x40557f, 0xbe644f, 0x4f9896, 0x847089, 0xeedda5, 0x507bbe].map(
-  (c) => new T.Color(c)
-)
-export function pedestrian(distant = false) {
-  const b = new Batch()
-  const skin = 0xe3b399,
-    hair = 0x34282a,
-    shirt = 0xfcfaf6,
-    trousers = 0x394960
-  // An elliptical ring is [height, lateral radius, depth radius, centre x, centre z].
-  function loft(a, c, color, k = 0, n = 6) {
-    const point = ([y, w, d, x = 0, z = 0], i) => [
-      x + w * Math.sin((i * Math.PI * 2) / n),
-      y,
-      z + d * Math.cos((i * Math.PI * 2) / n)
-    ]
-    for (let i = 0; i < n; i++) b.quad(point(a, i), point(a, i + 1), point(c, i + 1), point(c, i), color, k)
-  }
-  if (distant) {
-    loft([0.76, 0.236, 0.156], [1.42, 0.261, 0.153], shirt, 1, 5)
-    loft([1.39, 0.115, 0.121], [1.66, 0.15, 0.137], skin, 0, 4)
-    loft([1.62, 0.154, 0.139], [1.77, 0, 0], hair, 0, 4)
-    for (const q of [-1, 1])
-      loft([0.024, 0.081, 0.095, 0.105 * q], [0.82, 0.109, 0.138, 0.091 * q], trousers, 2, 4)
-    return b
-  }
-  loft([0.75, 0.181, 0.139], [0.99, 0.172, 0.131], trousers)
-  loft([0.84, 0.209, 0.156], [1.35, 0.24, 0.155], shirt, 1, 8)
-  loft([1.35, 0.24, 0.155], [1.417, 0.086, 0.085], shirt, 1, 8)
-  loft([1.389, 0.086, 0.085], [1.45, 0.079, 0.084], skin)
-  loft([1.435, 0.082, 0.08, 0, 0.023], [1.625, 0.131, 0.141], skin, 0, 8)
-  loft([1.613, 0.136, 0.15, 0, -0.006], [1.693, 0.118, 0.135, 0, -0.016], hair, 0, 8)
-  loft([1.693, 0.118, 0.135, 0, -0.016], [1.745, 0, 0, 0, -0.025], hair, 0, 8)
-  b.wall(0, 1.498, -0.1, 0.192, 0.15, Math.PI, hair)
-  for (const q of [-1, 1]) {
-    b.wall(q * 0.052, 1.559, 0.109, 0.025, 0.018, q * 0.32, 0x392d2c)
-    b.wall(q * 0.114, 1.546, -0.04, 0.11, 0.104, q * Math.PI * 0.5, hair)
-    loft([0.092, 0.061, 0.078, q * 0.106], [0.84, 0.103, 0.111, q * 0.097], trousers, 2, 5)
-    b.box(q * 0.105, 0, 0.048, 0.142, 0.108, 0.254, 0x2a3038, 2)
-    loft([0.887, 0.051, 0.052, q * 0.266, 0.021], [1.314, 0.085, 0.084, q * 0.212], shirt, 3, 5)
-    loft([0.768, 0.047, 0.058, q * 0.268, 0.028], [0.916, 0.055, 0.057, q * 0.266, 0.021], skin, 4, 5)
-  }
-  b.floor(0, 0.012, 0, 0.51, 0.56, 0x575047, 5, 0.54)
-  return b
+import { stroll } from './sidewalk.js'
+
+// Each resident keeps one height, gait, wardrobe and set of vertices at all distances.
+// Only triangle indices change. See tools/people.mjs for the offline animation bake.
+export const figures = [0, 1, 3, 2, 1, 0, 2, 3]
+function figure(i) {
+  return figures[(i + Math.floor(i / 8) * 3 + Math.floor(i / 32)) % 8]
 }
-export function clothing(U) {
+export function height(i) {
+  const id = figure(i)
+  return [1.727, 1.603, 1.662, 1.775][id] + (((i * 17 + 4) % 11) - 5) * 0.012
+}
+export function decodeCrowd(bytes) {
+  const library = []
+  let ptr = 0
+  for (let model = 0; model < 4; model++) {
+    const [n, ...sizes] = new Uint16Array(bytes.buffer, bytes.byteOffset + ptr, 4)
+    ptr += 8
+    const vertices = new DataView(bytes.buffer, bytes.byteOffset + ptr, n * 38)
+    ptr += 38 * n
+    const pos = new Float32Array(3 * n),
+      uv = new Uint16Array(2 * n)
+    const signed = Array.from({ length: 8 }, () => new Int8Array(3 * n))
+    const dye = new Uint8Array(3 * n)
+    for (let i = 0; i < n; i++) {
+      const index = 38 * i
+      for (let j = 0; j < 3; j++) {
+        pos[i * 3 + j] = vertices.getInt16(index + 2 * j, true) / 16000
+        signed[0][i * 3 + j] = vertices.getInt8(index + 10 + j)
+        dye[i * 3 + j] = vertices.getUint8(index + 13 + j)
+        for (let k = 0; k < 7; k++) signed[k + 1][i * 3 + j] = vertices.getInt8(index + 16 + 3 * k + j)
+      }
+      uv[2 * i] = vertices.getUint16(index + 6, true)
+      uv[2 * i + 1] = vertices.getUint16(index + 8, true)
+    }
+    const attr = {
+      position: new T.BufferAttribute(pos, 3),
+      uv: new T.BufferAttribute(uv, 2, true),
+      dye: new T.BufferAttribute(dye, 3, true)
+    }
+    signed.forEach((a, j) => (attr[j ? 'gait' + (j - 1) : 'normal'] = new T.BufferAttribute(a, 3, true)))
+    library.push(
+      sizes.map((size) => {
+        const g = new T.BufferGeometry()
+        for (const k in attr) g.setAttribute(k, attr[k])
+        const idx = new Uint16Array(bytes.buffer, bytes.byteOffset + ptr, size)
+        g.setIndex(new T.BufferAttribute(idx, 1))
+        ptr += 2 * size
+        return g
+      })
+    )
+  }
+  if (ptr !== bytes.length) throw Error('Unexpected pedestrian data')
+  return library
+}
+function fabric(U, close) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { eye: U.eye, sunset: U.sunset, night: U.night, fog: U.fog },
+    defines: close ? { CLOSE: 1 } : {},
+    uniforms: {
+      detailDistance: { value: 11 },
+      wardrobe: U.wardrobe,
+      eye: U.eye,
+      night: U.night,
+      sunset: U.sunset,
+      fog: U.fog
+    },
     vertexShader: `
-      attribute vec4 tint;
-      attribute vec2 motion;
-      uniform vec3 eye;uniform float sunset,fog,night;
-      varying vec3 shade;
-      varying vec3 foot;
-      void main(){
-        vec3 local=position;
-        float k=tint.a;
-        float sway=motion.x*sign(local.x);
-        float leg=k==2.?1.:0.;
-        float arm=k==3.||k==4.?1.:0.;
-        float reach=leg*(.83-local.y)-.73*arm*(1.3-local.y);
-        local.z+=sway*reach;
-        local.y+=sway*sway*.5*abs(reach);
-        local.y+=.019*(1.-motion.x*motion.x)*smoothstep(.1,.82,local.y);
-        vec4 p=instanceMatrix*vec4(local,1.);
-        vec3 n=mat3(instanceMatrix)*normal;
-        float sun=max(0.,dot(n,vec3(.48,.79,.36)));
-        float lum=.72+.26*sun+.06*n.y;
-        vec3 base=tint.rgb;
-        if(k==1.||k==3.)base*=sqrt(instanceColor);
-        shade=base*lum*mix(vec3(1.),vec3(.88,.74,.68),sunset);
-        float dist=length(p.xyz-eye);
-        shade*=mix(vec3(1.),vec3(.537,.64,.79),night);
-        vec3 haze=mix(mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset),vec3(.146,.156,.255),night);
-        shade=mix(shade,haze,1.-exp(-dist*dist*fog*fog));
-        foot=vec3(position.xz*vec2(4.,3.8),k);
-        gl_Position=projectionMatrix*modelViewMatrix*p;
-      }`,
+ attribute vec4 motion;attribute vec3 dye,gait0,gait1,gait2,gait3,gait4,gait5,gait6;
+ uniform vec3 eye;uniform float detailDistance;
+ uniform float night,sunset,fog;
+ varying vec3 light,base;varying float detail;
+ varying vec2 st;
+ varying vec4 haze;
+ void main(){
+   float c=motion.x,s=motion.y,m=motion.z;
+   float cc=c*c-s*s,ss=2.*s*c;
+   vec3 offset=.245*gait0+.29*c*gait1+.17*s*gait2+.12*cc*gait3+.062*ss*gait4
+               +.032*(cc*c-ss*s)*gait5+.05*(ss*c+cc*s)*gait6;
+   vec3 local=position+m*offset;
+   local.y=max(.001,local.y);
+   vec4 p=instanceMatrix*vec4(local,1.);
+   vec3 n=mat3(instanceMatrix)*normal;
+   st=uv;
+   float k=.81+.29*max(dot(n,vec3(.48,.79,.36)),0.)+.055*n.y;
+   light=vec3(k)*mix(vec3(1.),vec3(.94,.74,.63),sunset)*mix(vec3(1.),vec3(.51,.62,.81),night);
+   light*=.78+.22*smoothstep(.01,.45,position.y);
+   base=dye;
+   float shirt=smoothstep(.69,.93,position.y)*(1.-smoothstep(1.36,1.52,position.y));
+   float tint=motion.w*shirt;
+   light*=vec3(1.-.16*abs(tint)+.17*tint,1.-.11*abs(tint),1.-.14*abs(tint)-.2*tint);
+   float d=length(p.xyz-eye);detail=1.-smoothstep(.63,1.,d/detailDistance);
+   haze.xyz=mix(mix(vec3(.77,.865,.925),vec3(.96,.65,.5),sunset),vec3(.146,.156,.255),night);
+   haze.w=1.-exp(-d*d*fog*fog);
+   gl_Position=projectionMatrix*modelViewMatrix*p;
+ }`,
     fragmentShader: `
-      varying vec3 shade,foot;
-      void main(){
-        if(foot.z==5.&&dot(foot.xy,foot.xy)>1.)discard;
-        gl_FragColor=vec4(shade,1.);
-      }`
+ varying vec3 light,base;varying float detail;
+ varying vec2 st;
+ varying vec4 haze;
+ uniform sampler2D wardrobe;
+ void main(){
+   vec3 ink=base;
+   #ifdef CLOSE
+   ink=mix(base,texture2D(wardrobe,st).rgb,detail);
+   #endif
+   gl_FragColor=vec4(mix(ink*light,haze.xyz,haze.w),1.);
+ }`
   })
+}
+export function crowd(U) {
+  const bytes = Uint8Array.from(atob(window.files.crowd.split(',')[1]), (c) => c.charCodeAt(0))
+  const near = fabric(U, true),
+    other = fabric(U, false)
+  const groups = decodeCrowd(bytes).map((lods) =>
+    lods.map((g, i) => {
+      const max = i === 0 ? 6 : 32
+      g.setAttribute(
+        'motion',
+        new T.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(T.DynamicDrawUsage)
+      )
+      const m = new T.InstancedMesh(g, i === 0 ? near : other, max)
+      m.frustumCulled = false
+      m.count = 0
+      return m
+    })
+  )
+  // A single soft contact pass lets paving show through at every distance.
+  const plane = new T.PlaneGeometry(1.02, 1.28)
+  plane.rotateX(-Math.PI / 2)
+  plane.translate(0, 0.021, 0)
+  plane.setAttribute('motion', new T.InstancedBufferAttribute(new Float32Array(96), 1))
+  const contact = new T.InstancedMesh(
+    plane,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `attribute float motion;varying vec2 xy;varying float fade;
+   void main(){xy=uv*2.-1.;fade=motion;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 xy;varying float fade;void main(){
+    float d=max(0.,1.-dot(xy,xy));
+    gl_FragColor=vec4(.046,.038,.036,d*d*.48*fade);
+   }`
+    }),
+    96
+  )
+  contact.frustumCulled = false
+  const dummy = new T.Object3D()
+  const order = []
+  let close = 0
+  function update(town, walkers, time, dt, eye, dir, lite, eco) {
+    const range = eco ? 7 : lite ? 11 : 16,
+      mid = eco ? 19 : lite ? 29 : 42
+    near.uniforms.detailDistance.value = range
+    order.length = 0
+    for (let i = 0; i < walkers.length; i++) {
+      const w = stroll(town, walkers[i], time, dt)
+      w.serial = i
+      if (dt > 0 || w.blend === undefined)
+        w.blend = (w.blend ?? +w.moving) + Math.min(1, dt * 6.5) * (+w.moving - (w.blend ?? +w.moving))
+      const x = w.x - eye.x,
+        z = w.z - eye.z,
+        y = 0.91 - eye.y,
+        d = Math.sqrt(x * x + y * y + z * z)
+      w.distance = d
+      if (
+        d > (lite ? 96 : 178) ||
+        (eco && (!dir || (i % 2 && d > 66))) ||
+        (dir && d > 12 && x * dir.x + z * dir.z + y * dir.y < -10 - 0.2 * d)
+      ) {
+        w.lod = -1
+        continue
+      }
+      w.priority = d - (w.lod === 0 ? 1.65 : 0)
+      order.push(w)
+    }
+    order.sort((a, b) => a.priority - b.priority)
+    close = 0
+    for (const w of order) {
+      const i = w.serial,
+        h = height(i)
+      if (dir && close < (eco ? 2 : lite ? 4 : 6) && w.priority < range) {
+        w.lod = 0
+        close++
+      } else w.lod = dir && w.distance < mid + (w.lod === 1 ? 3 : 0) ? 1 : 2
+      const group = groups[figure(i)][w.lod]
+      const phase = (w.step * 2 * Math.PI) / ((1.23 * h) / 1.8) + i * 1.28
+      group.geometry.attributes.motion.setXYZW(
+        group.count,
+        Math.cos(phase),
+        Math.sin(phase),
+        w.blend,
+        i < 4 ? 0 : (((i * 7) % 9) - 4) * 0.28
+      )
+      dummy.position.set(w.x, 0.062, w.z)
+      dummy.rotation.y = w.yaw
+      dummy.scale.setScalar(h / 1.8)
+      dummy.updateMatrix()
+      group.setMatrixAt(group.count++, dummy.matrix)
+      if (w.distance < 32 && dir) {
+        plane.attributes.motion.setX(contact.count, Math.min(1, (32 - w.distance) / 9))
+        contact.setMatrixAt(contact.count++, dummy.matrix)
+      }
+    }
+  }
+  return { groups: [...groups.flat(), contact], update, count: () => close }
 }

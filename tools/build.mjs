@@ -3,7 +3,14 @@ import { readFileSync as read, writeFileSync as write, readdirSync, mkdirSync } 
 let files = {}
 for (let f of readdirSync('assets').filter((f) => !f.startsWith('.'))) {
   let [k, t] = f.split('.'),
-    mime = t === 'mp3' ? 'audio/mpeg' : t === 'woff2' ? 'font/woff2' : 'image/' + (t === 'jpg' ? 'jpeg' : t)
+    mime =
+      t === 'bin'
+        ? 'application/octet-stream'
+        : t === 'mp3'
+          ? 'audio/mpeg'
+          : t === 'woff2'
+            ? 'font/woff2'
+            : 'image/' + (t === 'jpg' ? 'jpeg' : t)
   files[k] = 'data:' + mime + ';base64,' + read('assets/' + f).toString('base64')
 }
 let font = files.jp

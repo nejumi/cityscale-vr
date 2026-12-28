@@ -37,7 +37,14 @@ try {
       qa.clipCity(flag)
       return qa.state().frames
     }, flag)
-    await p.waitForFunction((f) => qa.state().frames >= f + 4, frame)
+    // qa.freeze stops the world clock. The optional XR transition fade runs
+    // on the headset clock, so compare both frames only at full brightness.
+    await p.waitForFunction(
+      (f) => qa.state().frames >= f + 4 && (!qa.state().xr || qa.vr.comfort().cover === 0),
+      frame
+    )
+    // The mirror texture updates independently at most every 310 ms in XR.
+    if (name === 'windshield') await p.waitForTimeout(430)
     const nameTag = name + (flag ? '-on' : '-off')
     const image = await p.screenshot({ path: 'review/clip-' + nameTag + '.png' })
     const pixels = await sharp(image).removeAlpha().raw().toBuffer()

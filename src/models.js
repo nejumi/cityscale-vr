@@ -1,3 +1,4 @@
+import { platform } from './wheel-art.js'
 import { windStation, heatPlant } from './power-station.js'
 import { entrance } from './campus.js'
 import { boxFor } from './visibility.js'
@@ -6,8 +7,8 @@ import { residences, doorsteps } from './residential.js'
 import { freightCar, cargoRun, assignCargo } from './cargo-rail.js'
 import { hall } from './city-hall.js'
 import { crossing, harbor } from './harbor.js'
-import { walkways, stroll } from './sidewalk.js'
-import { pedestrian, clothing, shirts } from './people.js'
+import { walkways } from './sidewalk.js'
+import { crowd } from './people.js'
 import { assignFleet, driveFleet } from './traffic.js'
 import { road, shelter } from './roads.js'
 import { silhouette, distantTower, upperFloors } from './skyline.js'
@@ -738,17 +739,33 @@ export function surroundings(mat) {
     pitched(b, 0, j * 30, 13, 10, 4, teal)
   }
   const extra = b.index.length
+  platform(b)
   harbor(b, tree, true)
   let wheel = new Batch()
+  for (let q of [-1, 1]) {
+    wheel.beam([q * 2.1, 0, 0], [q * 2.53, 0, 0], 3.35, white, 24)
+    wheel.beam([q * 5.86, 0, 0], [q * 6.092, 0, 0], 2.81, cream, 32)
+    wheel.beam([q * 6.092, 0, 0], [q * 6.24, 0, 0], 2.58, teal, 32)
+    wheel.beam([q * 6.24, 0, 0], [q * 6.312, 0, 0], 1.73, white, 24)
+    wheel.beam([q * 6.312, 0, 0], [q * 6.49, 0, 0], 1.47, 0xf39b44, 24, 1.13)
+  }
   for (let i = 0; i < 36; i++) {
     let a = (2 * pi * i) / 36,
       da = pi / 18,
       p = (s, k, r) => [s * 2.3, Math.cos(k) * r, Math.sin(k) * r]
     for (let j of [-1, 1]) {
+      for (let k = 0; k < 5; k++) {
+        const t = a + (da * k) / 5
+        const light = (l, r) => p(j * 1.126, t + l * 0.0038, r)
+        wheel.quad(light(-1, 30.82), light(1, 30.82), light(1, 31.086), light(-1, 31.086), 0xffebc0, 5)
+      }
+      if (i % 3 === 0) wheel.beam(p(j, a, 2.96), p(j, a + da, 28.98), 0.069, 0xc8664f, 3)
       wheel.beam(p(j, a, 0), p(j, a, 31), 0.092, cream, 3)
       for (let r of [29, 31]) wheel.beam(p(j, a, r), p(j, a + da, r), 0.29, j === 1 ? 0xe9543e : white, 4)
       wheel.beam(p(j, a, 29), p(j, a + da, 31), 0.14, white, 3)
     }
+    if (i % 2 === 0) wheel.beam(p(-1, a, 29), p(1, a + da, 29), 0.092, cream, 3)
+    wheel.beam(p(-1.154, a, 31), p(-0.91, a, 31), 0.266, 0xd04834, 6)
     wheel.beam(p(-2.018, a, 31), p(1, a, 31), 0.12, iron, 6)
   }
   const env = b.cityMesh(mat),
@@ -778,10 +795,8 @@ export function life(root, U) {
     trains = fleet(exterior('rail'), 120, [white], paint),
     smallTrains = fleet(exterior('rail', true), 120, [white], paint),
     bus = fleet(exterior('bus'), 6, [white], paint),
-    clothes = clothing(U),
-    people = fleet(pedestrian(), 100, [white], clothes),
-    tinyPeople = fleet(pedestrian(true), 100, [white], clothes)
-  const groups = [cars, smallCars, trains, smallTrains, bus, people, tinyPeople]
+    people = crowd(U)
+  const groups = [cars, smallCars, trains, smallTrains, bus, ...people.groups]
   root.add(...groups)
   let paths = [],
     town,
@@ -797,15 +812,7 @@ export function life(root, U) {
       const X = x - camera.x,
         Z = z - camera.z,
         d2 = X * X + Z * Z
-      if (
-        d2 >
-        (m === people
-          ? (lite ? 96 : 160) ** 2
-          : m === trains || m === freightTrain
-            ? 420 ** 2
-            : (lite ? 200 : 345) ** 2)
-      )
-        return
+      if (d2 > (m === trains || m === freightTrain ? 420 ** 2 : (lite ? 200 : 345) ** 2)) return
       if (
         !(ride && d2 < 90 * 90) &&
         X * forward.x + Z * forward.z + (y - camera.y) * forward.y < -10 - 0.2 * Math.sqrt(d2)
@@ -818,12 +825,6 @@ export function life(root, U) {
         if (d > carLimit) m = smallCars
         m.setColorAt(m.count, palette[serial % palette.length])
       } else if (d > trainLimit) m = m === freightTrain ? distantFreight : smallTrains
-    }
-    if (m === people) {
-      const d2 = (x - camera.x) ** 2 + (z - camera.z) ** 2 + (y - camera.y) ** 2
-      if (d2 > (lite ? 125 : 226) ** 2) return
-      if (d2 > (lite ? 28 : 43) ** 2) m = tinyPeople
-      m.setColorAt(m.count, shirts[serial % shirts.length])
     }
     m.geometry.attributes.motion.setXYZ(m.count, turn, brake, route)
     dummy.position.set(x, y, z)
@@ -865,11 +866,7 @@ export function life(root, U) {
       if (!driver || (v.x - driver.x) ** 2 + (v.z - driver.z) ** 2 > (v.bus ? 6.97 : 4.28) ** 2)
         put(v.bus ? bus : cars, v.x, 0.065, v.z, v.yaw, 1, i, v.turn || 0, v.brake ? 1 : 0, v.line || 0)
     }
-    for (let i = 0; i < walkers.length; i++) {
-      const w = stroll(town, walkers[i], time, dt)
-      if (eco && (!forward || i % 2)) continue
-      put(people, w.x, 0.062, w.z, w.yaw, 0.914 + (i % 5) * 0.034, i, w.swing || 0)
-    }
+    people.update(town, walkers, time, dt, eye, dir, lite, eco)
     const { lines, owner } = trainsOnLine
     const riding = owner[hiddenTrack]
     for (let i = 0; i < Math.min(60, lines.length); i++) {
@@ -901,9 +898,14 @@ export function life(root, U) {
         m.instanceMatrix.needsUpdate = true
         m.geometry.attributes.motion.needsUpdate = true
       }
-      if (m.visible && (m === cars || m === smallCars || m === people || m === tinyPeople))
-        m.instanceColor.needsUpdate = true
+      if (m.visible && (m === cars || m === smallCars)) m.instanceColor.needsUpdate = true
     }
   }
-  return { setup, update, vehicles: () => paths }
+  return {
+    setup,
+    update,
+    vehicles: () => paths,
+    walkers: () => walkers,
+    closeCount: people.count
+  }
 }

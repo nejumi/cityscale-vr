@@ -201,3 +201,19 @@ sh tools/font.sh
 The fictional city, building geometry and vehicle models are made for this game. [Art notes](../ART.txt) record the generation prompts for surface textures. OpenAI Sound supplied the ambient loops. [Credits](../credits.txt) include the Poly Haven sources for skies and ground textures, Three.js and Lucide notices. The font is distributed under the [SIL Open Font License](../OFL.txt). Both transfer pages carry the notices for [PeerJS](../tools/quest/lib/peerjs.txt) and [its dependencies](../tools/quest/lib/peerjs-deps.txt).
 
 ![A street-level view of the city](images/streets.jpg)
+
+## Walking through the city
+
+The [comfort controls](../src/comfort.js) follow [Meta's locomotion guidance](https://developers.meta.com/vr/design/locomotion-best-practices/). Stick travel, room-scale motion and head orientation have separate inputs. The default stick bearing persists until release. A snap pivots around the current head pose, including a lean in a seat. The per-eye shader uses the asymmetric projection to dim the outer field during artificial movement. It stops drawing at rest. The walk height option adds a constant floor offset to local-floor tracking. Vehicle anchors use the eye point of the actual seat.
+
+[Transport feedback](../src/ride-sound.js) computes the engine load and gear, axle travel and door events. The ambient loops, locally synthesized motor harmonics and short sound effects share one vehicle state. Controller pulses are optional and independent of the sound switch. Holding the left grip pauses a ride. No effect adds camera shake. Run `node tools/xrcomfort.mjs` to check the menu, movement, pause, audio state and pulse values in IWER. Check perceived comfort, gaze while turning, sustained frame time and vibration strength on the target headset before drawing conclusions about device performance.
+
+### Pedestrian art
+
+The [four CC0 characters](https://mint.gg/free-3d-everyday-people-models) are adapted from Mint. The free animated Realistic Man file credits Mesh2Motion for its [CC0 motion](https://mint.gg/animated-3d-characters). See the [source links and notices](../credits.txt). The wheel, station and cabin geometry are built in code. The seat upholstery uses [Denim Fabric 04](https://polyhaven.com/a/denim_fabric_04) from Poly Haven under [CC0](https://polyhaven.com/license).
+
+The checked-in crowd data and wardrobe are ready to build offline. For a new bake, use the three static GLBs named `realistic-young-asian-man.glb`, `chinese-woman-in-casual-clothes.glb` and `realistic-woman.glb`. Save the animated Realistic Man GLB with the walk and idle-subtle clips as `moving.glb` in the same input directory. Run `node tools/people.mjs /path/to/input` from this repository with the development dependencies installed. This tool expects the original single-mesh files. It transfers a shared rig, smooths joint weights across UV seams and stores the first three harmonics of the displacement of each vertex. The runtime can evaluate every stride with a few multiply-adds per vertex. [The renderer](../src/people.js) uses 16 vertex attribute slots, including the instance matrix.
+
+After a build, `node tools/detail.mjs` captures pedestrians, the pier and a ride under daylight and evening lighting. Use `TEST_LOCALE=en-US` for English. The QA camera can also view the waterfront from the sea.
+
+The [sidewalk simulation](../src/sidewalk.js) allocates separate lanes for opposite travel directions and checks the spacing of new walkers after placing them at signal lines. A list of intersecting routes limits the work of queueing and yielding at corners. The [traffic tests](../tests/traffic.test.js) check all pairs on the starter map, including after a route refresh. They also detect cloth triangles joining feet in opposite phases of the walk. [The mesh repair](../tools/tailor.mjs) runs offline. The car uses the rear camera's own visibility filter only when its mirror texture is due to refresh.

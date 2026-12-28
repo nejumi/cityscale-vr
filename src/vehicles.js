@@ -1,3 +1,4 @@
+import { cabinMesh } from './wheel-art.js'
 import { guidanceLabel } from './guidance.js'
 import { gauges, heading, navigatorScreen } from './instruments.js'
 import { cabinMaterial, handwheel, cabinTrim } from './cockpit.js'
@@ -298,14 +299,19 @@ function cabinTile() {
   weave.needsUpdate = true
   return weave
 }
-function mesh(b, art = null, night = null) {
+function mesh(b, art = null, night = null, oak = null) {
   const geo = b.geo()
   return new T.Mesh(
     geo,
     new T.ShaderMaterial({
       side: T.DoubleSide,
-      defines: art ? { CARRIAGE: 1 } : {},
-      uniforms: { tile: { value: cabinTile() }, decals: { value: art?.tex }, night: night ?? { value: 0 } },
+      defines: art ? { CARRIAGE: 1 } : oak ? { MARINE: 1 } : {},
+      uniforms: {
+        oak: oak || { value: null },
+        tile: { value: cabinTile() },
+        decals: { value: art?.tex },
+        night: night ?? { value: 0 }
+      },
       vertexShader: `
  attribute vec4 tint;
  varying vec3 color; varying vec3 mat;
@@ -321,6 +327,14 @@ function mesh(b, art = null, night = null) {
    vec2 coord=abs(n.y)>.65?p.xz:abs(n.z)>.65?p.xy:p.zy;
    float fabric=step(5.5,tint.a);
    mat=vec3(coord*mix(5.,3.,fabric),fabric);
+   #ifdef MARINE
+   if(tint.a==8.)mat=vec3(p.xz*vec2(1.53,.54),-2.);
+   if(tint.a==3.){
+     vec3 eye=normalize((modelViewMatrix*vec4(position,1.)).xyz);
+     vec3 R=reflect(eye,normalize(normalMatrix*n));
+     k+=.18*smoothstep(.19,.42,R.y)+.12*pow(1.-abs(dot(normalize(normalMatrix*n),eye)),2.);
+   }
+   #endif
    if(tint.a==5.)k=1.12;
    if(fabric>.5)k*=.86+.14*smoothstep(.38,.73,p.y);
    color=tint.rgb*k*room;
@@ -348,6 +362,9 @@ function mesh(b, art = null, night = null) {
  }`,
       fragmentShader: `
  varying vec3 color; varying vec3 mat; uniform sampler2D tile;
+ #ifdef MARINE
+ uniform sampler2D oak;
+ #endif
  #ifdef CARRIAGE
  varying vec3 localSeat;
  uniform sampler2D decals;
@@ -356,6 +373,12 @@ function mesh(b, art = null, night = null) {
    #ifdef CARRIAGE
    if(mat.z<-.5){
      gl_FragColor=vec4(texture2D(decals,mat.xy).rgb*.97,1.);
+     return;
+   }
+   #endif
+   #ifdef MARINE
+   if(mat.z< -1.){
+     gl_FragColor=vec4(color*texture2D(oak,mat.xy).rgb*1.59,1.);
      return;
    }
    #endif
@@ -606,7 +629,7 @@ function coach(parent) {
 const white = 0xffffff,
   ironColor = 0x394756
 // A single low resolution panorama feeds three mirrors. No cockpit, no stereo.
-function rearView(parent, renderer, world) {
+function rearView(parent, renderer, world, mirrorDetail) {
   const target = new T.WebGLRenderTarget(288, 80),
     rear = new T.PerspectiveCamera(32, 3.6, 0.15, 600)
   const mat = new T.ShaderMaterial({
@@ -645,10 +668,12 @@ function rearView(parent, renderer, world) {
     try {
       renderer.xr.enabled = false
       renderer.setRenderTarget(target)
+      mirrorDetail(rear)
       renderer.render(world, rear)
     } finally {
       renderer.setRenderTarget(previous)
       renderer.xr.enabled = enabled
+      mirrorDetail(null)
     }
   }
 }
@@ -682,7 +707,7 @@ function sedan(parent, sunset, night) {
     map.tex.needsUpdate = true
   }
 }
-export function interiors(scene, renderer, world, sunset, night) {
+export function interiors(scene, renderer, world, sunset, night, U, mirrorDetail) {
   const train = new T.Group(),
     auto = new T.Group()
   let show, dashboard, mirrors, cabin, deck
@@ -698,7 +723,7 @@ export function interiors(scene, renderer, world, sunset, night) {
     if (train.visible && !show) show = coach(train)
     if (auto.visible && !dashboard) {
       dashboard = sedan(auto, sunset, night)
-      mirrors = rearView(auto, renderer, world)
+      mirrors = rearView(auto, renderer, world, mirrorDetail)
     }
     mirrors?.(auto.visible ? v : null, ms, lite)
     if (v !== previous) {
@@ -707,15 +732,16 @@ export function interiors(scene, renderer, world, sunset, night) {
       previous = v
     }
     if (v?.kind === 'wheel' && !cabin) {
-      cabin = mesh(gondolaInterior(), null, night)
+      cabin = cabinMesh(gondolaInterior(), U)
       scene.add(cabin)
     }
     if (cabin) cabin.visible = v?.kind === 'wheel'
     if (v?.kind === 'boat' && !deck) {
-      deck = mesh(excursionBoat(true), null, night)
+      deck = mesh(excursionBoat(true), null, night, U.oak)
       scene.add(deck)
     }
     if (deck) deck.visible = v?.kind === 'boat'
+    if (cabin?.visible) cabin.userData.readout(v, c)
     if (cabin?.visible || deck?.visible) {
       const interior = deck?.visible ? deck : cabin
       interior.position.set(v.x, v.y, v.z)

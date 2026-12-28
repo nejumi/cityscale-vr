@@ -14,6 +14,8 @@ export async function graphics(renderer) {
       'day',
       'dawn',
       'fleet',
+      'wardrobe',
+      'denim',
       'oak',
       'tile',
       'tree',
@@ -26,6 +28,7 @@ export async function graphics(renderer) {
       'grass'
     ].map(async (k) => {
       let tx = await loader.loadAsync(window.files[k])
+      if (k === 'wardrobe') tx.flipY = false
       tx.wrapS = tx.wrapT = T.RepeatWrapping
       tx.anisotropy = k === 'tree' ? 1 : 4
       set(k, tx)

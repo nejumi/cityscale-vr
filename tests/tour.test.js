@@ -73,3 +73,20 @@ test('the wheel aligns with its seat, holds a level floor and returns gently to 
     assert(Math.abs(v.z) < 1e-6)
   }
 })
+
+test('level cabins remain attached to the axle and use bounded geometry', async () => {
+  const { shell } = await import('../src/wheel-art.js')
+  const { gondolaInterior } = await import('../src/wheel.js')
+  for (const detail of [false, true]) {
+    const model = shell(detail)
+    assert(model.index.length / 3 <= (detail ? 550 : 110))
+    const g = model.geo()
+    g.computeBoundingBox()
+    assert(g.boundingBox.max.y >= 2.72 && g.boundingBox.max.y < 3)
+    assert(g.boundingBox.min.y > -0.1)
+    assert(g.boundingBox.min.x >= -1.7 && g.boundingBox.max.x <= 1.7)
+  }
+  const inside = gondolaInterior()
+  assert(inside.index.length < 12000)
+  assert(inside.pos.every(Number.isFinite))
+})

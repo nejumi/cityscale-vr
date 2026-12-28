@@ -1,3 +1,4 @@
+import { footOffset, comfort, comfortPanel, walking, rideMotion } from './comfort.js'
 import { cardTitle, cardXR, selectCard } from './postcards.js'
 import { journalVR, shelfVR, missionName } from './journal-ui.js'
 import { startCourse, chapters } from './courses.js'
@@ -26,6 +27,10 @@ const V = T.Vector3,
   P = Math.PI
 export function xrControls(app) {
   const { scene, renderer, world, rig, camera, state } = app
+  const fx = comfort(scene)
+  let returnPage = 0,
+    guardPedals = false,
+    recover = false
   let newStory
   let slots = [],
     choice = null
@@ -243,6 +248,23 @@ export function xrControls(app) {
       g.fillText(label, x + w / 2, y + h / 2 + 12, w - 18)
       layout.push({ x, y, w, h, fn })
     }
+    if (!draft && !multi)
+      btn(
+        820,
+        18,
+        224,
+        66,
+        tr('快適設定'),
+        () => {
+          if (page === 26) page = returnPage
+          else {
+            returnPage = page
+            page = 26
+          }
+          refresh()
+        },
+        page === 26
+      )
     btn(1056, 18, 190, 66, otherLanguage(), () => {
       until = 0
       app.switchLanguage()
@@ -260,7 +282,7 @@ export function xrControls(app) {
         money(s.netCash),
       32,
       '#f2f6fc',
-      800
+      draft || multi ? 800 : 570
     )
     text(
       36,
@@ -674,6 +696,22 @@ export function xrControls(app) {
         !!c.festival
       )
       btn(965, 697, 273, 69, tr('街の手紙'), () => openLetters(), !!c.request)
+    } else if (page === 26) {
+      comfortPanel(
+        {
+          btn,
+          text,
+          refresh: (k) => {
+            if (walk && (!k || k === 'eye')) fx.blink()
+            refresh()
+          },
+          back: () => {
+            page = returnPage
+            refresh()
+          }
+        },
+        fx
+      )
     } else if (page === 25) {
       cardXR({
         g,
@@ -1343,7 +1381,19 @@ export function xrControls(app) {
         !app.vehicle()
       )
     }
-    text(37, 796, performance.now() < until ? msg : walk ? place : s.issues[0], 32, '#ffcc90')
+    text(
+      37,
+      796,
+      page === 26
+        ? tr('乗り物は左グリップを押している間、動きを一時停止')
+        : performance.now() < until
+          ? msg
+          : walk
+            ? place
+            : s.issues[0],
+      32,
+      '#ffcc90'
+    )
     tex.needsUpdate = true
   }
   function change() {
@@ -1351,6 +1401,9 @@ export function xrControls(app) {
     if (receipt) receipt.visible = false
     if (!active) return
     const { walk, foot } = state()
+    fx.clear()
+    fx.blink()
+    guardPedals = true
     world.position.set(0, 0, 0)
     world.scale.setScalar(1)
     world.rotation.y = 0
@@ -1469,7 +1522,10 @@ export function xrControls(app) {
     if (!show && app.watching()) return app.extraBurst()
     if (!show && app.vehicle()?.kind === 'crane') return app.action('crane-hook')
     if (!target || (draft && !target.fn)) return
-    if (target.fn) return target.fn()
+    if (target.fn) {
+      guardPedals = true
+      return target.fn()
+    }
     if (multi) {
       if (page === 13) {
         show = true
@@ -1489,6 +1545,8 @@ export function xrControls(app) {
     }
     if (state().walk && !app.vehicle()) {
       if (app.teleport(target.wx, target.wz)) {
+        fx.blink()
+        fx.state.bearing = null
         recenter = true
         show = false
       }
@@ -1497,6 +1555,27 @@ export function xrControls(app) {
   function update(dt) {
     if (!active) return
     let { walk, foot, s, c } = state()
+    const session = renderer.xr.getSession()
+    const hidden = session?.visibilityState && session.visibilityState !== 'visible'
+    if (hidden) {
+      if (!recover) {
+        app.silence()
+        guardPedals = true
+        recover = true
+        fx.clear()
+      }
+      return
+    }
+    if (recover) {
+      recover = false
+      recenter = true
+      first = true
+      fx.blink()
+      old = {}
+      seatOrigin = null
+    }
+    let still = false,
+      travel = 0
     const cam = renderer.xr.getCamera(),
       head = cam.position.clone()
     if (first) {
@@ -1523,6 +1602,7 @@ export function xrControls(app) {
       if (input.handedness === 'left') {
         u = a || 0
         v = b || 0
+        still = !!pad.buttons[1]?.pressed
         reverse = pad.buttons[0]?.value || 0
         press('drop', pad.buttons[0]?.pressed, () => {
           if (!multi && !walk && target && !target.fn && !draft) app.enter(target)
@@ -1587,30 +1667,44 @@ export function xrControls(app) {
       }
     }
     if (walk !== state().walk || transport !== app.vehicle()) return
-    let turn = Math.abs(r) > 0.63 && !lastTurn ? (Math.sign(r) * P) / 6 : 0
+    if (show && page === 26) u = v = r = z = 0
+    let turn = Math.abs(r) > 0.63 && !lastTurn ? (Math.sign(r) * P * fx.cfg.angle) / 180 : 0
+    if (turn) fx.blink(performance.now(), true)
     lastTurn = Math.abs(r) > 0.37
     if (transport) {
       if (transport.kind === 'crane' && !show) {
         press('craneL', u < -0.6, () => app.action('crane-left'))
         press('craneR', u > 0.6, () => app.action('crane-right'))
       }
-      app.steer(dt, {
-        turn: u,
-        gas: show ? 0 : gas,
-        reverse: show ? 0 : reverse,
-        brake: show || Math.abs(v) > 0.77
-      })
-      if (!app.vehicle()) return
+      const previousYaw = transport.yaw
+      if (show || still) guardPedals = true
+      else if (gas < 0.08 && reverse < 0.08) guardPedals = false
+      const frozen = still || (show && page === 26)
+      if (!frozen)
+        app.steer(dt, {
+          turn: show ? 0 : u,
+          gas: guardPedals ? 0 : gas,
+          reverse: guardPedals ? 0 : reverse,
+          brake: show || Math.abs(v) > 0.77
+        })
+      else app.silence()
+      if (transport !== app.vehicle()) return
+      if (!frozen) travel = rideMotion(transport, transport.yaw - previousYaw, dt)
       if (!seatOrigin) seatOrigin = head.clone()
+      // A snap pivots around the tracked head even when leaning off the seat.
+      if (turn) {
+        const delta = head.clone().sub(seatOrigin)
+        seatOrigin.copy(head).sub(delta.applyAxisAngle(axis, turn))
+      }
       spin -= turn
       const body = transport.yaw + spin
       rig.rotation.y = body
       rig.position.copy(app.drivingPose()).sub(seatOrigin.clone().applyAxisAngle(axis, body))
       if (turn) locate()
     } else if (walk) {
-      let hd = new V(0, 0, -1).applyQuaternion(cam.quaternion).applyAxisAngle(axis, spin)
-      hd.y = 0
-      hd.normalize()
+      const hd = new V(0, 0, -1).applyQuaternion(cam.quaternion)
+      const yaw = Math.atan2(-hd.x, -hd.z)
+      walking(fx.state, u, v, yaw, spin, dt, fx.cfg.pace, fx.cfg.bearing === 'lock')
       let local = head.clone()
       local.y = 0
       if (recenter) {
@@ -1618,18 +1712,30 @@ export function xrControls(app) {
         recenter = false
       }
       let physical = local.clone().sub(offset).applyAxisAngle(axis, spin)
-      let k = dt * 1.85
-      app.moveFoot(physical.x + k * (-hd.z * u - hd.x * v), physical.z + k * (hd.x * u - hd.z * v))
-      offset.copy(local)
+      // Resolve room-scale tracking separately. Never dim for real head movement.
+      const px = foot.x,
+        pz = foot.z
+      app.moveFoot(physical.x, physical.z)
+      offset.add(new V(foot.x - px, 0, foot.z - pz).applyAxisAngle(axis, -spin))
+      const ox = foot.x,
+        oz = foot.z
+      app.moveFoot(fx.state.x, fx.state.z)
+      travel = Math.min(1, Math.hypot(foot.x - ox, foot.z - oz) / Math.max(0.0001, dt * 1.45))
+      local.copy(offset)
       spin -= turn
       rig.rotation.y = spin
       local.applyAxisAngle(axis, spin)
-      rig.position.set(foot.x - local.x, Math.max(0, 1.45 - anchor), foot.z - local.z)
+      rig.position.set(foot.x - local.x, footOffset(fx.cfg.eye, anchor), foot.z - local.z)
       if (turn) locate()
     } else {
       angle += turn
+      dt = Math.min(dt, 0.05)
+      travel = Math.min(1, Math.hypot(u, v, z) * 0.77)
       scale = limit(scale * Math.exp(-z * dt), 0.00136, 0.017)
-      let shift = new V(u, 0, v).applyAxisAngle(axis, -angle).multiplyScalar((dt * 0.6) / scale)
+      let shift = new V(u, 0, v)
+        .clampLength(0, 1)
+        .applyAxisAngle(axis, -angle)
+        .multiplyScalar((dt * 0.6) / scale)
       focus.add(shift)
       focus.x = limit(focus.x, -940, 238)
       focus.z = limit(focus.z, -608, 608)
@@ -1641,6 +1747,7 @@ export function xrControls(app) {
         .multiplyScalar(-scale)
         .add(new V(0.1, anchor - 0.7, -1.52))
     }
+    fx.step(travel, dt)
     world.updateMatrixWorld()
     rig.updateMatrixWorld()
     if (receipt?.visible && performance.now() > receiptEnd) receipt.visible = false
@@ -1668,6 +1775,9 @@ export function xrControls(app) {
         if (draft) finish()
         if (receipt) receipt.visible = false
         active = false
+        fx.clear()
+        recover = false
+        app.silence()
         if (guidance) guidance.sprite.visible = false
         app.hideTarget()
         panel.visible = beam.visible = dot.visible = false
@@ -1833,7 +1943,9 @@ export function xrControls(app) {
     stamp,
     openRoad,
     openGrid,
-    photoProps: () => [rig, beam, dot, guidance?.sprite, panel, receipt],
+    comfort: fx.read,
+    vibration: () => fx.cfg.haptic,
+    photoProps: () => [fx.mesh, rig, beam, dot, guidance?.sprite, panel, receipt],
     gridVisible: () => active && show && page === 24,
     openServices,
     focusService,

@@ -10,6 +10,18 @@ Plan a waterfront district from above, then take the train through it. Cityscale
 
 [Play on a computer](#play-on-a-computer)　·　[Meta Quest](#send-a-build-to-meta-quest)　·　[Development guide](docs/development.md)　·　[日本語で読む](README.ja.md)
 
+## On foot and above the bay
+
+| A walk by the park | The boarding platform |
+| --- | --- |
+| ![A pedestrian passing the park on foot](docs/images/en-residents.jpg) | ![Rounded cabins at the sheltered boarding gate](docs/images/en-wheel-pier.jpg) |
+| **The view from 62 meters** | **The wheel after dark** |
+| ![Cabin number and height above the skyline](docs/images/en-sky-cabin.jpg) | ![Lights along the rim of the harbor wheel](docs/images/en-wheel-night.jpg) |
+
+Collect four stamps to board the observation wheel. Look up for your city name, cabin number and height. On the street, pedestrians keep the same face, clothes and stride as you approach. Listen for the drop in engine pitch on a gear change or the pairs of wheels crossing a rail joint.
+
+**In VR, press X and select Comfort.** Choose teleport only or walk at 1.2 or 1.85 m/s. By default you can look around without steering as long as you keep the left stick engaged. Set your snap angle, peripheral shading, transition blink and eye level. Hold the left grip to pause a ride. Controller vibration has three settings and depends on browser support. These preferences stay on the device.
+
 ## Choose a scenario
 
 Press **U** or open **Build → Choose a scenario** in VR. You can keep playing the city after earning a medal. Select it on the mayor’s desk to open your journal.
@@ -230,7 +242,7 @@ Choose **English** or **日本語** at the top right, including on the VR panel.
 
 ## Send a build to Meta Quest
 
-For the public receiver, use the matching [v0.16.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.16.0). The main branch may include changes that require a separate receiver.
+For the public receiver, use the matching [v0.17.0 source](https://github.com/nejumi/cityscale-vr/tree/v0.17.0). The main branch may include changes that require a separate receiver.
 
 1. Run `npm run quest`. It builds the game, the local sender in `dist/` and a separate receiver in `receiver/`.
 2. Connect your computer and headset to the same Wi-Fi. On Quest, open the [receiver](https://minato.nejumi-dqx.chatgpt.site/) and request a code.

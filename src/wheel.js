@@ -1,3 +1,4 @@
+import { shell, lacquer, palette, fittings } from './wheel-art.js'
 import * as T from 'three'
 import { Batch } from './graphics.js'
 import { limit } from './sim.js'
@@ -92,54 +93,27 @@ export function gondolas(world, U, rotor) {
           vec3 band=mix(glow*.573,glow*1.28+.176,smoothstep(27.,30.,radius));
           color=mix(color,band+vec3(.15,.13,.075),night);
         }
+        if(tint.a==5.)color=mix(vec3(.998,.881,.69),vec3(1.,.988,.899),night);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: 'varying vec3 color;void main(){gl_FragColor=vec4(color,1.);}'
   })
   // All the exterior gondolas are drawn in a single instanced pass. Their suspension
   // points follow the spinning rim but the benches stay horizontal.
-  const b = new Batch()
-  b.box(0, 0, 0, 3.12, 0.69, 2.14, 0xffffff, 1)
-  b.box(0, 0.69, 0, 3.15, 1.26, 2.18, 0x314858)
-  b.box(0, 1.95, 0, 3.24, 0.22, 2.27, 0xffffff, 1)
-  b.box(0, 2.17, 0, 0.24, 0.55, 0.23, 0x5f6062)
-  b.floor(0, 0.001, 0, 3.12, 2.14, 0x504949)
-  b.box(0, 0.57, 0, 3.17, 0.067, 2.2, 0xfff8dd)
-  b.box(0, 1.86, 0, 3.18, 0.055, 2.2, 0x889fa4)
-  for (const k of [-1, 1]) b.box(k * 1.49, 0.68, 0, 0.11, 1.29, 2.21, 0xfff8dd)
-  const material = new T.ShaderMaterial({
-    uniforms: { sunset: U.sunset, night: U.night },
-    side: T.DoubleSide,
-    vertexShader: `
-      attribute vec4 tint;
-      varying vec3 ink;
-      void main(){
-        vec3 c=mix(tint.rgb,instanceColor,tint.a);
-        ink=c*(.78+.23*normal.y+.1*normal.x+.08*normal.z);
-        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
-      }`,
-    fragmentShader: `
-      varying vec3 ink;
-      uniform float sunset,night;
-      void main(){
-        vec3 c=mix(ink,ink*vec3(.92,.68,.56),sunset);
-        float glass=1.-smoothstep(.33,.47,max(ink.r,max(ink.g,ink.b)));
-        vec3 interior=mix(ink*vec3(.77,.74,.79),vec3(.91,.628,.397),glass*.72);
-        gl_FragColor=vec4(mix(c,interior,night),1.);
-      }
-    `
-  })
-  const seats = new T.InstancedMesh(b.geo(), material, count)
+  const low = shell(false).geo(),
+    high = shell(true).geo()
+  const seats = new T.InstancedMesh(low, lacquer(U), count)
   seats.position.set(cabinX, axle, 0)
   seats.boundingSphere = new T.Sphere(new T.Vector3(), radius + 4)
   world.add(seats)
   const matrix = new T.Matrix4()
-  const palette = [0xf18637, 0xe23b35, 0x1c8998, 0xffcf52]
   for (let i = 0; i < count; i++) seats.setColorAt(i, new T.Color(palette[i % 4]).convertLinearToSRGB())
   seats.instanceMatrix.setUsage(T.DynamicDrawUsage)
   let last = -10,
     hidden = -2
   return (phase, exclude = -1) => {
+    const d = U.eye.value.distanceToSquared(seats.position)
+    seats.geometry = exclude >= 0 || d < (seats.geometry === high ? 90 : 81) ** 2 ? high : low
     if (phase === last && hidden === exclude) return
     phaseUniform.value = phase
     last = phase
@@ -161,16 +135,16 @@ export function gondolaInterior() {
     silver = 0xb8d0d4,
     linen = 0x236b73
   b.box(0, -0.105, 0, 2.16, 0.1, 3.09, 0x41484a)
-  for (let i = -6; i <= 6; i++) b.box(0, -0.009, i * 0.22, 2.12, 0.011, 0.214, 0xb68f70)
-  b.box(0, 2, 0, 2.28, 0.17, 3.23, shell)
+  for (let i = -6; i <= 6; i++) b.box(0, -0.009, i * 0.22, 2.12, 0.011, 0.214, 0xe5caa3, 8, 1, 0.18)
+  b.box(0, 2, 0, 2.28, 0.17, 3.23, shell, 9)
   b.box(0, 1.985, 0, 2.14, 0.02, 3.09, ivory)
   for (const q of [-1, 1]) {
     b.box(q * 0.57, 1.97, 0, 0.088, 0.02, 1.9, 0xfff3d1, 5)
-    b.box(q * 0.92, 0.62, 0, 0.12, 0.08, 2.84, silver)
+
     for (const s of [-1, 1]) {
       const x = q * 1.01,
         z = s * 1.48
-      b.box(x, 0.57, z, 0.108, 1.39, 0.101, shell)
+      b.box(x, 0.57, z, 0.108, 1.39, 0.101, shell, 9)
       b.box(x * 0.96, 0.63, z * 0.96, 0.07, 1.34, 0.066, ivory)
       b.box(q * 0.98, 0.6, s * 0.44, 0.056, 1.34, 0.05, rubber)
       b.box(q * 0.96, 0.61, s * 0.44, 0.03, 1.35, 0.026, silver)
@@ -181,12 +155,12 @@ export function gondolaInterior() {
       [q * 1.03, 0, 0.083, 3.07]
     ]) {
       b.box(x, 0, z, w, 0.64, d, ivory)
-      b.box(x, 0.54, z, w + 0.053, 0.092, d + 0.048, shell)
+      b.box(x, 0.54, z, w + 0.053, 0.092, d + 0.048, shell, 9)
       b.box(x, 0.63, z, w + 0.018, 0.035, d + 0.022, rubber)
       b.box(x, 1.87, z, w + 0.026, 0.12, d + 0.021, ivory)
       b.box(x, 1.837, z, w, 0.046, d, rubber)
     }
-    b.beam([-0.94, 0.757, q * 1.37], [0.94, 0.757, q * 1.37], 0.018, silver, 8)
+
     b.box(0, 0.18, q * 1.438, 1.11, 0.266, 0.02, rubber)
     for (let j = 0; j < 6; j++) b.box(0, 0.19 + j * 0.044, q * 1.423, 1.08, 0.029, 0.015, 0xada398)
     b.box(0, 0.475, q * 1.44, 2.04, 0.012, 0.024, silver)
@@ -208,5 +182,6 @@ export function gondolaInterior() {
     b.box(q * 0.936, 0.51, 0, 0.02, 0.018, 2.08, 0x66c7ae, 6)
   }
   b.box(0, 2.14, 0, 0.22, 0.59, 0.22, silver)
+  fittings(b)
   return b
 }

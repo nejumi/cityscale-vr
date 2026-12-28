@@ -128,12 +128,24 @@ test('walkers wait for a fresh green and have enough time to clear the zebra cro
   assert.equal(w.swing, before.swing)
 })
 
-test('distant walkers drop fabric, facial and shoe geometry; stopped wheels stay still', async () => {
-  const { pedestrian } = await import('../src/people.js')
-  const near = pedestrian(),
-    far = pedestrian(true)
-  assert(near.index.length / 3 <= 200)
-  assert(far.index.length / 3 <= 44 && far.index.length < near.index.length / 4)
+test('Each resident shares one mesh and gait across detail levels with bounded face counts', async () => {
+  const { decodeCrowd, height } = await import('../src/people.js')
+  const { readFileSync } = await import('node:fs')
+  for (let i = 0; i < 96; i++) assert(height(i) > 1.53 && height(i) < 1.85)
+  const kit = decodeCrowd(readFileSync('assets/crowd.bin'))
+  assert.equal(kit.length, 4)
+  for (const parts of kit) {
+    for (const [lod, g] of parts.entries()) {
+      assert(g.index.count / 3 <= [3420, 576, 88][lod])
+      assert.equal(g.attributes.position, parts[0].attributes.position)
+      assert.equal(g.attributes.gait2, parts[0].attributes.gait2)
+      assert(Math.max(...g.index.array) < g.attributes.position.count)
+      g.computeBoundingBox()
+      assert(g.boundingBox.min.y < 0.018 && g.boundingBox.max.y > 1.72)
+    }
+  }
+})
+test('stopped wheels stay still', () => {
   const c = create(),
     paths = assignFleet(c, assess(c))
   for (let i = 0; i < 100; i++) driveFleet(paths, i / 30, 1 / 30)
@@ -141,4 +153,95 @@ test('distant walkers drop fabric, facial and shoe geometry; stopped wheels stay
   const turn = stopped.turn
   driveFleet(paths, 3.34, 1 / 30)
   assert(stopped.brake && stopped.turn === turn)
+})
+
+test('distance changes preserve the walk phase, select the nearest residents and avoid rapid swaps', async () => {
+  const { crowd } = await import('../src/people.js')
+  const { readFileSync } = await import('node:fs')
+  globalThis.window = {
+    files: { crowd: 'data:;base64,' + readFileSync('assets/crowd.bin').toString('base64') }
+  }
+  try {
+    const people = crowd({})
+    const c = create()
+    const a = [10, 9, 8, 7, 5, 4].map((u) => ({
+      u,
+      dx: 1,
+      dz: 0,
+      h: 6.44,
+      lateral: 0,
+      from: 1,
+      to: 20,
+      sign: 1,
+      step: 1.67,
+      rate: 1.5,
+      blend: 1
+    }))
+    function frame(list, x, eco = false) {
+      for (const m of people.groups) m.count = 0
+      people.update(c, list, 0, 0, { x, y: 0.91, z: 6.44 }, { x: 1, y: 0, z: 0 }, true, eco)
+    }
+    frame(a, 0)
+    assert.deepEqual(
+      a.map((w) => w.lod),
+      [1, 1, 0, 0, 0, 0]
+    )
+    frame(a, 0, true)
+    assert.deepEqual(
+      a.map((w) => w.lod),
+      [1, 1, 1, 1, 0, 0]
+    )
+    const w = a[4],
+      lod = []
+    for (const d of [10, 11.2, 12.6, 12.7, 11.5, 10.8]) {
+      frame([w], w.u - d)
+      lod.push(w.lod)
+      assert.equal(w.step, 1.67)
+    }
+    assert.deepEqual(lod, [0, 0, 0, 1, 1, 0])
+  } finally {
+    delete globalThis.window
+  }
+})
+
+test('pavement spawns, turns, crossings and queues keep people apart without deadlock', async () => {
+  const { walkways, stroll } = await import('../src/sidewalk.js')
+  const c = create(),
+    paths = assignFleet(c, assess(c))
+  let walkers = walkways(c, paths)
+  assert(walkers.length > 65)
+  const gap = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2
+  assert(gap(walkers[1], walkers[65]) > 1)
+  let clock = 0
+  for (let frame = 0; frame < 3200; frame++) {
+    if (frame === 764) walkers = walkways(c, paths, walkers)
+    const dt = 0.0625
+    for (const w of walkers) stroll(c, w, clock, dt)
+    clock += dt
+    for (let i = 0; i < walkers.length; i++)
+      for (let j = 0; j < i; j++)
+        if (gap(walkers[i], walkers[j]) < 0.75 ** 2)
+          assert.fail('walkers ' + i + ' and ' + j + ' at ' + clock)
+  }
+  assert(walkers.every((w) => w.step > 60))
+})
+test('a complete stride keeps the two trouser cuffs independent', async () => {
+  const { decodeCrowd } = await import('../src/people.js')
+  const { readFileSync } = await import('node:fs')
+  const levels = decodeCrowd(readFileSync('assets/crowd.bin'))
+  // Both feet can cross the centre plane. The sign of the stride's first
+  // forward harmonic identifies each leg even when a shoe crosses that plane.
+  for (const g of levels.flat()) {
+    const { position: p, gait1 } = g.attributes
+    const feet = new Set()
+    for (let i = 0; i < g.index.count; i += 3) {
+      const ids = g.index.array.subarray(i, i + 3)
+      if (!ids.every((id) => p.getY(id) < 0.28)) continue
+      const phase = Array.from(ids, (id) => gait1.getZ(id))
+      assert(phase.every((t) => Math.abs(t) > 0.5))
+      assert(Math.min(...phase) * Math.max(...phase) > 0)
+      feet.add(Math.sign(phase[0]))
+    }
+    assert.equal(feet.size, 2)
+  }
 })

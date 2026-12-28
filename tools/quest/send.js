@@ -148,7 +148,7 @@ if (location.protocol !== 'file:') {
 } else {
   screen(
     tr('Cityscale VR を Quest に送る'),
-    tr('Cityscale VR 0.16　Quest のブラウザーで下のアドレスを開き、受け取り番号を出してください。'),
+    tr('Cityscale VR 0.17　Quest のブラウザーで下のアドレスを開き、受け取り番号を出してください。'),
     tr('このQuestに送る'),
     start
   )

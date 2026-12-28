@@ -99,6 +99,7 @@ export function excursionBoat(detail = false) {
         point(j, 0, 0, 0.94),
         teak
       )
+      if (detail) for (let v = 0; v < 4; v++) b.colors[b.colors.length - 1 - v * 4] = 8
       const a = point(i, q, 0, 0.97),
         z = point(j, q, 0, 0.97)
       rail(a, z, 0.9, 0.049, teak)
@@ -114,11 +115,21 @@ export function excursionBoat(detail = false) {
   }
   b.box(0, -1, 4.77, 3.98, 1.35, 0.1, blue)
   b.box(0, 0, 3, 3.62, 2.28, 3.1, ivory)
-  b.box(0, 1.17, 3, 3.66, 0.91, 3.17, 0x243e4a)
+  b.box(0, 1.17, 3, 3.66, 0.91, 3.17, 0x243e4a, detail ? 3 : 0)
   b.box(0, 2.28, 2.96, 3.93, 0.15, 3.52, blue)
   for (const s of [-1, 1]) b.box(s * 1.52, 1.16, 1.4, 0.081, 0.95, 0.12, white)
   b.box(0, 2.4, 3.81, 0.088, 1.35, 0.088, steel)
   b.box(0, 3.39, 3.81, 0.52, 0.21, 0.38, white)
+  for (const q of [-1, 1]) {
+    b.box(q * 1.75, 2.427, 2.03, 0.13, 0.106, 0.224, q === -1 ? 0xe63e34 : 0x34ce89, 5)
+    if (detail) {
+      for (let j = 0; j < 3; j++) b.box(q * 1.844, 1.152, 2.02 + j * 0.935, 0.062, 0.948, 0.067, ivory)
+      b.box(q * 0.89, 2.14, 1.4, 1.64, 0.066, 0.117, steel)
+      b.box(q * 0.89, 2.107, 1.391, 1.12, 0.034, 0.099, 0xffefd2, 5)
+      b.beam([q * 0.638, 1.22, 1.334], [q * 0.83, 1.77, 1.334], 0.016, rubber, 5)
+      b.beam([q * 0.66, 1.691, 1.33], [q * 1.248, 1.997, 1.33], 0.019, rubber, 5)
+    }
+  }
   if (!detail) return b
   // Seams are cut short to follow the narrowing foredeck.
   for (let i = -11; i <= 11; i++) {
@@ -155,7 +166,7 @@ export function excursionBoat(detail = false) {
       0.88 + 0.36 * Math.cos((i * pi) / 16),
       -0.71 + 0.36 * Math.sin((i * pi) / 16)
     ]
-    for (let j = 0; j < 32; j++) b.beam(ring(j), ring(j + 1), 0.077, j % 8 <= 1 ? ivory : 0xfe5a1c, 7)
+    for (let j = 0; j < 32; j++) b.beam(ring(j), ring(j + 1), 0.077, j % 8 <= 1 ? ivory : 0xfe5a1c, 6)
     b.box(q * 1.82, 0.26, 0.433, 0.052, 0.81, 0.043, steel)
     b.box(q * 0.98, 1.14, 1.41, 0.071, 0.98, 0.06, white)
     b.box(q * 0.51, 0.01, 1.402, 0.071, 2.26, 0.06, white)
@@ -163,7 +174,7 @@ export function excursionBoat(detail = false) {
   }
   b.box(0, 0.01, 1.398, 0.95, 2.19, 0.08, blue)
   b.box(0, 0.98, 1.341, 0.79, 1.08, 0.08, rubber)
-  b.box(0, 1.025, 1.32, 0.68, 0.99, 0.093, 0x385566)
+  b.box(0, 1.025, 1.32, 0.68, 0.99, 0.093, 0x385566, 3)
   b.box(-0.33, 0.8, 1.301, 0.191, 0.036, 0.133, steel)
   b.box(0, 0.011, -4.89, 0.47, 0.091, 0.36, ivory)
   b.beam([0, 0.089, -4.89], [0, 0.49, -4.89], 0.058, steel, 10)

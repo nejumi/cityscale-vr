@@ -1,4 +1,4 @@
-Cityscale VR   0.16
+Cityscale VR   0.17
 Build a city. Step inside.
 建築・都市設計・モデルはゲーム用に制作したフィクションです。
 外壁・店舗・住宅・ケヤキ・車両外装は OpenAI 画像生成、街・車・鉄道の環境音は OpenAI Sound で制作。
@@ -9,6 +9,18 @@ https://polyhaven.com/a/qwantani_sunset_puresky
 https://polyhaven.com/a/asphalt_02
 https://polyhaven.com/a/pavement_04
 https://polyhaven.com/a/aerial_grass_rock
+通行人 / Pedestrians — Mint (CC0 1.0), motion by Mesh2Motion (CC0)
+Decimated, re-rigged and baked into a shared texture atlas and walk cycle.
+https://mint.gg/free-3d-models/realistic-young-asian-man
+https://mint.gg/free-3d-models/chinese-woman-in-casual-clothes
+https://mint.gg/free-3d-models/realistic-woman
+https://mint.gg/free-3d-models/realistic-man
+https://mint.gg/animated-3d-characters
+https://creativecommons.org/publicdomain/zero/1.0/
+ゴンドラの座面 / Fabric for cabin seats
+Denim Fabric 04, Poly Haven (CC0), diffuse map encoded at 384 px
+https://polyhaven.com/a/denim_fabric_04
+Motor harmonics, axle joints and door sounds are synthesized locally.
 
 Three.js
 The MIT License

@@ -141,3 +141,21 @@ The same dense city and pose gave the following results with IWER. Each entry co
 | Train | 36 | 38 | 86,794 | 87,418 |
 
 The overview used 33,109,104 bytes of geometry arrays by day and 33,222,944 at night. Instancing and the distance cutoff reduced a night driving sample from 91,074 to 84,090 triangles. The revised fireworks finale at 41.1 seconds took 16 draws and 69,614 triangles, or 59,630 in light mode. These counters omit fragment shader time, transparent overdraw and thermal effects.
+
+## Comfort, pedestrians and the observation wheel in 0.17
+
+The two-eye measurements below use the same dense fixture. They count geometry submitted on one frame. They do not measure Quest frame time, thermals or the cost of the extra texture samples.
+
+| View | Standard triangles | Standard draws | Light triangles | Light draws |
+| --- | ---: | ---: | ---: | ---: |
+| City model | 202,826 | 44 | 162,238 | 40 |
+| City Hall entrance | 78,330 | 32 | 71,834 | 32 |
+| Park | 96,478 | 38 | 65,830 | 32 |
+| Train | 86,798 | 38 | 72,558 | 36 |
+| Port | 204,438 | 46 | 163,066 | 40 |
+
+The standard city model was 197,810 triangles in 0.16. The 0.17 sample adds about 2.5% with no change in draw count. Cars, stations and pedestrians depend on the camera and traffic phase.
+
+- Walkers share a 1,536 × 1,536 wardrobe atlas. Each character uses one set of animated vertices, with index buffers capped at 3,420, 576 and 88 triangles. Proximity determines which walkers get detailed geometry. XR budgets are four inside 11 m, or two inside 7 m in light mode. Recent near walkers retain a 1.65 m margin. Vertex colors take over as the clothing texture fades out. A separate instanced pass supplies contact shadows.
+- The 36 cabins share a draw and switch between 104 and 536 triangles each. The occupied cabin hides its exterior and draws its own interior. The indicator texture updates on a change in rounded elevation, city, language or cabin number. The pier details share the existing nearby waterfront batch.
+- The peripheral shade and blink share one full-screen triangle pair per eye. The pass is skipped when both are inactive. Test transitions in both directions, temporarily leave and re-enter VR, and check settings with more than one eye height.
